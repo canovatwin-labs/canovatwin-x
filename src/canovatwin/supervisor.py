@@ -174,7 +174,8 @@ class Supervisor:
     def _next(agent_id: str, ctx: AnalysisContext) -> str | None:
         extended = ctx.request.research is not None
         if agent_id == "A02":
-            return "A03" if ctx.quality and ctx.quality.usable else "A06" if extended else "F03"
+            # Unusable windows skip signal analysis but still name likely data faults (B03).
+            return "A03" if ctx.quality and ctx.quality.usable else "A06" if extended else "B03"
         if agent_id == "A03":
             return "B02"
         if agent_id == "B02":
@@ -189,10 +190,11 @@ class Supervisor:
             return "F02" if ctx.request.research.documents else "B03"
         if agent_id == "B03":
             return "B06" if extended else "F03"
+        if agent_id == "B06":
+            return "D02" if ctx.quality and ctx.quality.usable else "F03"
         return {
-            "A06": "F03",
+            "A06": "B03",
             "F02": "B03",
-            "B06": "D02",
             "D02": "D06",
             "D06": "F03",
             "F03": "F04",

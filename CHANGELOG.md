@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased — Kanıt zaman bağlamı
+## Unreleased — Öğrenilmiş arıza imzası (motor 0.5.0)
+
+- Dijital ikizden 24.000 etiketli pencereyle eğitilmiş imza sınıflandırıcısı B03 adaylarını sıralar;
+  4.000 görülmemiş test penceresinde ilk tahmin %93,9, ilk iki tahmin %99,8, arıza kümesi macro F1 %94,6.
+- A03 dokuz sınıf olasılığını ve eğitim uzaklığını kanıt olarak yayımlar; F03 bunları ham pencereden yeniden hesaplar.
+- Dağılım dışı pencereler kurallara döner ve rapor bunu belirtir.
+- Kalitesi yetersiz pencereler kanıtlı veri arızalarını (F03 sensör kaybı, F08 haberleşme kaybı) aday gösterir.
+- `canovatwin-train` ve `canovatwin-site-rows`: tekrar üretilebilir eğitim ve etiketli saha verisiyle yeniden eğitim.
+- Motor 0.5.0: 0.4.0 kayıtları okunur, fakat yeni motorla aynı sonuç iddiasıyla yeniden oynatılmaz.
+
+## Önceki — Kanıt zaman bağlamı
 
 - Seçili kanıtın kaynak ölçümleri üç kanallı zaman grafiğinde işaretlenir.
 - On bileşenli ajan evrim planı ve kabul sınırları belgelendi.

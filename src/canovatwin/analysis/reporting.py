@@ -1,7 +1,9 @@
 """Reports are composed only after the evidence gate succeeds."""
 
 from ..contracts import ResearchSummary, TechnicalReport
+from ..learning.model import load_model
 from ..state import AnalysisContext
+from .signature import signature_from
 
 
 def compose_report(ctx: AnalysisContext) -> TechnicalReport:
@@ -32,9 +34,23 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
             if external
             else "Veriler sentetiktir; fiziksel model ve eşikler tesis verisiyle kalibre edilmemiştir."
         ),
-        "Hipotezler deterministik adaylardır; doğrulanmış arıza veya olasılık tahmini değildir.",
         "Kanıt kontrolü hesapların kaynağa uygunluğunu doğrular; fiziksel nedeni kesinleştirmez.",
     )
+    signature = signature_from(ctx.signals)
+    if signature is not None and signature[0].in_distribution:
+        limitations += (
+            f"Aday sıralaması dijital ikiz verisiyle eğitilmiş imza sınıflandırıcısından ({load_model().model_id}) "
+            "gelir; olasılıklar sentetik test kümesinde kalibre edilmiştir, saha verisiyle yeniden "
+            "eğitilmeden tesis doğruluğu varsayılmaz.",
+        )
+    else:
+        if signature is not None:
+            limitations += (
+                "Pencere sınıflandırıcının eğitim aralığının dışında; adaylar yalnızca örnek kurallardan üretildi.",
+            )
+        limitations += (
+            "Hipotezler deterministik adaylardır; doğrulanmış arıza veya olasılık tahmini değildir.",
+        )
     if status == "needs_review" and not hypotheses:
         limitations += ("Mevcut kurallar bu belirti için destekli bir kök neden adayı üretemedi.",)
     research = None

@@ -31,3 +31,11 @@ def request_factory(case_factory):
         return AnalysisRequest(window=case.window, as_of=case.observation_time)
 
     return make
+
+
+@pytest.fixture
+def rule_diagnosis(monkeypatch):
+    """Force the interpretable rule fallback, as for windows outside the classifier's range."""
+    import canovatwin.analysis.diagnosis as diagnosis
+
+    monkeypatch.setattr(diagnosis, "_learned", lambda ctx: None)

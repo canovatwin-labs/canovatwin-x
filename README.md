@@ -9,7 +9,7 @@ services or LLM calls. Validated external CSV windows have a separate, bounded
 offline review path.
 
 Developed within **CanovaTwin Labs**. Current application: **0.19.0** ·
-Analysis engine: **0.4.0** · Status: **research prototype**.
+Analysis engine: **0.5.0** · Status: **research prototype**.
 
 [Current status](docs/PROJECT_STATUS.md) · [Roadmap](docs/ROADMAP.md) ·
 [Development guide](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) ·
@@ -28,6 +28,11 @@ company telemetry or real equipment credentials are included.
 
 ## Implemented capabilities
 
+- **Learned fault signatures:** a classifier trained on 24,000 labelled digital-twin
+  windows ranks root-cause candidates with calibrated probabilities (held-out test:
+  93.9% top-1, 99.8% top-2, 94.6% fault-set macro F1). It ships as a pinned JSON
+  artifact with pure-Python inference, falls back to rules out of distribution, and
+  retrains on labelled site windows once sensors are connected. [Details](docs/LEARNING.md).
 - **Synthetic telemetry:** eleven reference scenarios and a dynamic mode with
   workload variation, ambient conditions, fan response and sensor lag.
 - **Evidence-based diagnosis:** data-quality checks, signal analysis, fault
@@ -56,8 +61,9 @@ company telemetry or real equipment credentials are included.
 
 Registered roles are not equivalent to active implementations. The remaining
 24 roles are planned. Document retrieval currently uses keyword matching over
-local demo notes; semantic RAG, learned anomaly models and LLM orchestration are
-not implemented. What-if comparisons use an illustrative reduced model, not a
+local demo notes; semantic RAG and LLM orchestration are not implemented. The
+fault-signature classifier is trained on digital-twin data; its accuracy on site
+telemetry is not yet measured. What-if comparisons use an illustrative reduced model, not a
 calibrated facility model. See the [capability inventory](docs/PROJECT_STATUS.md).
 
 ## Architecture

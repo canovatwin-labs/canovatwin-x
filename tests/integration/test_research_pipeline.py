@@ -4,7 +4,13 @@ import pytest
 from pydantic import ValidationError
 
 from canovatwin import agents
-from canovatwin.contracts import HistoricalCase, ResearchInputs, SimulationParameters, TechnicalDocument
+from canovatwin.contracts import (
+    FaultCode,
+    HistoricalCase,
+    ResearchInputs,
+    SimulationParameters,
+    TechnicalDocument,
+)
 from canovatwin.knowledge import demo_documents
 from canovatwin.policy import Policy
 from canovatwin.registry import ACTIVE_IDS, BY_ID
@@ -53,7 +59,7 @@ def test_twelve_role_profile_all_scenarios(request_factory, scenario):
         assert ids == ("A02", "A03", "B02", "F03", "F04")
         assert run.report.status == "clear"
     elif scenario in (Scenario.SENSOR_MISSING, Scenario.COMMUNICATION_LOSS):
-        assert ids == ("A02", "A06", "F03", "F04")
+        assert ids == ("A02", "A06", "B03", "B06", "F03", "F04")
         assert run.report.status == "insufficient_data"
     else:
         assert ids == ("A02", "A03", "B02", "F02", "B03", "B06", "D02", "D06", "F03", "F04")
@@ -81,7 +87,7 @@ def test_missing_data_is_localized_without_imputation(request_factory):
     assert result.fields[0].missing_count == 80
     assert result.fields[0].longest_missing_s == 80.0
     assert sum(s.inlet_c is None for s in request.window.samples) == 80
-    assert not run.report.hypotheses
+    assert [h.fault_code for h in run.report.hypotheses] == [FaultCode.SENSOR_MISSING]
 
 
 def test_stale_stream_and_temporal_gaps_are_separate(request_factory):
@@ -157,7 +163,7 @@ def test_chunk_offsets_and_ranking_are_deterministic(request_factory):
     assert all(h.excerpt == content[h.start : h.end] and len(h.excerpt) <= 600 for h in first)
 
 
-def test_critic_keeps_counterevidence_and_downgrades_weak_candidates(request_factory):
+def test_critic_keeps_counterevidence_and_downgrades_weak_candidates(request_factory, rule_diagnosis):
     report = Supervisor().run(extended(request_factory(Scenario.COOLING_LOSS))).report
     reviews = report.research.hypothesis_reviews
     assert any(r.verdict == "weak" and r.contradicting_evidence for r in reviews)

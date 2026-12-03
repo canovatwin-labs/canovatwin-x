@@ -1,7 +1,10 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from canovatwin.history import HistoryService
+from canovatwin.persistence.errors import ReplayIncompatible
 from canovatwin.persistence.models import RecordedAnalysis
 from canovatwin.persistence.sqlite import SQLiteRepository
 
@@ -13,7 +16,12 @@ def test_sprint5_record_without_generation_can_be_loaded_and_replayed(tmp_path):
     record = RecordedAnalysis.model_validate_json(json.dumps(raw))
     with SQLiteRepository(tmp_path / "old-record.sqlite3", create=True) as repo:
         repo.save(record)
-        replay = HistoryService(repo).replay(record.run_id)
+        service = HistoryService(repo)
+        # The stored 0.4.0 analysis loads unchanged, but a newer engine must not claim to replay it.
+        with pytest.raises(ReplayIncompatible):
+            service.replay(record.run_id)
+        current = service.analyze(record.request, policy=record.policy)
+        replay = service.replay(current.run_id)
         assert replay.matches
         assert replay.record.generation is None
         assert replay.record.request == record.request

@@ -53,7 +53,7 @@ def evaluate(repeats: int = 3) -> dict:
                 )
             )
     return dict(
-        engine_version="0.4.0",
+        engine_version="0.5.0",
         repeats=repeats,
         analysis_count=len(rows) * repeats,
         rows=rows,

@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
-from canovatwin.contracts import AnalysisRequest, AnalysisRun
+from canovatwin.contracts import AnalysisRequest, AnalysisRun, FaultCode
 from canovatwin.policy import Policy
 from canovatwin.registry import ACTIVE_IDS, BY_ID, REGISTRY
 from canovatwin.supervisor import Supervisor
@@ -79,7 +79,7 @@ def test_freshness_applies_to_latest_sample_not_entire_history(request_factory, 
 @pytest.mark.parametrize(
     "problem", ["missing", "range", "temperature_order", "duplicate_id", "duplicate_time", "reversed", "gap"]
 )
-def test_quality_failures_produce_report_without_diagnosis(request_factory, problem):
+def test_quality_failures_name_only_supported_data_faults(request_factory, problem):
     request = request_factory()
     samples = list(request.window.samples)
     change = {
@@ -97,8 +97,13 @@ def test_quality_failures_produce_report_without_diagnosis(request_factory, prob
     )
     run = Supervisor().run(request)
     assert run.status == "completed" and run.report.status == "insufficient_data"
-    assert run.report.observations and not run.report.hypotheses
-    assert tuple(t.agent_id for t in run.trace) == ("A02", "F03", "F04")
+    assert run.report.observations
+    expected = {"missing": {FaultCode.SENSOR_MISSING}, "gap": {FaultCode.COMMUNICATION_LOSS}}.get(
+        problem, set()
+    )
+    assert {h.fault_code for h in run.report.hypotheses} == expected
+    assert all(h.assessment == "uncertain" for h in run.report.hypotheses if problem == "gap")
+    assert tuple(t.agent_id for t in run.trace) == ("A02", "B03", "F03", "F04")
 
 
 def test_window_limit(request_factory):

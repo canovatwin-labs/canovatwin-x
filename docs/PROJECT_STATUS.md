@@ -1,6 +1,6 @@
 # CanovaTwin X — Güncel yetenek ve tamamlanma durumu
 
-**17 Kasım 2026 · Uygulama 0.19.0 / Motor 0.4.0 · Kanıt zaman bağlamı geliştirme dalı**
+**3 Aralık 2026 · Uygulama 0.19.0 / Motor 0.5.0 · Öğrenilmiş arıza imzası geliştirme dalı**
 
 Çalışan çıktı: yerel panel, API ve CLI üzerinden kullanılan, kalıcı geçmiş ve
 kanıtlı rapor üreten 12 uzmanlı çevrimdışı karar destek çekirdeği. Sprint 19 main üzerinde. Sprint 20 PR #48 ara dala birleştirildi; bu çalışma
@@ -96,7 +96,7 @@ Enerji dengesi, sınırlı karşı olgusal projeksiyon, referans sıcaklık tahm
 
 ### L6 — Çok ajanlı çekirdek: 12 uzmanlı çevrimdışı MVP tamamlandı
 
-Global Supervisor, ortak fabrika, izinli araçlar, görev/araç/süre bütçeleri, iki profil ve F03/F04 doğrulama kapıları çalışıyor. Katalog 36; uygulanmış rol 12; kalan rol 24. Doğrulanmış dış veri penceresinde yalnızca mevcut core6 çalışır; kanıt kaynağı ve rapor sınırlamaları farklıdır. Grup koordinatörleri planlı. LangGraph, LLM adaptörü ve vektör RAG henüz eklenmedi. Süre sınırı işbirliklidir; güvenilmeyen harici kodu zorla sonlandıran süreç izolasyonu yok.
+Global Supervisor, ortak fabrika, izinli araçlar, görev/araç/süre bütçeleri, iki profil ve F03/F04 doğrulama kapıları çalışıyor. Katalog 36; uygulanmış rol 12; kalan rol 24. Doğrulanmış dış veri penceresinde yalnızca mevcut core6 çalışır; kanıt kaynağı ve rapor sınırlamaları farklıdır. B03, dijital ikizle eğitilmiş imza sınıflandırıcısıyla aday sıralar; dağılım dışında kurallara döner. Grup koordinatörleri planlı. LangGraph, LLM adaptörü ve vektör RAG henüz eklenmedi. Süre sınırı işbirliklidir; güvenilmeyen harici kodu zorla sonlandıran süreç izolasyonu yok.
 
 ### L7 — Kullanıcı erişimi: CLI, API ve operasyon/deney paneli çalışıyor
 
@@ -123,7 +123,7 @@ Global Supervisor aşağıdaki 36 rolün dışındadır ve çalışır durumdad�
 
 - **B01 Fault Supervisor — Planlı.** Grup koordinatörü henüz yok.
 - **B02 Anomaly Investigator — Çalışıyor.** Belirtilerin bağlamsal kural analizi.
-- **B03 Root Cause Analyst — Çalışıyor.** Deterministik adaylar ve destek/karşı kanıtlar.
+- **B03 Root Cause Analyst — Çalışıyor.** Dijital ikiz verisiyle eğitilmiş imza sınıflandırıcısından olasılık sıralı adaylar; dağılım dışında kurallı adaylar ve destek/karşı kanıtlar; yetersiz veride kanıtlı veri arızaları. Ayrıntı: [LEARNING.md](LEARNING.md).
 - **B04 Fault Correlator — Planlı.** Ayrı olay korelasyon uzmanı yok.
 - **B05 Historical Case Matcher — Çalışıyor.** Sınırlı, zamansal olarak uygun geçmiş belirti eşleme.
 - **B06 Hypothesis Critic — Çalışıyor.** Adayları eleştirme, zayıfları ayırma ve belirsizliği koruma.
@@ -220,7 +220,7 @@ Sprint 15'te 618 Python testi ve 50 arayüz testi geçti; kod/biçim, TypeScript
 
 Sprint 15'te temiz ortamda kurulu 0.15.0 paketi ve gerçek HTTP üzerinden 22 referans + 33 dinamik birleşim ve üç aktarım profili, kimlik/yetki, kalıcı kayıt, durum, replay, sürüm/şema, panel varlıkları ve dört eşzamanlı yazma doğrulandı. Aynı kurulu pakette 66 yöntem/vaka değerlendirmesi tamamlandı; Sprint 7'nin süreler dışındaki sonuç hash'i değişmedi. Dış veri CLI'si üç parçalı yerel test dosyasında içe alma ve keşif incelemesi yaptı. Önceki sprintin kayıtları yeni deney metadatası olmadan okunup yeniden analiz edilebilir. WebKit'te Sprint 6 kapsamında dinamik ayarlarla deney, iletişim eskimesi uyarısı, üç grafik, replay, oturum temizliği ve dar/yatay/geniş ekran akışları kontrol edildi. Sprint 9 yeni panel akışı eklemedi.
 
-Henüz yapılmayanlar: çok kanallı ve arıza etiketli bağımsız HVAC veri kümesiyle teşhis doğrulaması, LLM/klasik ML baseline karşılaştırması, bağımsız veri üzerinde Macro-F1/Top-3 doğruluk, bilimsel güven aralıkları, gerçek şirket verisi ve donanım validasyonu. AAU veri kümesinin saat dilimi varsayımı yayıncı tarafından doğrulanmış değildir. Tüm ajanlar bu sürümde deterministik araç kullanır; eğitilmiş model veya 36 LLM çağrısı yoktur.
+Henüz yapılmayanlar: çok kanallı ve arıza etiketli bağımsız HVAC veri kümesiyle teşhis doğrulaması, LLM/klasik ML baseline karşılaştırması, bağımsız veri üzerinde Macro-F1/Top-3 doğruluk, bilimsel güven aralıkları, gerçek şirket verisi ve donanım validasyonu. AAU veri kümesinin saat dilimi varsayımı yayıncı tarafından doğrulanmış değildir. Tüm ajanlar deterministik araç kullanır; B03 adayları dijital ikiz verisiyle eğitilmiş, sabit sürümlü bir imza sınıflandırıcısından gelir ([LEARNING.md](LEARNING.md)). Saha verisinde doğruluğu henüz ölçülmedi; LLM çağrısı yoktur.
 
 Üretim emniyet sistemi, tam kurumsal ürün veya gerçek tesis dijital ikizi doğruluğu iddiası yoktur. Şubat 2027 sonrası şirketin izin verdiği donanıma salt okunur adaptör eklemek ileri kapsamdır.
 
