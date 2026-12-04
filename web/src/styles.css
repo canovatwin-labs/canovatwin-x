@@ -656,12 +656,6 @@ tbody tr:hover {
   font-size: 13px;
   margin-bottom: 20px;
 }
-.incident-header {
-  margin-bottom: 28px;
-}
-.incident-header .stats {
-  margin: 24px 0;
-}
 .run-bar {
   display: flex;
   gap: 16px;

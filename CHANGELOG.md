@@ -1,5 +1,19 @@
 # Changelog
 
+## Yayımlanmamış — Özet ilk ekranda
+
+- Olay ayrıntısı: özet (ne oldu, olası neden, ne kontrol edilmeli) sekmelerin üstüne
+  alındı; 1366×800 ekranda ilk bakışta görünür ve her sekmede kalır. Başlık kutusu tek
+  ince satıra indi; çalışma seçimi ve işlemler sayfa başlığına, sanal tesis şeması
+  Telemetri sekmesine, kimlikler Geçmiş sekmesine taşındı.
+- "İnceleme gerekli" yalnızca özet etiketinde yazar. Aday kartında olasılık bir kez
+  (çubukta) yazar; "Korundu" + "Aday neden" yerine tek etiket: *Desteklenen / Belirsiz /
+  Zayıf aday*. Motor ve rapor metni değişmedi; yalnızca panel gösterimi.
+- "PDF olarak kaydet" başka sekmedeyken de tam raporu yazdırır.
+- Operasyon merkezi: alttaki kartları tekrar eden dört sayı kutusu ve ikinci kuyruk
+  bağlantısı kaldırıldı; son çalışmanın grafikleri kapalı açılır bölümde (sayfa 2335 →
+  1752 px).
+
 ## 0.20.1 — Sade ekran ve dürüst anlatım (motor 0.6.1)
 
 - Olay raporunun ilk görünümü yalnızca özet, sıcaklık grafiği ve neden adaylarından

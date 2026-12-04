@@ -3,7 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { RecordAnalysis } from '../src/api/types';
 import { energySummary } from '../src/energy';
-import { chartMarkers, probabilityText, ReportView, TraceView, whatHappened } from '../src/Report';
+import {
+  candidateStanding,
+  chartMarkers,
+  explanationText,
+  probabilityText,
+  ReportView,
+  TraceView,
+  whatHappened,
+} from '../src/Report';
 import { seriesSegments, TemperatureChart } from '../src/Telemetry';
 import { data } from './fixtures';
 
@@ -123,7 +131,10 @@ describe('plain-language result brief', () => {
     render(<ReportView record={reviewed()} />);
     expect(screen.queryByText('Hipotez eleştirisi')).toBeNull();
     const cards = screen.getAllByRole('article').filter((item) => item.closest('.hypotheses'));
-    expect(within(cards[0]!).getByText('Sonuçsuz')).toBeVisible();
+    // One label per candidate: "Sonuçsuz" (critique) and "Belirsiz aday" (assessment) merge.
+    const labels = [...cards[0]!.querySelectorAll('.section-heading .badge')];
+    expect(labels.map((item) => item.textContent)).toEqual(['Belirsiz aday']);
+    expect(within(cards[0]!).queryByText('Sonuçsuz')).toBeNull();
     expect(within(cards[0]!).getByRole('meter')).toHaveAttribute('aria-valuenow', '83');
     expect(screen.getByText(/Eleştiri sonrası elenen: IT yükü artışı \(Zayıf\)/)).toBeVisible();
   });
@@ -318,6 +329,50 @@ describe('energy indicator', () => {
     await openFold('Enerji göstergesi');
     expect(screen.getByText(/^−%\d+$/)).toBeVisible();
     expect(screen.queryByText(/%-/)).toBeNull();
+  });
+});
+
+describe('candidate card says each thing once', () => {
+  it('maps critique verdict and assessment to a single label', () => {
+    expect(candidateStanding('candidate', 'retained')).toEqual({
+      text: 'Desteklenen aday',
+      tone: 'neutral',
+    });
+    expect(candidateStanding('uncertain', 'inconclusive').text).toBe('Belirsiz aday');
+    expect(candidateStanding('candidate', 'weak').text).toBe('Zayıf aday');
+    expect(candidateStanding('uncertain').text).toBe('Belirsiz aday');
+    expect(candidateStanding('candidate').text).toBe('Aday neden');
+  });
+  it('writes the model probability once, in the bar, and keeps the training caveat', () => {
+    const record = reviewed();
+    const top = record.result.report!.hypotheses[0]!;
+    top.explanation =
+      'Fan komutu ile geri bildirim ayrışıyor (model olasılığı > %99; simülasyon verisiyle eğitilmiş model).';
+    const evidence = record.result.evidence.find(
+      (item) => item.metric === 'signature_p_fan_mismatch',
+    )!;
+    evidence.value = 0.997;
+    record.result.report!.research!.hypothesis_reviews![0]!.verdict = 'retained';
+    top.assessment = 'candidate';
+    render(<ReportView record={record} />);
+    const card = screen
+      .getAllByRole('article')
+      .find((item) => item.closest('.hypotheses') && item.textContent?.includes('1.'))!;
+    expect(card.textContent!.match(/> %99/g)).toHaveLength(1);
+    expect(within(card).getByRole('meter')).toHaveTextContent('> %99');
+    expect(
+      within(card).getByText(
+        'Fan komutu ile geri bildirim ayrışıyor (simülasyon verisiyle eğitilmiş model).',
+      ),
+    ).toBeVisible();
+    expect(within(card).getByText('Desteklenen aday')).toBeVisible();
+    expect(within(card).queryByText('Korundu')).toBeNull();
+    expect(within(card).queryByText('Aday neden')).toBeNull();
+  });
+  it('keeps the sentence whole when there is no bar to carry the number', () => {
+    const text = 'X (model olasılığı %42,0; simülasyon verisiyle eğitilmiş model).';
+    expect(explanationText(text, false)).toBe(text);
+    expect(explanationText(text, true)).toBe('X (simülasyon verisiyle eğitilmiş model).');
   });
 });
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ApiClient } from './api/client';
-import { Badge, Empty, ErrorNotice, Loading, PageHeading, Stat } from './components';
+import { Badge, Empty, ErrorNotice, Loading, PageHeading } from './components';
 import { useLoad } from './hooks';
 import { agentName, date, groups } from './labels';
 import { LatestRunPreview } from './Overview';
@@ -16,7 +16,6 @@ export function Operations({ api }: { api: ApiClient }) {
     return { assets, agents, incidents };
   }, [api, refresh]);
   const data = state.data;
-  const active = data?.agents.filter((agent) => agent.status === 'active').length ?? 0;
   const open = data?.incidents.items.filter((incident) => incident.status !== 'closed').length ?? 0;
   const closed = (data?.incidents.items.length ?? 0) - open;
   return (
@@ -48,40 +47,22 @@ export function Operations({ api }: { api: ApiClient }) {
       ) : (
         data && (
           <>
-            <div className="ops-kpis">
-              <Stat
-                title="Görüntülenen ekipman"
-                value={data.assets.items.length}
-                detail="Katalogdaki ilk 10 ekipman"
-              />
-              <Stat
-                title="Kayıtlı analiz"
-                value={data.assets.items.reduce((sum, asset) => sum + asset.run_count, 0)}
-                detail="Görüntülenen ekipmanların tüm koşumları"
-              />
-              <Stat
-                title="Açık inceleme"
-                value={open}
-                detail="Son 10 olayın açık ve incelenen kayıtları"
-              />
-              <Stat
-                title="Uygulanmış uzman"
-                value={`${active} / ${data.agents.length}`}
-                detail="Kayıtlı rol uygulamaları · canlı çalışma sayısı değil"
-              />
-            </div>
             <div className="ops-grid">
               <section className="card fleet-panel">
                 <div className="section-heading">
                   <div>
                     <p className="eyebrow">EKİPMAN GEZGİNİ</p>
                     <h2>Ekipman filosu</h2>
+                    <small className="muted">
+                      {data.assets.items.length} ekipman ·{' '}
+                      {data.assets.items.reduce((sum, asset) => sum + asset.run_count, 0)} kayıtlı
+                      analiz
+                    </small>
                   </div>
                   <a href="#/assets">Tüm ekipmanlar ↗</a>
                 </div>
                 <p className="muted">
-                  Yapılandırılmış hedefler bağımsız sanal modellerdir. Gözlenen kimliklerde model
-                  tanımı olmayabilir; kartlar fiziksel tesis topolojisi değildir.
+                  Kartlar sanal modellerdir, fiziksel tesis topolojisi değildir.
                 </p>
                 {data.assets.items.length ? (
                   <div className="fleet-map">
@@ -173,18 +154,18 @@ export function Operations({ api }: { api: ApiClient }) {
                       <span className="key-dot slate" />
                       Kapalı <b>{closed}</b>
                     </p>
-                    <small>
-                      İlk sayfadaki son 10 olay. Arıza olasılığı veya başarı skoru değildir.
-                    </small>
+                    <small>Son 10 olayın açık ve incelenen kayıtları</small>
+                    <small>Arıza olasılığı veya başarı skoru değildir.</small>
                   </div>
                 </div>
-                <a className="button secondary wide" href="#/incidents">
-                  İnceleme kuyruğunu aç →
-                </a>
               </section>
             </div>
             {data.incidents.items[0] ? (
-              <LatestRunPreview api={api} runId={data.incidents.items[0].latest_run_id} />
+              <LatestRunPreview
+                api={api}
+                runId={data.incidents.items[0].latest_run_id}
+                foldCharts
+              />
             ) : (
               <section className="card ops-empty">
                 <p className="eyebrow">DİJİTAL İKİZ LABORATUVARI</p>

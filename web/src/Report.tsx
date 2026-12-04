@@ -118,7 +118,48 @@ export function probabilityText(probability: number) {
   return `%${number(probability * 100, 0)}`;
 }
 
-export function ResultBrief({ record }: { record: RecordAnalysis }) {
+/** Title line that only the printed report shows. */
+export function PrintHeader({ record }: { record: RecordAnalysis }) {
+  const samples = record.request.window.samples;
+  return (
+    <header className="print-only print-header">
+      <h1>CanovaTwin X · Arıza inceleme raporu</h1>
+      <p>
+        {record.request.window.asset_id} · {date(samples[0]!.timestamp)} —{' '}
+        {date(samples.at(-1)!.timestamp)} · Motor {record.engine_version} · Çalışma {record.run_id}
+      </p>
+    </header>
+  );
+}
+
+/**
+ * The classifier explanation ends with "(model olasılığı > %99; simülasyon verisiyle
+ * eğitilmiş model)". When the card already draws the probability bar, drop the number
+ * from the sentence so it is written once; the training-data caveat stays.
+ */
+export function explanationText(explanation: string, probabilityShown: boolean) {
+  return probabilityShown ? explanation.replace(/model olasılığı [^;()]+; /, '') : explanation;
+}
+
+/** One label for a candidate: the critique verdict and the assessment say the same thing. */
+export function candidateStanding(
+  assessment: Hypothesis['assessment'],
+  verdict?: 'retained' | 'weak' | 'inconclusive',
+) {
+  if (verdict === 'weak') return { text: 'Zayıf aday', tone: 'warn' };
+  if (verdict === 'inconclusive' || assessment === 'uncertain')
+    return { text: 'Belirsiz aday', tone: 'warn' };
+  if (verdict === 'retained') return { text: 'Desteklenen aday', tone: 'neutral' };
+  return { text: 'Aday neden', tone: 'neutral' };
+}
+
+export function ResultBrief({
+  record,
+  onPrint = () => window.print(),
+}: {
+  record: RecordAnalysis;
+  onPrint?: () => void;
+}) {
   const report = record.result.report!;
   const [top, second] = report.hypotheses;
   const probability = top ? candidateProbability(record, top) : undefined;
@@ -131,7 +172,7 @@ export function ResultBrief({ record }: { record: RecordAnalysis }) {
         <h2 id="brief-title">Özet</h2>
         <div className="actions">
           <Badge value={report.status} />
-          <button className="secondary no-print" type="button" onClick={() => window.print()}>
+          <button className="secondary no-print" type="button" onClick={onPrint}>
             PDF olarak kaydet
           </button>
         </div>
@@ -255,9 +296,12 @@ function legacyModelNote(record: RecordAnalysis) {
 export function ReportView({
   record,
   onInspectEvidence,
+  withBrief = true,
 }: {
   record: RecordAnalysis;
   onInspectEvidence?: (id: string) => void;
+  /** False when the page already shows the print header and the summary above its tabs. */
+  withBrief?: boolean;
 }) {
   const result = record.result;
   const report = result.report;
@@ -305,15 +349,12 @@ export function ReportView({
   const modelNote = legacyModelNote(record);
   return (
     <div className="stack report" ref={container}>
-      <header className="print-only print-header">
-        <h1>CanovaTwin X · Arıza inceleme raporu</h1>
-        <p>
-          {record.request.window.asset_id} · {date(samples[0]!.timestamp)} —{' '}
-          {date(samples.at(-1)!.timestamp)} · Motor {record.engine_version} · Çalışma{' '}
-          {record.run_id}
-        </p>
-      </header>
-      <ResultBrief record={record} />
+      {withBrief && (
+        <>
+          <PrintHeader record={record} />
+          <ResultBrief record={record} />
+        </>
+      )}
       <TelemetryChart
         samples={samples}
         interval={record.request.research?.expected_interval_s}
@@ -326,16 +367,14 @@ export function ReportView({
             {report.hypotheses.map((hypothesis, index) => {
               const probability = candidateProbability(record, hypothesis);
               const review = reviews.get(hypothesis.fault_code);
+              const standing = candidateStanding(hypothesis.assessment, review?.verdict);
               return (
                 <article key={hypothesis.fault_code}>
                   <div className="section-heading">
                     <h4>
                       {index + 1}. {label(hypothesis.fault_code)}
                     </h4>
-                    <div className="actions">
-                      {review && <Badge value={review.verdict} />}
-                      <Badge value={hypothesis.assessment} />
-                    </div>
+                    <span className={`badge ${standing.tone}`}>{standing.text}</span>
                   </div>
                   {probability !== undefined && (
                     <div
@@ -350,7 +389,7 @@ export function ReportView({
                       <b>{probabilityText(probability)}</b>
                     </div>
                   )}
-                  <p>{hypothesis.explanation}</p>
+                  <p>{explanationText(hypothesis.explanation, probability !== undefined)}</p>
                   {review && <small>Eleştiri: {review.reason}</small>}
                   <details className="tech">
                     <summary>Kanıt kimlikleri</summary>

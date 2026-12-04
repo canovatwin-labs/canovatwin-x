@@ -1,12 +1,20 @@
 import { comparisonLink } from './Comparison';
 import { useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { ApiError } from './api/client';
 import type { Incident, Status } from './api/types';
 import type { Session } from './App';
-import { Badge, Empty, ErrorNotice, Loading, PageHeading, Pager, Stat } from './components';
+import { Badge, Empty, ErrorNotice, Loading, PageHeading, Pager } from './components';
 import { useLoad } from './hooks';
-import { auditReason, date, label } from './labels';
-import { EvidenceView, ReportView, TraceView, chartMarkers } from './Report';
+import { auditReason, date, label, timeRange } from './labels';
+import {
+  EvidenceView,
+  PrintHeader,
+  ReportView,
+  ResultBrief,
+  TraceView,
+  chartMarkers,
+} from './Report';
 import { Telemetry } from './Telemetry';
 import { PlantSnapshot } from './Overview';
 
@@ -95,13 +103,65 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
       setBusy(false);
     }
   }
+  /** The PDF is the report tab: mount it (and its print listener) before printing. */
+  function printReport() {
+    flushSync(() => setTab('report'));
+    window.print();
+  }
   const data = loaded.data;
+  const shown = !loaded.loading && loaded.error === undefined ? data : undefined;
+  const controls = shown && (
+    <div className="run-bar no-print">
+      <label className="inline-label">
+        Görüntülenen çalışma
+        <select
+          value={shown.record.run_id}
+          onChange={(event) => setSelectedRun(event.target.value)}
+          disabled={busy}
+        >
+          {!shown.runs.items.some((run) => run.run_id === shown.record.run_id) && (
+            <option value={shown.record.run_id}>
+              {date(shown.record.recorded_at)} · Seçili çalışma
+            </option>
+          )}
+          {shown.runs.items.map((run) => (
+            <option key={run.run_id} value={run.run_id}>
+              {date(run.recorded_at)}
+              {run.replay_of ? ' · Yeniden analiz' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        className="secondary"
+        disabled={busy || session.principal.role !== 'writer'}
+        onClick={() => replay(shown.record.run_id)}
+      >
+        {busy ? 'İşlem sürüyor…' : 'Kaydı yeniden analiz et'}
+      </button>
+      <a className="button secondary" href={comparisonLink(shown.record.run_id)}>
+        Temel olarak karşılaştır
+      </a>
+      {shown.record.stream_experiment && (
+        <a className="button secondary" href={`#/stream/${shown.record.run_id}`}>
+          Aktarım deneyini incele
+        </a>
+      )}
+      <button
+        className="secondary"
+        disabled={busy}
+        onClick={() => setRefresh((value) => value + 1)}
+      >
+        Güncelle
+      </button>
+    </div>
+  );
   return (
     <>
       <a className="back-link" href="#/incidents">
         ← Olay incelemeleri
       </a>
-      <PageHeading kicker="OLAY AYRINTISI" title="Kanıt ve inceleme">
+      <PageHeading kicker="OLAY AYRINTISI" title="Kanıt ve inceleme" action={controls}>
         Ölçümden rapora uzanan kayıtlı çalışma.
       </PageHeading>
       {notice && (
@@ -124,138 +184,32 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
       ) : (
         data && (
           <>
-            <section className="card incident-header">
-              <div className="section-heading">
-                <div>
-                  <a
-                    className="eyebrow"
-                    href={`#/assets/${encodeURIComponent(data.incident.asset_id)}`}
-                  >
-                    {data.incident.asset_id}
-                  </a>
-                  <p className="strong">
-                    {date(data.record.request.window.samples[0]!.timestamp)} —{' '}
-                    {date(data.record.request.window.samples.at(-1)!.timestamp)}
-                  </p>
-                  <small>
-                    {data.record.request.window.samples.length} ölçüm ·{' '}
-                    {label(data.record.request.window.source)} · İlk kayıt{' '}
-                    {date(data.incident.created_at)}
-                  </small>
-                </div>
-                <div className="actions">
-                  <a className="button secondary" href={comparisonLink(data.record.run_id)}>
-                    Temel olarak karşılaştır
-                  </a>
-                  {data.record.stream_experiment && (
-                    <a className="button secondary" href={`#/stream/${data.record.run_id}`}>
-                      Aktarım deneyini incele
-                    </a>
+            <section className="incident-line" aria-label="Olay bilgisi">
+              <p className="line-facts">
+                <a href={`#/assets/${encodeURIComponent(data.incident.asset_id)}`}>
+                  {data.incident.asset_id}
+                </a>
+                <span>
+                  {timeRange(
+                    data.record.request.window.samples[0]!.timestamp,
+                    data.record.request.window.samples.at(-1)!.timestamp,
                   )}
-                  <button
-                    className="secondary"
-                    disabled={busy}
-                    onClick={() => setRefresh((value) => value + 1)}
-                  >
-                    Güncelle
-                  </button>
-                </div>
-              </div>
-              <div className="stats two">
-                <Stat
-                  title="Analiz sonucu"
-                  value={
-                    <Badge
-                      value={
-                        data.record.result.status === 'blocked'
-                          ? 'blocked'
-                          : data.record.result.report?.status
-                      }
-                    />
-                  }
-                  detail={
-                    data.record.result.report?.human_review_required
-                      ? 'İnsan incelemesi gerekli'
-                      : 'Belirti yok'
-                  }
-                />
-                <Stat
-                  title="İnceleme durumu"
-                  value={<Badge value={data.incident.status} />}
-                  detail={`${data.incident.run_count} kayıtlı çalışma`}
-                />
-              </div>
-              <div className="run-bar">
-                <label className="inline-label">
-                  Görüntülenen çalışma
-                  <select
-                    value={data.record.run_id}
-                    onChange={(event) => setSelectedRun(event.target.value)}
-                    disabled={busy}
-                  >
-                    {!data.runs.items.some((run) => run.run_id === data.record.run_id) && (
-                      <option value={data.record.run_id}>
-                        {date(data.record.recorded_at)} · Seçili çalışma
-                      </option>
-                    )}
-                    {data.runs.items.map((run) => (
-                      <option key={run.run_id} value={run.run_id}>
-                        {date(run.recorded_at)}
-                        {run.replay_of ? ' · Yeniden analiz' : ''}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  className="secondary"
-                  disabled={busy || session.principal.role !== 'writer'}
-                  onClick={() => replay(data.record.run_id)}
-                >
-                  {busy ? 'İşlem sürüyor…' : 'Kaydı yeniden analiz et'}
-                </button>
-              </div>
-              <details className="tech">
-                <summary>Teknik ayrıntılar</summary>
-                <dl className="spec-list">
-                  <div>
-                    <dt>Olay kimliği</dt>
-                    <dd className="mono">{id}</dd>
-                  </div>
-                  <div>
-                    <dt>Çalışma kimliği</dt>
-                    <dd className="mono">{data.record.run_id}</dd>
-                  </div>
-                  <div>
-                    <dt>İnceleme revizyonu</dt>
-                    <dd>{data.incident.revision}</dd>
-                  </div>
-                  <div>
-                    <dt>Analiz motoru</dt>
-                    <dd>{data.record.engine_version}</dd>
-                  </div>
-                  <div>
-                    <dt>Ajan adımı</dt>
-                    <dd>
-                      {data.record.result.trace.length} ·{' '}
-                      {
-                        data.record.result.trace.filter((step) => step.status === 'completed')
-                          .length
-                      }{' '}
-                      tamamlanan ·{' '}
-                      {data.record.result.trace.filter((step) => step.status === 'failed').length}{' '}
-                      başarısız
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Uzman profili</dt>
-                    <dd>{data.record.request.research ? 'mvp12' : 'core6'}</dd>
-                  </div>
-                </dl>
-              </details>
+                </span>
+                <span>
+                  {data.record.request.window.samples.length} ölçüm ·{' '}
+                  {label(data.record.request.window.source)}
+                </span>
+                <span className="line-status">
+                  Olay <Badge value={data.incident.status} />
+                </span>
+              </p>
             </section>
-            <section className="card detail-snapshot">
-              <PlantSnapshot record={data.record} inDetail />
-            </section>
+            {data.record.result.report && (
+              <>
+                <PrintHeader record={data.record} />
+                <ResultBrief record={data.record} onPrint={printReport} />
+              </>
+            )}
             <div className="tabs" role="tablist" aria-label="Analiz ayrıntıları">
               {tabs.map(([key, title], index) => (
                 <button
@@ -301,6 +255,7 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
               {tab === 'report' && (
                 <ReportView
                   record={data.record}
+                  withBrief={false}
                   onInspectEvidence={(evidenceId) => {
                     setEvidenceTarget({ run: data.record.run_id, id: evidenceId });
                     setTab('evidence');
@@ -309,11 +264,16 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
                 />
               )}
               {tab === 'telemetry' && (
-                <Telemetry
-                  samples={data.record.request.window.samples}
-                  interval={data.record.request.research?.expected_interval_s}
-                  markers={chartMarkers(data.record)}
-                />
+                <div className="stack">
+                  <section className="detail-snapshot">
+                    <PlantSnapshot record={data.record} inDetail />
+                  </section>
+                  <Telemetry
+                    samples={data.record.request.window.samples}
+                    interval={data.record.request.research?.expected_interval_s}
+                    markers={chartMarkers(data.record)}
+                  />
+                </div>
               )}
               {tab === 'evidence' && (
                 <EvidenceView
@@ -346,6 +306,55 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
               )}
               {tab === 'history' && (
                 <div className="stack">
+                  <details className="tech">
+                    <summary>Teknik ayrıntılar</summary>
+                    <dl className="spec-list">
+                      <div>
+                        <dt>Olay kimliği</dt>
+                        <dd className="mono">{id}</dd>
+                      </div>
+                      <div>
+                        <dt>Çalışma kimliği</dt>
+                        <dd className="mono">{data.record.run_id}</dd>
+                      </div>
+                      <div>
+                        <dt>İlk kayıt</dt>
+                        <dd>{date(data.incident.created_at)}</dd>
+                      </div>
+                      <div>
+                        <dt>Kayıtlı çalışma</dt>
+                        <dd>{data.incident.run_count}</dd>
+                      </div>
+                      <div>
+                        <dt>İnceleme revizyonu</dt>
+                        <dd>{data.incident.revision}</dd>
+                      </div>
+                      <div>
+                        <dt>Analiz motoru</dt>
+                        <dd>{data.record.engine_version}</dd>
+                      </div>
+                      <div>
+                        <dt>Ajan adımı</dt>
+                        <dd>
+                          {data.record.result.trace.length} ·{' '}
+                          {
+                            data.record.result.trace.filter((step) => step.status === 'completed')
+                              .length
+                          }{' '}
+                          tamamlanan ·{' '}
+                          {
+                            data.record.result.trace.filter((step) => step.status === 'failed')
+                              .length
+                          }{' '}
+                          başarısız
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Uzman profili</dt>
+                        <dd>{data.record.request.research ? 'mvp12' : 'core6'}</dd>
+                      </div>
+                    </dl>
+                  </details>
                   <div>
                     <h3>Çalışma geçmişi</h3>
                     <div className="table-scroll">

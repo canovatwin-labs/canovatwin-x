@@ -28,6 +28,26 @@ describe('operations center', () => {
     expect(run).toHaveBeenCalledWith(data.incident.latest_run_id);
     expect(screen.getByText('Son 10 olayın açık ve incelenen kayıtları')).toBeVisible();
   });
+  it('says each count once and folds the charts the incident page already shows', async () => {
+    const api = session().api;
+    vi.spyOn(api, 'agents').mockResolvedValue(data.agents);
+    vi.spyOn(api, 'incidents').mockResolvedValue({ items: [data.incident], limit: 10, offset: 0 });
+    vi.spyOn(api, 'run').mockResolvedValue(data.record);
+    const { container } = render(<Operations api={api} />);
+    expect(await screen.findByText('Canlı bağlantı yok')).toBeVisible();
+    expect(container.querySelector('.ops-kpis')).toBeNull();
+    expect(screen.queryByText('Uygulanmış uzman')).toBeNull();
+    expect(screen.getByText(/^2 ekipman · 0 kayıtlı analiz$/)).toBeVisible();
+    expect(screen.queryByRole('link', { name: /İnceleme kuyruğunu aç/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Tümünü aç ↗' })).toHaveAttribute(
+      'href',
+      '#/incidents',
+    );
+    const chart = screen.getByRole('img', { name: /Kayıtlı IT yükü/, hidden: true });
+    expect(chart).not.toBeVisible();
+    await userEvent.click(screen.getByRole('heading', { name: 'Ölçüm grafikleri' }));
+    expect(chart).toBeVisible();
+  });
   it('does not invent a model for an observed-only asset', async () => {
     const api = session().api;
     vi.mocked(api.assets).mockResolvedValue({
@@ -46,7 +66,7 @@ describe('operations center', () => {
     vi.spyOn(api, 'incidents').mockResolvedValue({ items: [], limit: 10, offset: 0 });
     render(<Operations api={api} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Katalog okunamadı');
-    expect(screen.queryByText('Kayıtlı analiz')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ekipman filosu')).not.toBeInTheDocument();
   });
 });
 

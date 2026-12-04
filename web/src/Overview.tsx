@@ -3,6 +3,7 @@ import type { RecordAnalysis } from './api/types';
 import { Badge, ErrorNotice, Loading } from './components';
 import { useLoad } from './hooks';
 import { date, number, scenarios } from './labels';
+import { Fold } from './Report';
 import { TelemetryChart } from './Telemetry';
 import { workloadNames } from './Experiment';
 
@@ -120,7 +121,16 @@ export function PlantSnapshot({
   );
 }
 
-export function LatestRunPreview({ api, runId }: { api: ApiClient; runId: string }) {
+export function LatestRunPreview({
+  api,
+  runId,
+  foldCharts = false,
+}: {
+  api: ApiClient;
+  runId: string;
+  /** The operations page folds the charts: the incident detail already shows them. */
+  foldCharts?: boolean;
+}) {
   const loaded = useLoad(() => api.run(runId), [api, runId]);
   return (
     <section className="card operations-overview">
@@ -144,17 +154,13 @@ export function LatestRunPreview({ api, runId }: { api: ApiClient; runId: string
         loaded.data && (
           <>
             <PlantSnapshot record={loaded.data} />
-            <div className="overview-charts">
-              <TelemetryChart
-                samples={loaded.data.request.window.samples}
-                interval={loaded.data.request.research?.expected_interval_s}
-              />
-              <TelemetryChart
-                samples={loaded.data.request.window.samples}
-                interval={loaded.data.request.research?.expected_interval_s}
-                kind="power"
-              />
-            </div>
+            {foldCharts ? (
+              <Fold title="Ölçüm grafikleri">
+                <OverviewCharts record={loaded.data} />
+              </Fold>
+            ) : (
+              <OverviewCharts record={loaded.data} />
+            )}
             <div className="result-ribbon">
               <Badge
                 value={
@@ -173,5 +179,21 @@ export function LatestRunPreview({ api, runId }: { api: ApiClient; runId: string
         )
       )}
     </section>
+  );
+}
+
+function OverviewCharts({ record }: { record: RecordAnalysis }) {
+  return (
+    <div className="overview-charts">
+      <TelemetryChart
+        samples={record.request.window.samples}
+        interval={record.request.research?.expected_interval_s}
+      />
+      <TelemetryChart
+        samples={record.request.window.samples}
+        interval={record.request.research?.expected_interval_s}
+        kind="power"
+      />
+    </div>
   );
 }
