@@ -51,10 +51,39 @@ class SensorSample(Contract):
         return self
 
 
+MeasurementChannel = Literal[
+    "inlet_c",
+    "reference_inlet_c",
+    "return_c",
+    "supply_c",
+    "ambient_c",
+    "humidity_pct",
+    "fan_command_pct",
+    "fan_feedback_pct",
+    "airflow_m3s",
+    "it_load_kw",
+    "cooling_kw",
+]
+
+
 class TelemetryWindow(Contract):
     source: Literal["synthetic", "declared_external"] = "synthetic"
     asset_id: Identifier = "synthetic-unit-01"
     samples: tuple[SensorSample, ...] = Field(min_length=3, max_length=600)
+    # Channels the site does not measure at all. They are absent by design, not lost sensors.
+    # Omitted from serialization when empty, so existing windows keep their bytes and identity.
+    unmeasured: tuple[MeasurementChannel, ...] = Field(
+        default=(), max_length=11, exclude_if=lambda value: not value
+    )
+
+    @model_validator(mode="after")
+    def unmeasured_channels_are_empty(self):
+        if len(set(self.unmeasured)) != len(self.unmeasured):
+            raise ValueError("unmeasured channels must be unique")
+        for name in self.unmeasured:
+            if any(getattr(sample, name) is not None for sample in self.samples):
+                raise ValueError(f"unmeasured channel {name} carries values")
+        return self
 
 
 class TechnicalDocument(Contract):
@@ -271,6 +300,8 @@ class SimulationValidationResult(Contract):
     kind: Literal["simulation_validation"] = "simulation_validation"
     mae_c: float = Field(ge=0)
     rmse_c: float = Field(ge=0)
+    # Error of "temperature stays at its first reading"; absent in records before 0.6.0.
+    persistence_rmse_c: float | None = Field(default=None, ge=0)
     model_adequate: bool
     assessments: tuple[SimulationAssessment, ...]
     evidence: tuple[Evidence, ...]
@@ -286,6 +317,7 @@ class ResearchSummary(Contract):
     model_adequate: bool | None = None
     model_mae_c: float | None = None
     model_rmse_c: float | None = None
+    model_persistence_rmse_c: float | None = None
 
 
 class VerificationResult(Contract):
@@ -307,6 +339,8 @@ class TechnicalReport(Contract):
     limitations: tuple[str, ...]
     human_review_required: bool
     research: ResearchSummary | None = None
+    # Advice for the reviewing engineer, in candidate order; empty before engine 0.6.0.
+    next_checks: tuple[str, ...] = Field(default=(), max_length=4)
 
 
 AgentPayload = Annotated[

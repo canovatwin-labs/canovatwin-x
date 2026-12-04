@@ -2,6 +2,12 @@
 
 One sensible-heat zone, first-order actuators, prescribed workload and ambient
 disturbances. Humidity is an illustrative signal, not a moisture-balance model.
+
+``dynamic-1.1`` (the default) separates the plant from the analysis model: thermal
+capacity and envelope conductance are drawn per seed and never published, the
+reference sensor has its own lag and noise, and the power meters carry calibration
+error. Model-error checks therefore compare a nominal model with a plant it does not
+know exactly. ``dynamic-1.0`` records keep regenerating their original windows.
 """
 
 from datetime import timedelta
@@ -25,7 +31,7 @@ class OperatingConditions(Contract):
 class GenerationMetadata(Contract):
     """Experiment provenance, deliberately outside AnalysisRequest/agent inputs."""
 
-    generator_version: Literal["dynamic-1.0"] = "dynamic-1.0"
+    generator_version: Literal["dynamic-1.0", "dynamic-1.1"] = "dynamic-1.1"
     scenario: Scenario
     count: int = Field(ge=30, le=600)
     seed: int
@@ -73,12 +79,25 @@ def _generate(metadata: GenerationMetadata, variation: ExperimentVariation | Non
     metadata = GenerationMetadata.model_validate(metadata.model_dump())
     conditions = metadata.conditions
     scenario = metadata.scenario
-    config = TwinConfig(ambient_c=conditions.ambient_c)
+    realistic = metadata.generator_version != "dynamic-1.0"
+    # Separate streams keep the workload/noise sequence identical across versions.
+    plant_rng = Random(metadata.seed ^ 0x504C4E54)
+    meter_rng = Random(metadata.seed ^ 0x4D455452)
+    nominal = TwinConfig()
+    config = TwinConfig(
+        ambient_c=conditions.ambient_c,
+        thermal_capacity_kj_per_k=nominal.thermal_capacity_kj_per_k
+        * (plant_rng.uniform(0.85, 1.2) if realistic else 1.0),
+        ambient_conductance_kw_per_k=nominal.ambient_conductance_kw_per_k
+        * (plant_rng.uniform(0.7, 1.4) if realistic else 1.0),
+    )
+    load_gain = 1 + plant_rng.uniform(-0.01, 0.01) if realistic else 1.0
+    cooling_gain = 1 + plant_rng.uniform(-0.025, 0.025) if realistic else 1.0
     rng = Random(metadata.seed)
     temperature = config.target_inlet_c
     fan = 49.0
     cooling = 4.9
-    sensor = temperature
+    sensor = reference = temperature
     onset = metadata.count // 3 if variation is None else int(metadata.count * variation.onset_fraction)
     severity = 1.0 if variation is None else variation.severity
     noise = 0.04 if variation is None else variation.sensor_noise_c
@@ -111,6 +130,13 @@ def _generate(metadata: GenerationMetadata, variation: ExperimentVariation | Non
             load += 4.2 * severity * ramp
         sensor = lag(sensor, temperature, 2.0)
         inlet = sensor + rng.uniform(-noise, noise)
+        if realistic:
+            reference = lag(reference, temperature, 3.0)
+            measured_reference = reference + meter_rng.uniform(-0.05, 0.05)
+            measured_load = load * load_gain * (1 + meter_rng.uniform(-0.004, 0.004))
+            measured_cooling = cooling * cooling_gain * (1 + meter_rng.uniform(-0.01, 0.01))
+        else:
+            measured_reference, measured_load, measured_cooling = temperature, load, cooling
         if scenario == Scenario.SENSOR_BIAS:
             inlet += 5.0 * severity * ramp
         if (
@@ -125,7 +151,7 @@ def _generate(metadata: GenerationMetadata, variation: ExperimentVariation | Non
                     sample_id=f"sample-{i:04d}",
                     timestamp=metadata.start + timedelta(seconds=i),
                     inlet_c=inlet,
-                    reference_inlet_c=temperature,
+                    reference_inlet_c=measured_reference,
                     return_c=temperature + load / (1.2 * max(flow, 0.05)),
                     supply_c=temperature - cooling / (1.2 * max(flow, 0.05)),
                     ambient_c=ambient,
@@ -133,8 +159,8 @@ def _generate(metadata: GenerationMetadata, variation: ExperimentVariation | Non
                     fan_command_pct=command,
                     fan_feedback_pct=fan,
                     airflow_m3s=flow,
-                    it_load_kw=load,
-                    cooling_kw=cooling,
+                    it_load_kw=measured_load,
+                    cooling_kw=measured_cooling,
                 )
             )
         temperature = thermal_step(

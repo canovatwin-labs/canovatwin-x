@@ -8,8 +8,8 @@ and a local investigation workspace. The interactive simulation workflow runs on
 services or LLM calls. Validated external CSV windows have a separate, bounded
 offline review path.
 
-Developed within **CanovaTwin Labs**. Current application: **0.19.0** ·
-Analysis engine: **0.5.0** · Status: **research prototype**.
+Developed within **CanovaTwin Labs**. Current application: **0.20.0** ·
+Analysis engine: **0.6.0** · Status: **research prototype**.
 
 [Current status](docs/PROJECT_STATUS.md) · [Roadmap](docs/ROADMAP.md) ·
 [Development guide](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) ·
@@ -30,11 +30,19 @@ company telemetry or real equipment credentials are included.
 
 - **Learned fault signatures:** a classifier trained on 24,000 labelled digital-twin
   windows ranks root-cause candidates with calibrated probabilities (held-out test:
-  93.9% top-1, 99.8% top-2, 94.6% fault-set macro F1). It ships as a pinned JSON
+  94.8% top-1, 99.7% top-2, 95.2% fault-set macro F1, 1.8% false alarms).
+  Fan loss and fan mismatch remain ~80% separable from passive data; reports then
+  recommend a discriminating fan step test. It ships as a pinned JSON
   artifact with pure-Python inference, falls back to rules out of distribution, and
   retrains on labelled site windows once sensors are connected. [Details](docs/LEARNING.md).
 - **Synthetic telemetry:** eleven reference scenarios and a dynamic mode with
-  workload variation, ambient conditions, fan response and sensor lag.
+  workload variation, ambient conditions, fan response and sensor lag. The
+  default `dynamic-1.1` plant deviates from the analysis model (hidden thermal
+  parameters, meter gain errors), so model error is measured, not zero. Windows
+  are generated backwards from now and never carry future timestamps.
+- **Plain-language reports:** what happened, likely cause and what to check next;
+  estimated fault onset marked on the chart; an assumption-labelled energy
+  indicator (kWh, partial PUE); print-to-PDF export.
 - **Evidence-based diagnosis:** data-quality checks, signal analysis, fault
   hypotheses, historical matching, hypothesis criticism and source verification.
 - **Controlled execution:** 36 registered specialist roles, 12 implemented
@@ -88,12 +96,20 @@ locked dependencies instead of requiring external infrastructure.
 ## Quick start
 
 Prerequisites: Python **3.12+** and [uv](https://docs.astral.sh/uv/).
-Node.js **22.22.2+ on the 22.x line** is the CI target for frontend development; Node is not required
+Node.js **22.x** (verified with 22.23.5) is required for frontend development; Node is not required
 to serve the included panel. Commands below assume macOS/Linux and the
 repository root.
 
 ```sh
 uv sync --locked --extra dev --no-editable
+.venv/bin/canovatwin-api demo
+```
+
+`demo` seeds four example investigations into a separate demo database and
+opens the panel already signed in (the one-time key is removed from the address
+bar on load). For a regular installation:
+
+```sh
 .venv/bin/canovatwin --scenario fan_loss
 .venv/bin/canovatwin-api init
 .venv/bin/canovatwin-api
@@ -139,8 +155,8 @@ The GitHub workflow targets Python 3.12, 3.13 and 3.14 on Linux. It also builds 
 wheel, verifies its panel assets and exercises the installed wheel over HTTP.
 A configured workflow is not a successful CI run: inspect the actual checks
 on each pull request. Local test evidence is recorded in the
-[sprint reports](docs/SPRINT_12_REPORT.md) and
-[repository handoff report](docs/GITHUB_HANDOFF_REPORT.md).
+[sprint reports](docs/archive/sprints/SPRINT_12_REPORT.md) and
+[repository handoff report](docs/archive/reports/GITHUB_HANDOFF_REPORT.md).
 
 ## Reproducible experiments
 

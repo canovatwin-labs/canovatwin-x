@@ -1,6 +1,9 @@
 """Labelled training data from the dynamic digital twin, with sensor-realism augmentation.
 
 Each split draws from its own seed range, so no generated window can appear in two splits.
+twin-dataset-1.1 also mixes in windows from the fixed reference generator (no actuator lag)
+for training and validation only, so those near-deterministic windows never inflate the test
+score.
 Labels come from the generator and never enter feature extraction. Windows that fail the
 runtime quality gate are dropped exactly as the analysis path would drop them, so the
 classifier only learns from windows it will actually see.
@@ -21,7 +24,7 @@ from ..contracts import AnalysisRequest, Contract, SensorSample, TelemetryWindow
 from ..operating import ExperimentVariation, GenerationMetadata, OperatingConditions, generate_experiment_case
 from ..policy import Policy
 from ..state import AnalysisContext
-from ..telemetry import Scenario, ScenarioCase
+from ..telemetry import Scenario, ScenarioCase, generate_case
 from .features import FEATURE_NAMES, FEATURE_VERSION, extract_features
 from .model import SIGNATURE_CLASSES
 
@@ -78,9 +81,13 @@ class Augmentation(Contract):
     reference_offset_c: Range = Range(low=-0.3, high=0.3)
 
 
+TWIN_VERSIONS = {"twin-dataset-1.0": "dynamic-1.0", "twin-dataset-1.1": "dynamic-1.1"}
+
+
 class DatasetSpec(Contract):
     schema_version: Literal["1.0"] = "1.0"
-    generator_version: Literal["twin-dataset-1.0"] = "twin-dataset-1.0"
+    # twin-dataset-1.0 draws from the dynamic-1.0 twin, twin-dataset-1.1 from dynamic-1.1.
+    generator_version: Literal["twin-dataset-1.0", "twin-dataset-1.1"] = "twin-dataset-1.1"
     dataset_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,64}$")
     start: datetime = datetime(2026, 1, 1, tzinfo=UTC)
     seeds: dict[Split, SplitSeeds]
@@ -91,6 +98,8 @@ class DatasetSpec(Contract):
     onset_fraction: Range = Range(low=0.1, high=0.85)
     severity: Range = Range(low=0.25, high=1.0)
     sensor_noise_c: Range = Range(low=0.0, high=0.5)
+    # Share of train/validation windows taken from the reference generator (1.1 only).
+    reference_fraction: float = Field(default=0.1, ge=0, le=0.5)
     augmentation: Augmentation = Augmentation()
 
     @model_validator(mode="after")
@@ -172,10 +181,26 @@ def _augment(case: ScenarioCase, rng: Random, spec: Augmentation) -> ScenarioCas
     )
 
 
-def generate_window(spec: DatasetSpec, seed: int) -> tuple[Scenario, ScenarioCase, dict]:
+def uses_reference(spec: DatasetSpec, split: Split, seed: int) -> bool:
+    return (
+        spec.generator_version != "twin-dataset-1.0"
+        and split != "test"
+        and Random(seed ^ 0x524546).random() < spec.reference_fraction
+    )
+
+
+def generate_window(
+    spec: DatasetSpec, seed: int, *, reference: bool = False
+) -> tuple[Scenario, ScenarioCase, dict]:
     """Deterministically draw one labelled scenario window from the seed."""
     rng = Random(seed)
     scenario = Scenario(SIGNATURE_CLASSES[rng.randrange(len(SIGNATURE_CLASSES))])
+    if reference:
+        count = rng.randint(*spec.sample_count)
+        case = generate_case(scenario, count=count, seed=seed, start=spec.start)
+        if spec.augmentation.enabled:
+            case = _augment(case, rng, spec.augmentation)
+        return scenario, case, {"count": count, "generator": "reference"}
     conditions = OperatingConditions(
         workload=rng.choice(("steady", "cyclic", "batch")),
         baseline_load_kw=spec.baseline_load_kw.draw(rng),
@@ -193,6 +218,7 @@ def generate_window(spec: DatasetSpec, seed: int) -> tuple[Scenario, ScenarioCas
         seed=seed,
         start=spec.start,
         conditions=conditions,
+        generator_version=TWIN_VERSIONS[spec.generator_version],
     )
     case = generate_experiment_case(metadata, variation)
     if spec.augmentation.enabled:
@@ -209,7 +235,7 @@ def iter_rows(spec: DatasetSpec, split: Split, *, policy: Policy | None = None) 
     policy = policy or Policy()
     seeds = spec.seeds[split]
     for seed in range(seeds.first, seeds.first + seeds.count):
-        scenario, case, context = generate_window(spec, seed)
+        scenario, case, context = generate_window(spec, seed, reference=uses_reference(spec, split, seed))
         request = AnalysisRequest(window=case.window, as_of=case.observation_time)
         if not check_quality(AnalysisContext("INC-dataset", request, policy)).usable:
             continue

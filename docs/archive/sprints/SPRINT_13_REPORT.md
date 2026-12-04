@@ -17,8 +17,8 @@ depoya yazmıyor, bir ölçümü değiştirmiyor ve mevcut çıktıyı ezmiyor.
 makale 2022 bildiriyor. Sekiz AHU'da toplam 184 yinelenen cihaz/saat anahtarı
 ve her cihazın gözlem aralığında 287 eksik saat saptandı. Beş sensör sütununda
 boş hücreler var. Kaynak ve lisans, bulgular ve sınırlar
-[vaka notunda](FIGSHARE_HOSPITAL_AUDIT.md) ve
-[makine okunur raporda](research/figshare_hospital_v3_audit.json) kayıtlıdır.
+[vaka notunda](../../FIGSHARE_HOSPITAL_AUDIT.md) ve
+[makine okunur raporda](../../research/figshare_hospital_v3_audit.json) kayıtlıdır.
 
 ## Test ve kabul
 

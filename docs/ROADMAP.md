@@ -1,6 +1,6 @@
 # Ürün ve araştırma yol haritası
 
-Bu belge özgün proje kapsamı ile geliştirme dalındaki 0.19.0 sürümü arasındaki farkı açık tutar.
+Bu belge özgün proje kapsamı ile geliştirme dalındaki 0.20.0 sürümü arasındaki farkı açık tutar.
 Sprint 1–20 çıktıları ilk önerideki bütün araştırma programının veya 36 rolün
 tamamlandığı anlamına gelmez. Geliştirme dalı ve ana dal ayrımı PR incelemeleriyle korunur.
 
@@ -89,25 +89,25 @@ paketler ve tazelik kayıtta görünür; fiziksel ağ oturumu hâlâ açık kaps
 Sprint 14'ün akış laboratuvarı, kayıtlı sonuca dönme, rapor bağlantısı, zaman
 grafiği, sayfalanmış aktarım izi ve JSON dışa aktarma yolunu tamamladı. O aşamada
 varlık kataloğu yoktu; Sprint 15 bunu ekler. Deney karşılaştırması ve sürekli
-canlı kaynak izleme açık kapsamdır. [Kabul raporu](SPRINT_14_REPORT.md).
+canlı kaynak izleme açık kapsamdır. [Kabul raporu](archive/sprints/SPRINT_14_REPORT.md).
 
-Sprint 15, yapılandırılmış/gözlenen varlıkları ayıran katalog, sensör birimleri ve ekipman bazlı olay/son pencere akışını ekledi. İki sentetik hedef bağımsız çalışır; fiziksel tesis bağlantısı yok. Panelden metadata yönetimi ve kayıtlı deneylerin yan yana karşılaştırması sonraki kapsamdır. [Kabul raporu](SPRINT_15_REPORT.md).
+Sprint 15, yapılandırılmış/gözlenen varlıkları ayıran katalog, sensör birimleri ve ekipman bazlı olay/son pencere akışını ekledi. İki sentetik hedef bağımsız çalışır; fiziksel tesis bağlantısı yok. Panelden metadata yönetimi ve kayıtlı deneylerin yan yana karşılaştırması sonraki kapsamdır. [Kabul raporu](archive/sprints/SPRINT_15_REPORT.md).
 
 Sprint 16, kayıtlı aynı-ekipman koşumları için salt okunur karşılaştırma API'sini ekler. Eksik okumalar, aktarım sayaçları ve değişen girdiler görünür; bu
 aşama panel karşılaştırması veya iyileşme sıralaması içermez. Sıradaki iş bu
 sözleşmeye bağlı panelden koşum seçimi ve yan yana gösterimdir.
-[Kabul raporu](SPRINT_16_REPORT.md).
+[Kabul raporu](archive/sprints/SPRINT_16_REPORT.md).
 
-Sprint 17, salt okunur karşılaştırmayı panelden seçim ve yan yana ölçüm özetine bağlar. Sürümlü JSON dışa aktarma da vardır. Çoklu olaylar arasında görsel koşum tarayıcısı ve eğri bindirme sonraki kapsamdır. [Kabul raporu](SPRINT_17_REPORT.md).
+Sprint 17, salt okunur karşılaştırmayı panelden seçim ve yan yana ölçüm özetine bağlar. Sürümlü JSON dışa aktarma da vardır. Çoklu olaylar arasında görsel koşum tarayıcısı ve eğri bindirme sonraki kapsamdır. [Kabul raporu](archive/sprints/SPRINT_17_REPORT.md).
 
-Sprint 18, referans ekranlara göre koyu ortak tasarım, ikonlu gezinme, operasyon merkezi, ekipman görselleri ve etkileşimli kayıtlı ölçüm grafikleri ekler. Sonraki sıra koşum seçicisi ve zaman kurallı karşılaştırmalı eğrilerdir. [Tasarım raporu](SPRINT_18_REPORT.md).
+Sprint 18, referans ekranlara göre koyu ortak tasarım, ikonlu gezinme, operasyon merkezi, ekipman görselleri ve etkileşimli kayıtlı ölçüm grafikleri ekler. Sonraki sıra koşum seçicisi ve zaman kurallı karşılaştırmalı eğrilerdir. [Tasarım raporu](archive/sprints/SPRINT_18_REPORT.md).
 
-Sprint 19, ekipmanın bütün olaylarındaki koşumları sayfalı seçiciye ve dört kanalda bağıl zaman eğrilerine bağlar. Ortak ölçek var; arıza başlangıcı hizalaması ve interpolasyon yok. Sonraki sıra kayıtlı kanıt/ajan yürütme izinin görsel incelemesidir. [Kabul raporu](SPRINT_19_REPORT.md).
+Sprint 19, ekipmanın bütün olaylarındaki koşumları sayfalı seçiciye ve dört kanalda bağıl zaman eğrilerine bağlar. Ortak ölçek var; arıza başlangıcı hizalaması ve interpolasyon yok. Sonraki sıra kayıtlı kanıt/ajan yürütme izinin görsel incelemesidir. [Kabul raporu](archive/sprints/SPRINT_19_REPORT.md).
 
 Sprint 20, kayıtlı rapor referanslarını kanıt seçicisine, üreticinin ajan izine ve
 kaynak ölçüm tablosuna bağlar. Sıra ve süre görselleştirmesi bağımlılık grafiği
 olarak sunulmaz; eksik referanslar ve başarısız adımlar görünür.
-[Kabul raporu](SPRINT_20_REPORT.md). Sonraki operatör adımı, seçili kanıtın
+[Kabul raporu](archive/sprints/SPRINT_20_REPORT.md). Sonraki operatör adımı, seçili kanıtın
 kaynak ölçümlerini zaman grafiğinde vurgulayarak anormalliğin zaman bağlamını
 incelemektir. Bu panel işi, Öncelik 1'deki bağımsız doğrulama ve Öncelik 2'deki
 kalibrasyon/ağ geçidi eksiklerini kapatmış sayılmaz.

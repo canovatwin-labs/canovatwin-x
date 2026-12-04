@@ -15,7 +15,7 @@ from ..contracts import (
     RetrievalResult,
 )
 from ..state import AnalysisContext
-from .quality import BOUNDS, quality_metrics
+from .quality import measured_channels, quality_metrics
 from .shared import evidence_for
 
 
@@ -25,7 +25,7 @@ def analyze_missing_data(ctx: AnalysisContext) -> MissingDataResult:
     samples = ctx.request.window.samples
     interval = ctx.request.research.expected_interval_s
     fields = []
-    for name in BOUNDS:
+    for name in measured_channels(ctx):
         missing = [s for s in samples if getattr(s, name) is None]
         if not missing:
             continue

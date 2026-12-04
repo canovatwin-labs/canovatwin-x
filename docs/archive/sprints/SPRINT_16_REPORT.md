@@ -26,7 +26,7 @@ hesaplama ve API sözleşmesi olarak kurmak. Aynı ekipmana ait iki değişmez k
   aynı kayıt 409, bulunamayan kayıt 404, geçersiz kimlik 422 ve anahtarsız istek
   401 verir. SQLite bağlantısı salt okunurdur; audit geçmişi değişmez.
 - OpenAPI ve panelin üretilmiş tipleri güncellendi. Toplam HTTP yolu 17 oldu.
-  Sözleşme ve örnek kullanım: [COMPARISON.md](COMPARISON.md).
+  Sözleşme ve örnek kullanım: [COMPARISON.md](../../COMPARISON.md).
 
 ## Testler ve gerçek sonuçları
 

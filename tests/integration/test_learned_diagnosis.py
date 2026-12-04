@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
@@ -44,7 +45,8 @@ def test_signal_analyzer_publishes_signature_probabilities(request_factory):
     top = run.report.hypotheses[0]
     assert top.fault_code == FaultCode.COOLING_LOSS and top.assessment == "candidate"
     assert metrics["signature_p_cooling_loss"].evidence_id in top.supporting_evidence
-    assert "olasılık" in top.explanation
+    assert re.search(r"model olasılığı (> %99|%\d{1,2},\d); simülasyon", top.explanation)
+    assert "%100" not in top.explanation
     assert any("imza sınıflandırıcısından" in text for text in run.report.limitations)
 
 

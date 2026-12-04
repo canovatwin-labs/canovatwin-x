@@ -1,6 +1,6 @@
 """canovatwin-train: build a twin dataset, train the signature classifier and report.
 
-    canovatwin-train examples/training/twin-dataset-v1.json --output-dir .local/training/run-001
+    canovatwin-train examples/training/twin-dataset-v2.json --output-dir .local/training/run-001
     canovatwin-train SPEC --output-dir DIR --site-rows site.jsonl   # add labelled site windows
     canovatwin-train SPEC --output-dir DIR --install                 # replace the packaged model
 
@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("spec", type=Path, help="Dataset specification JSON")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--site-rows", type=Path, help="Labelled site windows from canovatwin-site-rows")
-    parser.add_argument("--model-id", default="fault-signature-v1")
+    parser.add_argument("--model-id", default="fault-signature-v2")
     parser.add_argument("--install", action="store_true", help="Replace the packaged model artifact")
     parser.add_argument(
         "--min-site-test-macro-f1",

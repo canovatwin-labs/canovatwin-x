@@ -19,6 +19,9 @@ def predict_threshold(request: AnalysisRequest) -> Prediction:
         "cooling_kw",
         "it_load_kw",
     )
+    if set(fields) & set(request.window.unmeasured):
+        # The site never measures a channel this rule set needs: abstain, it is not sensor loss.
+        return Prediction(status="insufficient_data")
     if any(sum(getattr(s, field) is None for s in samples) / len(samples) > 0.2 for field in fields):
         return Prediction(status="insufficient_data", predicted=(FaultCode.SENSOR_MISSING,))
     complete = [s for s in samples if all(getattr(s, field) is not None for field in fields)]

@@ -1,5 +1,6 @@
 """A seeded, one-zone synthetic plant. Ground truth stays outside agent inputs."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -72,6 +73,15 @@ def thermal_step(temperature_c: float, load_kw: float, cooling_kw: float, config
     )
 
 
+def start_observed_at(observed_at: datetime, observation_of: Callable[[datetime], datetime]) -> datetime:
+    """Start time whose generated window is observed exactly at ``observed_at``.
+
+    Generated timestamps are fixed offsets from the start, so one probe fixes the lead.
+    Windows generated "now" therefore end now instead of running ahead of the wall clock.
+    """
+    return observed_at - (observation_of(observed_at) - observed_at)
+
+
 def generate_case(
     scenario: Scenario = Scenario.NORMAL,
     *,
@@ -88,7 +98,22 @@ def generate_case(
         raise ValueError("seed must be an integer")
     config = config or TwinConfig()
     config = TwinConfig.model_validate(config.model_dump())
-    start = start or datetime.now(UTC)
+    if start is None:
+        return generate_case(
+            scenario,
+            count=count,
+            seed=seed,
+            start=start_observed_at(
+                datetime.now(UTC),
+                lambda probe: (
+                    generate_case(
+                        scenario, count=count, seed=seed, start=probe, config=config, asset_id=asset_id
+                    ).observation_time
+                ),
+            ),
+            config=config,
+            asset_id=asset_id,
+        )
     if start.utcoffset() is None:
         raise ValueError("start must include a timezone")
     rng = Random(seed)

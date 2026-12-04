@@ -141,6 +141,9 @@ def validate_simulation(ctx: AnalysisContext) -> SimulationValidationResult:
     errors = [a - b for a, b in zip(measured, predicted, strict=True)]
     mae = fmean(abs(e) for e in errors)
     rmse = sqrt(fmean(e * e for e in errors))
+    # Naive reference: the temperature never leaves its first reading. A model that
+    # cannot beat this explains little, however small its own error looks.
+    persistence = sqrt(fmean((value - measured[0]) ** 2 for value in measured))
     params = ctx.request.research.simulation
     adequate = mae <= params.max_mae_c and rmse <= params.max_rmse_c
     assessments = tuple(
@@ -157,9 +160,17 @@ def validate_simulation(ctx: AnalysisContext) -> SimulationValidationResult:
     return SimulationValidationResult(
         mae_c=mae,
         rmse_c=rmse,
+        persistence_rmse_c=persistence,
         model_adequate=adequate,
         assessments=assessments,
         evidence=evidence_for(
-            ctx, "D06", {"model_mae_c": (mae, "degC"), "model_rmse_c": (rmse, "degC")}, source="simulation"
+            ctx,
+            "D06",
+            {
+                "model_mae_c": (mae, "degC"),
+                "model_rmse_c": (rmse, "degC"),
+                "persistence_rmse_c": (persistence, "degC"),
+            },
+            source="simulation",
         ),
     )

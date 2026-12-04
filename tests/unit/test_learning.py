@@ -181,9 +181,11 @@ def test_dataset_spec_rejects_overlapping_or_missing_splits():
         DatasetSpec(dataset_id="bad", seeds={"train": SplitSeeds(first=0, count=10)})
 
 
-def test_training_seeds_never_touch_the_evaluation_manifest():
-    spec = DatasetSpec.model_validate_json((ROOT / "examples/training/twin-dataset-v1.json").read_text())
-    manifest = json.loads((ROOT / "examples/evaluation/synthetic-v1.json").read_text())
+@pytest.mark.parametrize("dataset", ["twin-dataset-v1.json", "twin-dataset-v2.json"])
+@pytest.mark.parametrize("evaluation_manifest", ["synthetic-v1.json", "synthetic-v2.json"])
+def test_training_seeds_never_touch_the_evaluation_manifest(dataset, evaluation_manifest):
+    spec = DatasetSpec.model_validate_json((ROOT / "examples/training" / dataset).read_text())
+    manifest = json.loads((ROOT / "examples/evaluation" / evaluation_manifest).read_text())
     evaluation = {case["seed"] for case in manifest["cases"]}
     used = {seed for part in spec.seeds.values() for seed in range(part.first, part.first + part.count)}
     assert not used & evaluation

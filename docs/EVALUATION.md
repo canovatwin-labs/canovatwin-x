@@ -7,8 +7,10 @@ yöntemle karşılaştırır. LLM, eğitim servisi, şirket verisi veya PLC kull
 
 ```sh
 uv sync --locked --extra dev --no-editable
-.venv/bin/canovatwin-evaluate run examples/evaluation/synthetic-v1.json --split test --output-dir .local/evaluation/run-001
+.venv/bin/canovatwin-evaluate run examples/evaluation/synthetic-v2.json --split test --output-dir .local/evaluation/run-001
 ```
+
+`synthetic-v2.json` aynı vakaları `evaluation-1.1` ile, yani analiz modelinin bilmediği tesis sapması ve sayaç hatalarıyla (`dynamic-1.1`) üretir. `synthetic-v1.json` (`evaluation-1.0`) önceki sonuçlarla birebir karşılaştırma için değiştirilmeden korunur.
 
 Özel bir başlangıç dosyası oluşturmak için:
 
@@ -66,8 +68,10 @@ Haberleşme kaybında eski modelin en az 61 saniye gözlem gecikmesi varsayımı
 - `core6`: mevcut altı uzmanlı yönlendirme.
 - `mvp12`: mevcut on iki uzmanlı akış; sabit yerel notlar, eleştiri ve what-if.
 
-Basit eşik yöntemi klasik ML modeli değildir. Tek LLM/6/12/24/36 mimarilerinin
-akademik deneyleri ve eğitimli modeller sonraki çalışmalardır.
+Basit eşik yöntemi klasik ML modeli değildir. Motor 0.5.0'dan itibaren core6 ve
+mvp12 adaylarını dijital ikiz verisiyle eğitilmiş imza sınıflandırıcısı sıralar
+([LEARNING.md](LEARNING.md)). Tek LLM/24/36 rollü mimarilerin deneyleri sonraki
+çalışmalardır.
 
 ## Metrikler ve paydalar
 
@@ -92,7 +96,9 @@ ve soğutma kaybı olarak iki ilkel etikete açılır. Yöntemlere doğru cevap 
 - Kanıt kapısı oranı mevcut iç denetimin geçtiğini gösterir; bağımsız kaynak
   doğruluğu ölçümü değildir. Baseline için uygulanamaz (`null`).
 - MAE/RMSE yalnızca model ölçümü olan tamamlanmış mvp12 vakalarında ortalanır;
-  örnek sayısı ayrıca verilir. Modelin kendi üreticisindeki öz-tutarlılığıdır.
+  örnek sayısı ayrıca verilir. `evaluation-1.0` vakalarında model ile tesis aynı
+  denklemlerden geldiği için hata 0'dır (öz-tutarlılık); `evaluation-1.1` vakalarında
+  analiz modelinin bilmediği parametrelerle üretilmiş tesise karşı ölçülür.
 - Paydası olmayan oranlar 0 veya 1 uydurmak yerine `null`/`n/a` olur.
 
 ## Çıktılar
@@ -105,6 +111,81 @@ Manifest, kaynak Python dosyaları ve teknik sonuçlar için SHA-256 kaydedilir.
 `result_sha256` süreleri dışarıda bırakır; aynı kod/girdi/çalışma ortamında tekrar
 karşılaştırması içindir. CSV bütün vaka/yöntem sonuçlarını, blokaj kodlarını ve
 telemetri girdi hash'lerini taşır. Ham şirket verisi aktarımı bu protokolde yoktur.
+
+## Taban çizgisi karşılaştırması (tez tartışması)
+
+Dış incelemede belirtildiği gibi, motor 0.4.0'da basit eşik yöntemi aday
+tahmininde ajanlardan **daha iyiydi**; ajanların üstünlüğü yalnızca alarm
+yakalamadaydı. Bu sonuç gizlenmez, aşağıda hem önceki hem güncel sayılar verilir.
+
+Test bölümü, 22 vaka (20 arızalı, 2 normal):
+
+| Yöntem | Motor | Alarm recall | Yanlış alarm | Aday macro F1 | Top-3 recall |
+|---|---|---|---|---|---|
+| threshold | — | 0,70 (14/20) | 0/2 | **0,715** | 0,675 |
+| core6 | 0.4.0 (kurallar) | 1,00 (20/20) | 0/2 | 0,601 | 0,750 |
+| mvp12 | 0.4.0 (kurallar) | 1,00 (20/20) | 0/2 | 0,649 | 0,750 |
+| core6 | 0.6.0 (sınıflandırıcı) | 1,00 (20/20) | 0/2 | 1,000 | 1,000 |
+| mvp12 | 0.6.0 (sınıflandırıcı) | 1,00 (20/20) | 0/2 | 1,000 | 1,000 |
+
+`synthetic-v1` ve `synthetic-v2` manifestleri motor 0.6.0'da aynı sınıflandırma
+sonuçlarını verir; v2'de mvp12 model hatası ortalama MAE 0,029 °C / RMSE 0,035 °C
+(16 vaka), v1'de 0'dır.
+
+**Neden kurallar eşikten geriydi?** Kural tabanlı B03, bir belirti birden çok
+arızayla uyumluysa hepsini aday gösteriyordu (örneğin fan kaybında fan uyumsuzluğu,
+hava yolu kısıtı ve soğutma kaybı birlikte). Bu, alarmı kaçırmamayı sağladı ama
+yanlış aday sayısını artırıp macro F1'i düşürdü. Eşik yöntemi ise tek ve dar bir
+kural uyguladığı için daha az aday üretti: doğruyu daha seyrek buldu (Top-3 0,675)
+ama yanlış aday da az üretti.
+
+**Güncel 1,00 sonucunu nasıl okumalı?** Bu bir üst sınırdır, kanıtlanmış saha
+başarısı değildir:
+
+- Sınıflandırıcı aynı dijital ikiz ailesinden üretilmiş veriyle eğitildi. Tohum
+  aralıkları ayrık olsa da test vakaları eğitim dağılımının içindedir.
+- 22 vaka küçüktür: 20/20 alarm recall'ın %95 Wilson aralığı 0,84–1,00, eşiğin
+  14/20 değeri için 0,48–0,86'dır. İki normal vakada 0/2 yanlış alarmın üst sınırı
+  0,66'dır, yani yanlış alarm oranı hakkında neredeyse hiçbir şey söylemez.
+- Daha güçlü kanıt, sınıflandırıcının 4.000 pencerelik ayrık test kümesidir: macro
+  F1 %95,2, alarm recall %99,0, yanlış alarm 8/454 = %1,8 (%95 aralığı
+  %0.9–%3.4). Fan kaybı ve fan uyumsuzluğu bu kümede %80–81'de kalır
+  ([training/fault-signature-v2.md](training/fault-signature-v2.md)).
+- Eşik yöntemi dijital ikize göre ayarlanmadı. Adil bir karşılaştırma için aynı
+  eğitim bölümünde ayarlanmış bir eşik veya ağaç modeli taban çizgisi eklenmelidir.
+
+Tezde savunulabilir iddia şudur: çok uzmanlı akış, sentetik ikizde alarmı
+kaçırmaz ve öğrenilmiş imzayla aday sıralamasını belirgin biçimde iyileştirir;
+saha doğruluğu ise henüz ölçülmemiştir.
+
+## Gerçek veriyle doğrulama: bugünkü durum
+
+Bugüne kadar **etiketli gerçek tesis verisi ile hiçbir doğrulama yapılmadı.**
+Elimizde olanlar:
+
+- Dış CSV pencereleri sözleşmeyle içe alınabilir ve analiz edilebilir
+  ([DATASET_INTAKE.md](DATASET_INTAKE.md)); bu bir veri yolu testidir, doğruluk ölçümü değildir.
+- AAU sunucu odası açık veri kaydından (CC BY 4.0) 1.521 gerçek sıcaklık çifti
+  içe alınır; yalnızca iki kanal vardır ve arıza etiketi yoktur, bu yüzden teşhis
+  puanı üretilemez ([PROJECT_STATUS.md](PROJECT_STATUS.md)).
+- `canovatwin-site-rows` bakım kayıtlarından etiketli pencere üretir;
+  `canovatwin-train --site-rows … --min-site-test-macro-f1 0.9` saha test
+  bölümünde hedef tutmazsa modeli kurmaz ([LEARNING.md](LEARNING.md)).
+
+- **LBNL AFDD halka açık deney verisi (4 Aralık 2026):** 62 gerçek klima santrali / çatı
+  ünitesi gününde (44 arızalı, 18 arızasız) eşik, core6 ve mvp12 yöntemleri **hiç teşhis
+  üretmedi** (0/44, `insufficient_data`). İlk çalıştırmada ölçülmeyen kanallar sensör
+  kaybı sayıldı ve 62 günün tamamında, arızasız günler dahil, yanlış "sensör kaybı" adayı
+  çıktı. Pencereye ölçülmeyen kanal beyanı eklendikten sonra bu aday 1/62 güne indi; o
+  gün ölçülen debi kanalı gerçekten 27 dakika boş. Ayrıntı ve betimsel sinyal kontrolü:
+  [PUBLIC_DATA_LBNL_AFDD.md](PUBLIC_DATA_LBNL_AFDD.md).
+- Dış incelemede sentetik pencerelere ±%8 sensör hatası ve gürültü eklendiğinde yanlış
+  alarm görülmedi; 1 °C ve üzeri sensör sapması yakalandı, **0,5 °C sapma yakalanmadı**.
+
+Gerçek veri geldiğinde ölçülecekler: saha test bölümünde aday macro F1 ve alarm
+recall, normal işletimde saatlik yanlış alarm, başlangıç anı tahmin hatası ve
+D06 model hatasının ekipman profiliyle kalibrasyon sonrası değeri. Bu ölçümler
+olmadan panel ve raporlar "sentetik doğrulama" ifadesini kullanır.
 
 ## Sınırlar ve sonraki doğrulama
 

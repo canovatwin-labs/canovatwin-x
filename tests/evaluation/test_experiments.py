@@ -257,6 +257,7 @@ def test_dynamic_v1_outputs_match_pre_sprint7_release(scenario, workload):
             seed=42,
             start=START,
             conditions=OperatingConditions(workload=workload),
+            generator_version="dynamic-1.0",
         )
     )
 

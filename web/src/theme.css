@@ -834,3 +834,282 @@ tr:hover td {
   stroke: #fbbf24;
   stroke-width: 2;
 }
+
+/* Review fixes: legacy light-theme selectors in styles.css outranked the dark surface. */
+.incident-header .stat,
+.queue-stats .stat,
+.agent-card.planned {
+  background: #0d1626;
+  color: var(--ink);
+}
+.stats.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* Mobile navigation: a disclosure instead of a sideways-scrolling strip. */
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.menu-toggle {
+  display: none;
+}
+@media (max-width: 760px) {
+  .sidebar {
+    min-width: 0;
+  }
+  .menu-toggle {
+    display: inline-flex;
+    min-height: 44px;
+  }
+  .sidebar nav {
+    display: none;
+    overflow: visible;
+  }
+  .sidebar.open nav {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 4px;
+    margin-top: 14px;
+  }
+  .sidebar nav a {
+    white-space: normal;
+  }
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .stats.four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Plain-language result brief. */
+.result-brief {
+  border: 1px solid #2b4a68;
+  border-left: 4px solid var(--cyan);
+  border-radius: 12px;
+  background: #0c1a2c;
+  padding: 20px 22px;
+}
+.result-brief.needs_review {
+  border-left-color: #f5b041;
+}
+.result-brief.insufficient_data {
+  border-left-color: #f39c6b;
+}
+.result-brief.clear {
+  border-left-color: #45d5aa;
+}
+.result-brief h2 {
+  margin: 0;
+}
+.brief-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin: 16px 0 12px;
+}
+@media (max-width: 760px) {
+  .brief-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* Grid children default to min-width: auto and would grow to the chart's width. */
+.stack > * {
+  min-width: 0;
+}
+.brief-grid h3 {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  margin: 0 0 8px;
+}
+.brief-grid p {
+  margin: 0 0 6px;
+}
+.brief-grid ol {
+  margin: 0;
+  padding-left: 18px;
+}
+.brief-grid li {
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.brief-grid small,
+.result-brief > small {
+  color: var(--muted);
+}
+.probability {
+  position: relative;
+  height: 22px;
+  border-radius: 6px;
+  background: #152238;
+  overflow: hidden;
+  margin: 6px 0 10px;
+}
+.probability span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #1e6fd9, var(--cyan));
+}
+.probability b {
+  position: relative;
+  padding-left: 8px;
+  font-size: 12px;
+  line-height: 22px;
+  color: #ffffff;
+}
+details.tech {
+  margin-top: 8px;
+}
+details.tech > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 32px;
+}
+details.tech small {
+  display: block;
+  color: var(--muted);
+}
+.eliminated,
+.roadmap-line {
+  font-size: 13px;
+}
+.roadmap-line {
+  margin-top: 28px;
+  padding: 14px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+}
+details.limitations > summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 40px;
+}
+
+/* Onset markers on telemetry charts. */
+.chart-marker line {
+  stroke: #f5b041;
+  stroke-width: 1.5;
+}
+.chart-marker.injected line {
+  stroke: #a78bfa;
+  stroke-dasharray: 5 4;
+}
+.chart-marker text {
+  fill: #f5d08a;
+  font-size: 11px;
+}
+.chart-marker.injected text {
+  fill: #c4b5fd;
+}
+
+/* Printable report: "PDF olarak kaydet" prints the report tab on white paper. */
+.print-only {
+  display: none;
+}
+@media print {
+  :root,
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  .sidebar,
+  .topbar,
+  footer,
+  .tabs,
+  .lifecycle,
+  .run-bar,
+  .back-link,
+  .page-heading,
+  .incident-header .actions,
+  .detail-snapshot,
+  .no-print,
+  .notice.neutral,
+  details.tech,
+  .chart-inspector,
+  .legend {
+    display: none !important;
+  }
+  .print-only {
+    display: block;
+  }
+  .app-shell {
+    display: block;
+  }
+  main {
+    padding: 0;
+  }
+  .card,
+  .tab-panel,
+  .result-brief,
+  .stat,
+  .hypotheses article,
+  .incident-header .stat {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border-color: #c7ced9 !important;
+    box-shadow: none !important;
+  }
+  .stat > strong,
+  .stat > span,
+  .stat > small,
+  .brief-grid h3,
+  .brief-grid small,
+  .result-brief > small,
+  .muted,
+  .hint,
+  p,
+  li,
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: #111827 !important;
+  }
+  .probability {
+    background: #e5e7eb;
+  }
+  .chart text {
+    fill: #374151;
+  }
+  section,
+  .hypotheses article {
+    break-inside: avoid;
+  }
+}
+
+/* Accent text on dark surfaces: the button blue (#2563eb) is only 3.4:1 on cards, so
+   text links, summaries and stage labels use the cyan accent (≥ 4.5:1). */
+details > summary,
+.experiment-details summary,
+.stream-stages b {
+  color: var(--cyan);
+}
+details.tech > summary {
+  color: var(--muted);
+}
+.tabs button span {
+  background: var(--soft);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.skip {
+  background: var(--surface);
+  color: var(--cyan);
+  border: 1px solid var(--cyan);
+  border-radius: 8px;
+}
+@media print {
+  details > summary,
+  .experiment-details summary,
+  .stream-stages b {
+    color: #000;
+  }
+}

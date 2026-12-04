@@ -1,6 +1,6 @@
 # Yerel inceleme paneli
 
-Panel, uygulama 0.6.0 ile aynı Python servisinden açılır. Motor 0.4.0 korunmuştur.
+Panel, uygulama 0.20.0 ile aynı Python servisinden açılır (motor 0.6.0).
 Çalışma sırasında internet, Node.js, ayrı bir ön yüz sunucusu veya LLM gerekmez.
 
 ## Kullanım
@@ -13,6 +13,8 @@ uv sync --locked --extra dev --no-editable
 .venv/bin/canovatwin-api
 ```
 
+En hızlı yol `.venv/bin/canovatwin-api demo` komutudur: ayrı bir demo yapılandırması ve dört örnek analiz hazırlar, paneli anahtar kopyalamadan açan bir bağlantıyla tarayıcıyı başlatır. Bağlantıdaki anahtar (`#access=…`) sayfa açılır açılmaz adres çubuğundan ve tarayıcı geçmişinden silinir; yalnızca yerel makinede kullanın.
+
 `init` yalnızca ilk kurulum içindir. Mevcut `.local/api-config.json` dosyasını silmeyin veya üzerine yazmayın. Yapılandırma zaten varsa doğrudan servisi başlatın. Tarayıcıda `http://127.0.0.1:8000/panel/` adresini açın. Özel yapılandırmada port değişmişse o portu kullanın.
 
 Yerel yapılandırmadaki `read_token` ile geçmişi ve raporları okuyabilirsiniz. `write_token` ayrıca analiz, yeniden analiz ve durum değişikliğine izin verir. Anahtar bu servise gönderilir; URL, log, localStorage veya sessionStorage'a yazılmaz. Sayfa yenileme ve oturumu kapatma bellekteki oturumu temizler. Yerel yapılandırmayı ve anahtarları paylaşmayın.
@@ -22,12 +24,12 @@ Yerel yapılandırmadaki `read_token` ile geçmişi ve raporları okuyabilirsini
 - **Ekipmanlar:** Yapılandırılmış sentetik üniteler ve geçmişte gözlenen diğer kimlikler. Ekipman ekranında tüm kayıtlardan hesaplanan sayaçlar, son pencere, birim/sensör sözleşmesi ve yalnızca o ekipmanın olayları görünür. Senaryo ve aktarım formu hedefi korur. Tanım, varsayılan ve eski kayıt kuralları [ASSETS.md](ASSETS.md) içinde açıklanır.
 - **Olay incelemeleri:** Durum filtresi, onarlı sayfalama, son rapor ve çalışma sayısı. Sayfadaki kayıt sayısı toplam olay sayısı olarak sunulmaz.
 - **Yeni analiz:** 11 sentetik senaryo, core6/mvp12 profili, 30–600 örnek ve tam sayı tohum. Üretilen pencere ve analiz kaydedilir; sonuç ayrıntısına yönlendirilir.
-- **Rapor:** Gözlemler, neden adayları, karşı kanıtlar, hipotez eleştirisi, kaynak alıntıları, geçmiş eşleşmeleri, model MAE/RMSE ve what-if hesapları. Eski çekirdek kayıtlarındaki boş araştırma alanı desteklenir.
+- **Rapor:** En üstte sade özet: *Ne oldu? / Olası neden / Ne kontrol edilmeli?* Ardından arıza başlangıcı işaretli sıcaklık grafiği, enerji göstergesi, gözlemler, eleştiriyle birleştirilmiş neden adayları (olasılık çubuğuyla), kaynak alıntıları, geçmiş eşleşmeleri, model hatası ("sıcaklık sabit kalır" kıyasıyla) ve what-if hesapları. Kanıt kimlikleri, SHA-256 özetleri ve çalışma kimlikleri "Teknik ayrıntılar" altında kapalı durur. "PDF olarak kaydet" tarayıcının yazdırma penceresini baskı düzeniyle açar. Eski çekirdek kayıtlarındaki boş araştırma alanı desteklenir.
 - **Telemetri:** Giriş/referans sıcaklık, IT yükü/soğutma ve fan komutu/geri bildirim grafikleri ve tüm 11 sensör alanının tablosu. Eksik değerler “—”; çizgi `null` ve zaman boşluklarında kesilir. Yatay eksen gerçek geçen süredir.
 - **Kanıtlar:** Metrik, değer/birim, üretici, kaynak türü ve ölçüm kimlikleri.
 - **Ajan izi:** O çalışmadaki tamamlanan/başarısız adım kayıtları, araç sayıları, süre, hata kodu ve uzman çıktısı.
 - **Geçmiş:** Çalışma seçimi, ayrı sayfalanan çalışma/denetim kayıtları, gerekçeler ve revizyonlar.
-- **Ajan kataloğu:** 36 rol; 12 uygulanmış, 24 planlı. Global Supervisor ayrı gösterilir. Katalogdan uygulanmamış rol etkinleştirme yoktur.
+- **Ajan kataloğu:** Yalnızca çalışan 12 uzman, alanlarına göre Türkçe adlarıyla. Kalan 24 rol tek satırlık yol haritası notunda belirtilir. Katalogdan uygulanmamış rol etkinleştirme yoktur.
 - **Akış laboratuvarı:** Fiziksel senaryo ve aktarım profili ayrı seçilir. Kaydedilen sonuç kaynak/kabul/ret/düşen sayıları, sanal bağlantı ve tazelik, grafik, filtreli aktarım izi ve JSON indirme içerir. Olay raporu ve deney sonucu arasında iki yönlü bağlantı vardır. Kaydın adresi `#/stream/RUN_ID` biçimindedir; sayfa yenilenince yeniden oturum açılması gerekir.
 
 İnceleme durumu analiz sonucundan bağımsızdır. Açık → inceleniyor, inceleniyor → açık/kapalı, kapalı → açık geçişleri vardır. Durum değişimi gerekçe ve beklenen revizyon ister. Çakışmada güncel revizyon alınır, yazılan gerekçe korunur ve işlem otomatik yeniden gönderilmez.
@@ -38,7 +40,7 @@ Yazma isteğinde bağlantı koparsa kayıt yapılmış olabilir. Panel otomatik 
 
 ## Ön yüz geliştirme
 
-Kaynak `web/`, Python paketine giren derleme `src/canovatwin/web/` içindedir. Node.js 22.22.2+ (22.x) hedeflenir; Node 20.20.2 / npm 10.8.2 ile doğrulanmıştır.
+Kaynak `web/`, Python paketine giren derleme `src/canovatwin/web/` içindedir. Node.js 22.x gerekir (Vitest 5 Node 20'de çalışmaz); Node 22.23.5 ile doğrulanmıştır.
 
 ```sh
 cd web
@@ -66,6 +68,10 @@ Paket oluştururken `uv build` kullanılır. `setup.py` doğrudan çalıştırı
 ## Doğrulama sınırları
 
 Tarayıcı kontrolü macOS yerleşik WebKit üzerinde yapıldı: varsayılan masaüstü görünümü, 375×812, 812×375 ve 1440×900 ekran boyutları. Sekmeler ok/Home/End tuşlarıyla çalışır; alanların görünür etiketleri ve odak işaretleri vardır. Büyük tablolar kendi bölgesinde kayar. Hareket azaltma CSS kuralı bulunur. Tam WCAG uygunluğu, ekran okuyucu sertifikasyonu veya tüm tarayıcılarda uyumluluk iddiası yoktur.
+
+375 px genişlikte üst menü "Menü" düğmesiyle açılıp kapanır; yatay taşma yoktur.
+
+**Enerji göstergesi** ölçülen IT yükü ve soğutma gücünden trapez integrasyonuyla kWh hesaplar. Kompresör elektriği COP 3 varsayımıyla, fan elektriği 0,75 kW nominal fan ve küp yasasıyla tahmin edilir; kısmi PUE = (IT + soğutma elektriği) / IT. Bunlar ölçülmüş elektrik tüketimi değil, açıkça etiketlenmiş tahminlerdir.
 
 Bu panel kaydedilmiş analizleri gösterir. Sürekli canlı telemetri, alarm bildirimi, hesap yönetimi, ayrı Digital Twin Lab ve geniş Agent Workbench sonraki kapsamdır.
 

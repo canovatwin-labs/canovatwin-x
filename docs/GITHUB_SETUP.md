@@ -3,7 +3,7 @@
 Hedef organizasyon: **CanovaTwin Labs** (`canovatwin-labs`).
 Depo: **canovatwin-x**, public ve MIT lisanslı. Ana dal: `main`.
 Bu belge çalışma düzenini ve önerileri tanımlar; canlı sistemde doğrulanmış sonuçlar
-[devir raporunda](GITHUB_HANDOFF_REPORT.md) ayrıca kaydedilir.
+[devir raporunda](archive/reports/GITHUB_HANDOFF_REPORT.md) ayrıca kaydedilir.
 
 ## Erişim ve hesaplar
 

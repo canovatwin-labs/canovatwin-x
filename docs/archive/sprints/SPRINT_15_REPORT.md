@@ -50,7 +50,7 @@ oluşturulan kalıcı veri üzerinde regresyon testi bunu doğruladı.
 
 L3'te ekipman ve ölçüm sözleşmesi; L4'te ekipman bazlı geçmiş sorgusu ve geriye
 uyumluluk; L7'de katalog/inceleme alanı tamamlandı. 12 uygulanmış / 36 kayıtlı
-uzman korunuyor; bu sprint yeni ajan eklemiyor. Ayrıntılar: [ASSETS.md](ASSETS.md).
+uzman korunuyor; bu sprint yeni ajan eklemiyor. Ayrıntılar: [ASSETS.md](../../ASSETS.md).
 
 Üniteler aynı tek bölgeli modelin bağımsız koşumlarıdır; bağlı bir tesisin
 çok bölgeli fiziği değildir. Panelden katalog düzenleme, ekipman metadata

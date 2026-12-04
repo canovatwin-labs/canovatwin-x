@@ -36,8 +36,16 @@ def test_first_order_response_matches_hand_calculation_and_does_not_overshoot():
     assert 20 < lag(80, 20, 6) < 80
 
 
-def test_dynamic_energy_balance_at_every_step():
-    samples = generate_operating_case(experiment(Scenario.COMBINED)).window.samples
+def nominal_step(before):
+    return (
+        before.reference_inlet_c
+        + (before.it_load_kw + 0.1 * (before.ambient_c - before.reference_inlet_c) - before.cooling_kw) / 120
+    )
+
+
+def test_dynamic_v1_energy_balance_at_every_step():
+    spec = experiment(Scenario.COMBINED).model_copy(update={"generator_version": "dynamic-1.0"})
+    samples = generate_operating_case(spec).window.samples
     for before, after in zip(samples[:-1], samples[1:], strict=True):
         expected = (
             before.reference_inlet_c
@@ -99,4 +107,32 @@ def test_plant_contract_at_duration_and_operating_limits(count, scenario):
     result = generate_operating_case(spec.model_copy(update={"count": count}))
     assert len(result.window.samples) == (count // 3 if scenario == Scenario.COMMUNICATION_LOSS else count)
     assert all(0 <= s.fan_feedback_pct <= 100 and s.it_load_kw >= 0 for s in result.window.samples)
-    assert all(0 <= s.cooling_kw <= 10 for s in result.window.samples)
+    # The cooling meter may read up to its calibration error (2.5 %) plus noise above nameplate.
+    assert all(0 <= s.cooling_kw <= 10 * 1.025 * 1.01 for s in result.window.samples)
+
+
+def test_dynamic_v11_plant_is_not_the_analysis_model():
+    """The reviewer's point: a model must not be validated on data it generated itself."""
+    for seed in (1, 2, 3):
+        spec = experiment(Scenario.COOLING_LOSS).model_copy(update={"seed": seed})
+        samples = generate_operating_case(spec).window.samples
+        errors = [
+            abs(after.reference_inlet_c - nominal_step(before))
+            for before, after in zip(samples, samples[1:], strict=False)
+        ]
+        assert max(errors) > 0.01
+        # Deviations stay physical: bounded sensor noise and a slowly drifting plant.
+        assert max(errors) < 0.5
+    v10 = generate_operating_case(spec.model_copy(update={"generator_version": "dynamic-1.0"}))
+    v11 = generate_operating_case(spec)
+    # Separate random streams: the workload/noise draws are identical in both versions.
+    assert [s.humidity_pct for s in v10.window.samples] == [s.humidity_pct for s in v11.window.samples]
+
+
+def test_dynamic_v11_meter_errors_are_fixed_per_seed():
+    spec = experiment(Scenario.NORMAL, workload="steady")
+    first = generate_operating_case(spec).window.samples
+    second = generate_operating_case(spec).window.samples
+    assert first == second
+    other = generate_operating_case(spec.model_copy(update={"seed": 7})).window.samples
+    assert [s.cooling_kw for s in first] != [s.cooling_kw for s in other]

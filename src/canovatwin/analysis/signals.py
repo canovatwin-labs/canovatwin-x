@@ -6,6 +6,7 @@ from statistics import fmean, pvariance
 
 from ..contracts import SignalResult
 from ..state import AnalysisContext
+from .onset import onset_metrics
 from .shared import evidence_for
 from .signature import signature_metrics
 
@@ -70,6 +71,7 @@ def signal_metrics(ctx: AnalysisContext) -> dict[str, tuple[float, str]]:
         )
         metrics["fan_temperature_correlation"] = (max(-1.0, min(1.0, correlation)), "ratio")
     # With a constant signal Pearson correlation is undefined, so it is omitted.
+    metrics.update(onset_metrics(ctx))
     metrics.update(signature_metrics(ctx))
     return metrics
 

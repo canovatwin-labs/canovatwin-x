@@ -1,6 +1,14 @@
 # CanovaTwin X — Güncel yetenek ve tamamlanma durumu
 
-**3 Aralık 2026 · Uygulama 0.19.0 / Motor 0.5.0 · Öğrenilmiş arıza imzası geliştirme dalı**
+**3 Aralık 2026 · Uygulama 0.20.0 / Motor 0.6.0 · Öğrenilmiş arıza imzası ve dış inceleme düzeltmeleri geliştirme dalı**
+
+Dış inceleme düzeltmeleri: model hatası artık analiz modelinin bilmediği tesise
+karşı ölçülür (`dynamic-1.1`, 0 °C öz-doğrulama kaldırıldı); üretilen veriler
+gelecek tarih taşımaz; arıza başlangıcı tahmin edilir ve grafikte işaretlenir;
+rapor "ne oldu / olası neden / ne kontrol edilmeli" özetiyle başlar ve PDF olarak
+kaydedilir; enerji göstergesi eklendi; tek komutla demo (`canovatwin-api demo`);
+panel yalnızca çalışan 12 uzmanı Türkçe adlarıyla gösterir. Eşik yöntemiyle
+karşılaştırmanın dürüst tartışması [EVALUATION.md](EVALUATION.md) içindedir.
 
 Çalışan çıktı: yerel panel, API ve CLI üzerinden kullanılan, kalıcı geçmiş ve
 kanıtlı rapor üreten 12 uzmanlı çevrimdışı karar destek çekirdeği. Sprint 19 main üzerinde. Sprint 20 PR #48 ara dala birleştirildi; bu çalışma
@@ -9,7 +17,7 @@ onaylı değişikliği main tabanlı PR içinde korur. Geliştirme dalı ile mai
 
 Sprint 20, rapor → kanıt → üretici ajan → kaynak ölçüm incelemesini bağlar.
 Arama, üretici filtresi, sayfalama ve adım süresi görünümü vardır. Analiz motoru,
-veri şeması ve uzman sayısı değişmedi. [Kabul raporu](SPRINT_20_REPORT.md).
+veri şeması ve uzman sayısı değişmedi. [Kabul raporu](archive/sprints/SPRINT_20_REPORT.md).
 
 ## Ne kadarı tamamlandı?
 
@@ -37,7 +45,7 @@ veri şeması ve uzman sayısı değişmedi. [Kabul raporu](SPRINT_20_REPORT.md)
 4. Destek ve karşı kanıtlarla neden adayları oluşturur. Eleştirmen zayıf adayları nihai listeden ayırır; belirsiz olanlar kesin teşhis olarak sunulmaz.
 5. Aynı ekipmanın önceki, örtüşmeyen analizlerini belirtiler üzerinden eşler. Geçmiş adaylar doğrulanmamış olarak kalır.
 6. Yerel dokümanlarda sözcük tabanlı arama yapar; alıntıyı doküman sürümü, hash ve karakter konumuyla gösterir. Üç demo notu hazırdır; kullanıcı kendi JSON notlarını verebilir.
-7. Desteklenen adaylar için nominal kapasite sınırında what-if sıcaklık hesabı yapar; model hatasını MAE/RMSE ile ölçer. Yetersiz modelde sonuçları sınırlı örnek olarak işaretler.
+7. Desteklenen adaylar için nominal kapasite sınırında what-if sıcaklık hesabı yapar; model hatasını MAE/RMSE ile, "sıcaklık sabit kalır" kıyas modeliyle birlikte ölçer. Yetersiz modelde sonuçları sınırlı örnek olarak işaretler.
 8. Hesapları, kaynak bağlantılarını ve raporu kontrol eder. Bozuk uzman çıktısı veya doğrulama hatasında nihai raporu engeller.
 9. Girdi, politika, sonuç, kanıt, ajan izi ve araştırma kaynaklarını SQLite'a kaydeder. Dinamik deneyin üretici sürümü, ayarları, tohumu ve başlangıcı uzman girdilerinden ayrı saklanır. Olay inceleme durumunu gerekçeli ve revizyon kontrollü yönetir.
 10. Saklanan girdilerle yeniden analiz yapar; süreler dışındaki sonuç farklarını gösterir. Sonradan eklenen geçmiş/dokümanlar eski çalışmayı değiştirmez.
@@ -209,11 +217,11 @@ Python testlerinin bulunması bu PLC uzmanlarının tamamlandığı anlamına ge
 
 ## Doğrulama ve sınırlar
 
-Sprint 20: 632 Python / 82 panel testi; toplam satır+dal kapsamı %94,92. Kurulu paket/gerçek HTTP ve salt okunur tarayıcı akışı doğrulandı. Ayrıntı: [SPRINT_20_REPORT.md](SPRINT_20_REPORT.md).
+Sprint 20: 632 Python / 82 panel testi; toplam satır+dal kapsamı %94,92. Kurulu paket/gerçek HTTP ve salt okunur tarayıcı akışı doğrulandı. Ayrıntı: [SPRINT_20_REPORT.md](archive/sprints/SPRINT_20_REPORT.md).
 
-Sprint 17: 629 Python / 59 panel testi; toplam kapsam %94,95. Salt okunur tarayıcı akışı, geçmişten seçim, JSON indirme ve 375 piksel ekran doğrulandı. Ayrıntı: [SPRINT_17_REPORT.md](SPRINT_17_REPORT.md).
+Sprint 17: 629 Python / 59 panel testi; toplam kapsam %94,95. Salt okunur tarayıcı akışı, geçmişten seçim, JSON indirme ve 375 piksel ekran doğrulandı. Ayrıntı: [SPRINT_17_REPORT.md](archive/sprints/SPRINT_17_REPORT.md).
 
-Sprint 16: 629 Python / 50 panel testi geçti; toplam kapsam %94,95. Karşılaştırma modülü, okuma yetkisi, değişmeyen audit ve kurulu 0.16.0 paketin gerçek HTTP yolu doğrulandı. Yeni panel ekranı yoktur. Ayrıntı: [SPRINT_16_REPORT.md](SPRINT_16_REPORT.md).
+Sprint 16: 629 Python / 50 panel testi geçti; toplam kapsam %94,95. Karşılaştırma modülü, okuma yetkisi, değişmeyen audit ve kurulu 0.16.0 paketin gerçek HTTP yolu doğrulandı. Yeni panel ekranı yoktur. Ayrıntı: [SPRINT_16_REPORT.md](archive/sprints/SPRINT_16_REPORT.md).
 
 
 Sprint 15'te 618 Python testi ve 50 arayüz testi geçti; kod/biçim, TypeScript ve Vite 8 üretim derlemesi temiz. Python toplam satır+dal kapsamı %94,86; bu oran bilimsel teşhis başarısı değildir. 11 fiziksel senaryo × 3 aktarım profili, sınır örnek sayıları, bozuk iz, yetki, kayıt sonrası uygulamayı yeniden açma ve yeniden analiz sınandı. Tam npm audit sıfır bulgu verdi. Önceki 11 senaryo × 3 iş yükü profili testleri korunuyor.
@@ -229,7 +237,7 @@ Henüz yapılmayanlar: çok kanallı ve arıza etiketli bağımsız HVAC veri k�
 Public/MIT organizasyon deposu, ayrı hesaplarla katkı ve inceleme düzeni kuruldu.
 Python 3.12 sözleşme farkı giderildi; üç Python sürümünde Linux CI doğrulandı.
 Ana dalda üç kalite kontrolü zorunlu; mevcut yönetici istisnası korunuyor.
-Ayrıntılar ve sınırlar [GitHub devir raporunda](GITHUB_HANDOFF_REPORT.md).
+Ayrıntılar ve sınırlar [GitHub devir raporunda](archive/reports/GITHUB_HANDOFF_REPORT.md).
 Bu altyapı adımı yeni uzman veya saha yeteneği eklemedi.
 
 ## Sıradaki mimari dilim

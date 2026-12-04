@@ -7,7 +7,7 @@ test split is scored once, after every choice is frozen, and is reported as-is.
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
-from math import log
+from math import log, sqrt
 from statistics import fmean
 
 from ..contracts import FaultCode
@@ -194,12 +194,26 @@ def classification_metrics(rows, model: SignatureModel) -> dict:
     }
 
 
+def wilson_upper(failures: int, trials: int, z: float = 1.96) -> float:
+    """Upper end of the 95 % Wilson interval for a rate observed as failures/trials."""
+    if trials == 0:
+        return 1.0
+    rate = failures / trials
+    centre = rate + z * z / (2 * trials)
+    spread = z * sqrt(rate * (1 - rate) / trials + z * z / (4 * trials * trials))
+    return (centre + spread) / (1 + z * z / trials)
+
+
 def _tune_decision(rows, model: SignatureModel, max_false_alarm_rate: float) -> DecisionPolicy:
     """Maximise validation macro F1 among thresholds within the false-alarm budget.
 
+    The budget applies to the 95 % upper bound of the validation false-alarm rate, not to
+    the observed rate: a few hundred normal windows cannot pin the rate down more tightly,
+    and the chosen threshold should still hold on data it has not seen.
     If no setting meets the budget, the lowest false-alarm setting wins instead.
     """
     scores = [score_features(row.features, model) for row in rows]
+    normals = sum(not codes for codes in (fault_codes(row.label) for row in rows))
     best = None
     for fault in (0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9):
         for report in (0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5):
@@ -211,7 +225,10 @@ def _tune_decision(rows, model: SignatureModel, max_false_alarm_rate: float) -> 
                 )
                 predicted, truth, _ = _label_sets(rows, scores, decision)
                 metrics = multilabel_metrics(predicted, truth)
-                false_alarms = metrics["alarm"]["false_alarm_rate"] or 0.0
+                false_alarms = wilson_upper(
+                    sum(alarm and not codes for (alarm, _), codes in zip(predicted, truth, strict=True)),
+                    normals,
+                )
                 key = (
                     false_alarms <= max_false_alarm_rate,
                     -false_alarms if false_alarms > max_false_alarm_rate else 0.0,

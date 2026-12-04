@@ -19,8 +19,8 @@ from pydantic import Field, model_validator
 from ..contracts import Contract, FaultCode
 from .features import FEATURE_NAMES, FEATURE_VERSION
 
-ARTIFACT_NAME = "fault-signature-v1.json"
-ARTIFACT_SHA256 = "ac7a6039e609b19966a0e8599448178267817afeb39927f9d0cb5958bdbd76e7"
+ARTIFACT_NAME = "fault-signature-v2.json"
+ARTIFACT_SHA256 = "41fac0f021df5706d9add13e9eef1daa5ee58a42da8eb7594604d3429c2fb30c"
 
 # Classes that the window classifier can observe. Data-availability faults
 # (missing sensors, communication loss) never reach it: quality checks catch them first.

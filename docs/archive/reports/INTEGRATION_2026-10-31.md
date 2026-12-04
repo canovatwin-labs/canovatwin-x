@@ -10,7 +10,7 @@ sürüm ve şema çıktıları korunarak çözüldü.
 İlk bütünleşik koşumda 549 Python ve 39 panel testi geçti. GitHub'ın üç Python
 sürümü de geçti; yeni minimatch güvenlik duyurusu bağımlılık kapısını durdurdu.
 Bu gerçek hata düzeltilmeden dal kapatılmadı. Ayrıntı ve son bağımlılık kararı:
-[DEPENDENCY_REVIEW.md](DEPENDENCY_REVIEW.md).
+[DEPENDENCY_REVIEW.md](../../DEPENDENCY_REVIEW.md).
 
 Son yerel doğrulama: 549 Python testi, 39 panel testi; Python kapsamı %95,58.
 Ruff, Prettier, TypeScript, panel derlemesi ve OpenAPI tip üretimi geçti.

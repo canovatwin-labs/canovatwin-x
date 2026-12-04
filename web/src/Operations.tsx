@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ApiClient } from './api/client';
 import { Badge, Empty, ErrorNotice, Loading, PageHeading, Stat } from './components';
 import { useLoad } from './hooks';
-import { date, groups } from './labels';
+import { agentName, date, groups } from './labels';
 import { LatestRunPreview } from './Overview';
 
 export function Operations({ api }: { api: ApiClient }) {
@@ -74,7 +74,7 @@ export function Operations({ api }: { api: ApiClient }) {
               <section className="card fleet-panel">
                 <div className="section-heading">
                   <div>
-                    <p className="eyebrow">ASSET EXPLORER</p>
+                    <p className="eyebrow">EKİPMAN GEZGİNİ</p>
                     <h2>Ekipman filosu</h2>
                   </div>
                   <a href="#/assets">Tüm ekipmanlar ↗</a>
@@ -187,7 +187,7 @@ export function Operations({ api }: { api: ApiClient }) {
               <LatestRunPreview api={api} runId={data.incidents.items[0].latest_run_id} />
             ) : (
               <section className="card ops-empty">
-                <p className="eyebrow">DIGITAL TWIN LAB</p>
+                <p className="eyebrow">DİJİTAL İKİZ LABORATUVARI</p>
                 <h2>İlk ölçüm penceresiyle başlayın</h2>
                 <p className="muted">
                   Grafikler kayıtlı veriden oluşturulur. Bir senaryo çalıştırdığınızda sıcaklık, fan
@@ -203,41 +203,35 @@ export function Operations({ api }: { api: ApiClient }) {
                 <div className="section-heading">
                   <div>
                     <p className="eyebrow">UZMAN KATMANLARI</p>
-                    <h2>Ajan uygulama haritası</h2>
+                    <h2>Çalışan uzmanlar</h2>
                   </div>
                   <a href="#/agents">Kataloğu incele ↗</a>
                 </div>
                 <div className="domain-grid">
                   {Object.entries(groups).map(([group, name]) => {
-                    const agents = data.agents.filter((agent) => agent.group === group);
-                    const implemented = agents.filter((agent) => agent.status === 'active').length;
+                    const agents = data.agents.filter(
+                      (agent) => agent.group === group && agent.status === 'active',
+                    );
+                    if (!agents.length) return null;
                     return (
                       <div key={group} className="domain-cell">
                         <span className="domain-code">{group}</span>
                         <div>
                           <strong>{name}</strong>
-                          <div
-                            className="domain-meter"
-                            role="meter"
-                            aria-label={`${name} uygulanmış rol`}
-                            aria-valuemin={0}
-                            aria-valuemax={agents.length || 1}
-                            aria-valuenow={implemented}
-                          >
-                            <span
-                              style={{
-                                width: `${agents.length ? (implemented / agents.length) * 100 : 0}%`,
-                              }}
-                            />
-                          </div>
                           <small>
-                            {implemented} / {agents.length} uygulanmış
+                            {agents
+                              .map((agent) => agentName(agent.agent_id, agent.name))
+                              .join(' · ')}
                           </small>
                         </div>
                       </div>
                     );
                   })}
                 </div>
+                <p className="hint">
+                  {data.agents.filter((agent) => agent.status === 'planned').length} rol daha yol
+                  haritasında; henüz uygulanmadı.
+                </p>
               </section>
               <section className="card">
                 <div className="section-heading">

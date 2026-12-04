@@ -1,6 +1,9 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { ReportView, TraceView } from '../src/Report';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import type { RecordAnalysis } from '../src/api/types';
+import { energySummary } from '../src/energy';
+import { chartMarkers, probabilityText, ReportView, TraceView } from '../src/Report';
 import { seriesSegments, TemperatureChart } from '../src/Telemetry';
 import { data } from './fixtures';
 
@@ -9,7 +12,7 @@ describe('scientific meaning and result states', () => {
     render(<ReportView record={data.blocked} />);
     expect(screen.getByRole('alert')).toHaveTextContent('Çalışma engellendi');
     expect(screen.getByText('AGENT_BUDGET_EXCEEDED')).toBeVisible();
-    expect(screen.queryByText('Analiz sonucu')).not.toBeInTheDocument();
+    expect(screen.queryByText('Özet')).not.toBeInTheDocument();
   });
   it('distinguishes insufficient data from a clear result', () => {
     render(<ReportView record={data.insufficient} />);
@@ -21,14 +24,14 @@ describe('scientific meaning and result states', () => {
     const record = structuredClone(data.record);
     record.result.report!.summary = '<img src=x onerror="window.pwned=1">';
     const { container } = render(<ReportView record={record} />);
-    expect(screen.getByText(record.result.report!.summary)).toBeVisible();
+    expect(screen.getByText(new RegExp(record.result.report!.summary.slice(0, 20)))).toBeVisible();
     expect(container.querySelector('img')).toBeNull();
   });
   it('supports legacy records with no research summary', () => {
     const record = structuredClone(data.record);
     record.result.report!.research = null;
     render(<ReportView record={record} />);
-    expect(screen.getByText('Analiz sonucu')).toBeVisible();
+    expect(screen.getByText('Özet')).toBeVisible();
     expect(screen.queryByText('Model değerlendirmesi')).toBeNull();
   });
   it('shows actual execution count separately from catalog capacity', () => {
@@ -66,5 +69,167 @@ describe('scientific meaning and result states', () => {
     render(<TemperatureChart samples={samples} />);
     expect(screen.getByText('Gösterilebilecek sıcaklık ölçümü yok.')).toBeVisible();
     expect(screen.queryByRole('img')).toBeNull();
+  });
+});
+
+function reviewed(): RecordAnalysis {
+  const record = structuredClone(data.record);
+  const report = record.result.report!;
+  const probability = {
+    ...record.result.evidence[0]!,
+    producer: 'A03',
+    evidence_id: 'EV-test-A03-signature_p_fan_mismatch',
+    metric: 'signature_p_fan_mismatch',
+    value: 0.83,
+    unit: 'probability',
+  };
+  record.result.evidence.push(probability, {
+    ...probability,
+    evidence_id: 'EV-test-A03-change_onset_s',
+    metric: 'change_onset_s',
+    value: 40,
+    unit: 's',
+  });
+  report.hypotheses[0]!.supporting_evidence.push(probability.evidence_id);
+  report.next_checks = ['Fan komutunu kısa süre değiştirin.', 'Sürücü kablajını kontrol edin.'];
+  return record;
+}
+
+describe('plain-language result brief', () => {
+  it('answers what happened, the likely cause and what to check first', () => {
+    render(<ReportView record={reviewed()} />);
+    const brief = screen.getByRole('region', { name: 'Özet' });
+    expect(within(brief).getByText('Ne oldu?')).toBeVisible();
+    expect(within(brief).getByText('Fan komutu / geri bildirim uyumsuzluğu')).toBeVisible();
+    expect(within(brief).getByText(/model olasılığı %83 \(simülasyonda eğitildi\)/)).toBeVisible();
+    expect(within(brief).getByText(/İkinci aday: Fan performans kaybı/)).toBeVisible();
+    expect(
+      within(brief)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Fan komutunu kısa süre değiştirin.', 'Sürücü kablajını kontrol edin.']);
+    expect(within(brief).getByText(/Tahmini başlangıç/)).toBeVisible();
+  });
+  it('falls back gracefully on records written before next checks existed', () => {
+    render(<ReportView record={data.record} />);
+    expect(screen.getByText('Aday nedenlerin kanıtlarını inceleyin.')).toBeVisible();
+  });
+  it('merges the critique into each candidate and lists eliminated ones once', () => {
+    render(<ReportView record={reviewed()} />);
+    expect(screen.queryByText('Hipotez eleştirisi')).toBeNull();
+    const cards = screen.getAllByRole('article').filter((item) => item.closest('.hypotheses'));
+    expect(within(cards[0]!).getByText('Sonuçsuz')).toBeVisible();
+    expect(within(cards[0]!).getByRole('meter')).toHaveAttribute('aria-valuenow', '83');
+    expect(screen.getByText(/Eleştiri sonrası elenen: IT yükü artışı \(Zayıf\)/)).toBeVisible();
+  });
+  it('keeps evidence identifiers and hashes behind technical details', () => {
+    const { container } = render(<ReportView record={reviewed()} />);
+    const details = [...container.querySelectorAll('details.tech')];
+    expect(details.length).toBeGreaterThan(0);
+    expect(details.every((item) => !item.hasAttribute('open'))).toBe(true);
+    for (const item of screen.getAllByText('EV-871dc9a79dd55507-A03-fan_error_pct'))
+      expect(item).not.toBeVisible();
+  });
+  it('prints the report for PDF export', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    render(<ReportView record={reviewed()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'PDF olarak kaydet' }));
+    expect(print).toHaveBeenCalledOnce();
+  });
+  it('opens folded notes while printing and folds them back afterwards', () => {
+    const { container } = render(<ReportView record={reviewed()} />);
+    const notes = container.querySelector<HTMLDetailsElement>('details.limitations')!;
+    window.dispatchEvent(new Event('beforeprint'));
+    expect(notes.open).toBe(true);
+    window.dispatchEvent(new Event('afterprint'));
+    expect(notes.open).toBe(false);
+  });
+  it('says when the model error is not an independent check', () => {
+    render(<ReportView record={data.record} />);
+    expect(screen.getByText(/referans üreticisiyle oluşturuldu/)).toBeVisible();
+    expect(screen.getByText('Kıyas: sabit sıcaklık')).toBeVisible();
+  });
+});
+
+describe('onset markers', () => {
+  it('marks the estimated change only for reviewed faults', () => {
+    const record = reviewed();
+    expect(chartMarkers(record)).toEqual([
+      { at: 40, label: 'Tahmini başlangıç', kind: 'detected' },
+    ]);
+    record.result.report!.status = 'clear';
+    expect(chartMarkers(record)).toEqual([]);
+  });
+  it('adds the injected onset for twin runs and draws both lines', () => {
+    const record = reviewed();
+    record.generation = {
+      generator_version: 'dynamic-1.1',
+      scenario: 'fan_mismatch',
+      count: 120,
+      seed: 42,
+      start: record.request.window.samples[0]!.timestamp,
+      conditions: { workload: 'cyclic', baseline_load_kw: 4.2, ambient_c: 30, fan_response_s: 6 },
+      asset_id: 'synthetic-unit-01',
+    };
+    expect(chartMarkers(record).map((marker) => [marker.kind, marker.at])).toEqual([
+      ['detected', 40],
+      ['injected', 40],
+    ]);
+    const { container } = render(<ReportView record={record} />);
+    expect(container.querySelectorAll('.chart-marker.detected line')).toHaveLength(1);
+    expect(container.querySelectorAll('.chart-marker.injected line')).toHaveLength(1);
+    expect(screen.queryByText(/referans üreticisiyle/)).toBeNull();
+  });
+});
+
+describe('energy indicator', () => {
+  const sample = (second: number, it: number, cooling: number, fan: number) => ({
+    ...data.record.request.window.samples[0]!,
+    timestamp: new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString(),
+    it_load_kw: it,
+    cooling_kw: cooling,
+    fan_feedback_pct: fan,
+  });
+  it('integrates measured IT power and estimated cooling electricity', () => {
+    const summary = energySummary([sample(0, 4, 6, 50), sample(1, 4, 6, 50), sample(2, 4, 6, 50)])!;
+    expect(summary.itKwh).toBeCloseTo((4 * 2) / 3600, 9);
+    expect(summary.fanKwh).toBeCloseTo((0.75 * 0.125 * 2) / 3600, 9);
+    expect(summary.compressorKwh).toBeCloseTo((2 * 2) / 3600, 9);
+    expect(summary.partialPue).toBeCloseTo((4 + 0.09375 + 2) / 4, 9);
+  });
+  it('skips gaps and missing values instead of inventing energy', () => {
+    const missing = { ...sample(1, 4, 6, 50), cooling_kw: null };
+    const summary = energySummary([
+      sample(0, 4, 6, 50),
+      missing,
+      sample(30, 4, 6, 50),
+      sample(31, 4, 6, 50),
+    ])!;
+    expect(summary.hours * 3600).toBe(1);
+    expect(energySummary([sample(0, 4, 6, 50)])).toBeUndefined();
+  });
+  it('shows the indicator with its assumptions', () => {
+    render(<ReportView record={data.record} />);
+    expect(screen.getByText('Enerji göstergesi')).toBeVisible();
+    expect(screen.getByText(/COP 3/)).toBeVisible();
+    expect(screen.getByText(/0,75 kW anma/)).toBeVisible();
+  });
+  it('writes a falling cooling trend with a Turkish minus sign', () => {
+    const samples = Array.from({ length: 9 }, (_, i) => sample(i, 4, i < 3 ? 8 : 6, 50));
+    const record = {
+      ...data.record,
+      request: { ...data.record.request, window: { ...data.record.request.window, samples } },
+    };
+    render(<ReportView record={record} />);
+    expect(screen.getByText(/^−%\d+$/)).toBeVisible();
+    expect(screen.queryByText(/%-/)).toBeNull();
+  });
+});
+
+describe('probability text', () => {
+  it('never rounds a model probability up to certainty', () => {
+    expect(probabilityText(0.997)).toBe('> %99');
+    expect(probabilityText(0.42)).toBe('%42');
+    expect(probabilityText(0.001)).toBe('< %1');
   });
 });

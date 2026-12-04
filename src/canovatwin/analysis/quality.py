@@ -22,17 +22,26 @@ BOUNDS = {
 }
 
 
+def measured_channels(ctx: AnalysisContext) -> tuple[str, ...]:
+    """Channels the source claims to measure; declared-unmeasured ones are not sensor loss."""
+    unmeasured = set(ctx.request.window.unmeasured)
+    return tuple(field for field in BOUNDS if field not in unmeasured)
+
+
 def quality_metrics(ctx: AnalysisContext) -> dict[str, tuple[float, str]]:
-    samples = ctx.request.window.samples
+    window = ctx.request.window
+    samples = window.samples
     timestamps = [s.timestamp for s in samples]
     gaps = [(b - a).total_seconds() for a, b in pairwise(timestamps)]
-    missing = sum(getattr(s, field) is None for s in samples for field in BOUNDS)
+    measured = measured_channels(ctx)
+    missing = sum(getattr(s, field) is None for s in samples for field in measured)
     invalid = sum(
         value is not None and not low <= value <= high
         for s in samples
         for field, (low, high) in BOUNDS.items()
         for value in (getattr(s, field),)
     )
+    declared = {"unmeasured_channels": (float(len(window.unmeasured)), "count")} if window.unmeasured else {}
     return {
         "missing_values": (float(missing), "count"),
         "out_of_range_values": (float(invalid), "count"),
@@ -50,6 +59,7 @@ def quality_metrics(ctx: AnalysisContext) -> dict[str, tuple[float, str]]:
         "max_gap_s": (max(gaps), "s"),
         "window_span_s": ((max(timestamps) - min(timestamps)).total_seconds(), "s"),
         "latest_age_s": ((ctx.request.as_of - max(timestamps)).total_seconds(), "s"),
+        **declared,
     }
 
 
@@ -81,6 +91,16 @@ def check_quality(ctx: AnalysisContext) -> QualityResult:
             "Telemetri gelecekte görünüyor.",
         ),
     )
+    if "unmeasured_channels" in metrics:
+        names = ", ".join(ctx.request.window.unmeasured)
+        checks += (
+            (
+                "unmeasured_channels",
+                True,
+                f"Kaynak tam fiziksel teşhis için gereken kanalları ölçmüyor ({names}); "
+                "bu bir sensör kaybı değil, teşhis kapsamı dışında.",
+            ),
+        )
     issues = tuple(
         Observation(code=f"QUALITY_{metric.upper()}", message=message, evidence_ids=(by_metric[metric],))
         for metric, failed, message in checks

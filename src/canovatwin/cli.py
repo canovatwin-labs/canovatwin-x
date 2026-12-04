@@ -2,7 +2,7 @@
 
 import argparse
 import sys
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 
 from pydantic import TypeAdapter, ValidationError
@@ -50,7 +50,7 @@ def _request(args: argparse.Namespace) -> AnalysisRequest:
         if args.input.stat().st_size > 2_000_000:
             raise ValueError("Input document exceeds 2 MB")
         return AnalysisRequest.model_validate_json(args.input.read_text())
-    start = datetime.fromisoformat(args.start) if args.start else datetime.now(UTC)
+    start = datetime.fromisoformat(args.start) if args.start else None
     case = generate_case(Scenario(args.scenario), count=args.count, seed=args.seed, start=start)
     research = None
     if (args.profile or "mvp12") == "mvp12":

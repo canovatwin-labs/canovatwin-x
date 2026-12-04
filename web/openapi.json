@@ -1451,8 +1451,11 @@
             "type": "integer"
           },
           "generator_version": {
-            "const": "dynamic-1.0",
-            "default": "dynamic-1.0",
+            "default": "dynamic-1.1",
+            "enum": [
+              "dynamic-1.0",
+              "dynamic-1.1"
+            ],
             "title": "Generator Version",
             "type": "string"
           },
@@ -1488,7 +1491,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.19.0",
+            "default": "0.20.0",
             "title": "Application Version",
             "type": "string"
           },
@@ -2337,7 +2340,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.19.0",
+            "default": "0.20.0",
             "title": "Application Version",
             "type": "string"
           },
@@ -2599,6 +2602,17 @@
               }
             ],
             "title": "Model Mae C"
+          },
+          "model_persistence_rmse_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Persistence Rmse C"
           },
           "model_rmse_c": {
             "anyOf": [
@@ -3313,6 +3327,18 @@
             "title": "Model Adequate",
             "type": "boolean"
           },
+          "persistence_rmse_c": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persistence Rmse C"
+          },
           "rmse_c": {
             "minimum": 0.0,
             "title": "Rmse C",
@@ -3747,6 +3773,15 @@
             "title": "Limitations",
             "type": "array"
           },
+          "next_checks": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Next Checks",
+            "type": "array"
+          },
           "observations": {
             "items": {
               "$ref": "#/components/schemas/Observation"
@@ -3824,6 +3859,28 @@
             ],
             "title": "Source",
             "type": "string"
+          },
+          "unmeasured": {
+            "default": [],
+            "items": {
+              "enum": [
+                "inlet_c",
+                "reference_inlet_c",
+                "return_c",
+                "supply_c",
+                "ambient_c",
+                "humidity_pct",
+                "fan_command_pct",
+                "fan_feedback_pct",
+                "airflow_m3s",
+                "it_load_kw",
+                "cooling_kw"
+              ],
+              "type": "string"
+            },
+            "maxItems": 11,
+            "title": "Unmeasured",
+            "type": "array"
           }
         },
         "required": [
@@ -3880,7 +3937,7 @@
   },
   "info": {
     "title": "CanovaTwin X",
-    "version": "0.19.0"
+    "version": "0.20.0"
   },
   "openapi": "3.1.0",
   "paths": {

@@ -60,7 +60,12 @@ def load_window(
         )
     if len(selected) != count:
         raise ValueError("Requested review window exceeds the CSV partition")
-    window = TelemetryWindow(source="declared_external", asset_id=part.asset_id, samples=tuple(selected))
+    window = TelemetryWindow(
+        source="declared_external",
+        asset_id=part.asset_id,
+        samples=tuple(selected),
+        unmeasured=tuple(name for name in CHANNEL_UNITS if name not in manifest.channels),
+    )
     return manifest, intake, part, window
 
 

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { App } from '../src/App';
+import { App, accessKeyFromHash } from '../src/App';
 import { ApiClient, ApiError } from '../src/api/client';
 import { IncidentDetail } from '../src/IncidentDetail';
 import { AgentCatalog, IncidentList, NewAnalysis } from '../src/pages';
@@ -43,6 +43,97 @@ describe('operator workflows', () => {
     expect(close).toHaveBeenCalled();
     expect(fetch).toHaveBeenCalled();
     expect(screen.queryByText('Olay incelemeleri', { selector: 'h1' })).toBeNull();
+  });
+  it('opens the demo workspace from the launch link and drops the key from the address', async () => {
+    const key = 'W'.repeat(40);
+    window.history.replaceState(null, '', `/panel/#access=${key}`);
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = String(input);
+      const value = path.endsWith('/session')
+        ? { role: 'writer', actor: 'api-writer' }
+        : path.endsWith('/health')
+          ? data.health
+          : path.endsWith('/agents')
+            ? data.agents
+            : path.includes('/assets?')
+              ? assetPage
+              : { items: [], limit: 10, offset: 0 };
+      return new Response(JSON.stringify(value), { status: 200 });
+    });
+    render(<App />);
+    expect(await screen.findByText('Okuma + yazma')).toBeVisible();
+    expect(window.location.hash).toBe('#/operations');
+    expect(window.location.href).not.toContain(key);
+    expect(screen.queryByText('Bu sayfa bulunamadı.')).toBeNull();
+    const sent = fetch.mock.calls.map(([, init]) =>
+      new Headers(init?.headers).get('Authorization'),
+    );
+    expect(sent).toContain(`Bearer ${key}`);
+  });
+  it('accepts a launch link pasted into an already open panel', async () => {
+    const key = 'P'.repeat(40);
+    window.history.replaceState(null, '', '/panel/#/operations');
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = String(input);
+      const value = path.endsWith('/session')
+        ? { role: 'writer', actor: 'api-writer' }
+        : path.endsWith('/health')
+          ? data.health
+          : path.endsWith('/agents')
+            ? data.agents
+            : path.includes('/assets?')
+              ? assetPage
+              : { items: [], limit: 10, offset: 0 };
+      return new Response(JSON.stringify(value), { status: 200 });
+    });
+    render(<App />);
+    expect(screen.getByLabelText('Erişim anahtarı')).toBeVisible();
+    window.history.replaceState(null, '', `/panel/#access=${key}`);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(await screen.findByText('Okuma + yazma')).toBeVisible();
+    expect(window.location.hash).toBe('#/operations');
+    expect(screen.queryByText('Bu sayfa bulunamadı.')).toBeNull();
+    const sent = fetch.mock.calls.map(([, init]) =>
+      new Headers(init?.headers).get('Authorization'),
+    );
+    expect(sent).toContain(`Bearer ${key}`);
+  });
+  it('accepts only well-formed launch keys', () => {
+    expect(accessKeyFromHash(`#access=${'a'.repeat(32)}`)).toBe('a'.repeat(32));
+    expect(accessKeyFromHash('#access=short')).toBeUndefined();
+    expect(accessKeyFromHash(`#/operations?access=${'a'.repeat(32)}`)).toBeUndefined();
+    expect(accessKeyFromHash(`#access=${'a'.repeat(32)}&x=1`)).toBeUndefined();
+  });
+  it('folds the main navigation behind a menu button on small screens', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = String(input);
+      const value = path.endsWith('/session')
+        ? { role: 'reader', actor: 'api-reader' }
+        : path.endsWith('/health')
+          ? data.health
+          : path.endsWith('/agents')
+            ? data.agents
+            : path.includes('/assets?')
+              ? assetPage
+              : { items: [], limit: 10, offset: 0 };
+      return new Response(JSON.stringify(value), { status: 200 });
+    });
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/panel/#/operations');
+    render(<App />);
+    await user.type(screen.getByLabelText('Erişim anahtarı'), 'R'.repeat(32));
+    await user.click(screen.getByRole('button', { name: 'Çalışma alanını aç' }));
+    const toggle = await screen.findByRole('button', { name: 'Menü' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(screen.getByRole('button', { name: 'Kapat' })).toHaveAttribute('aria-expanded', 'true');
+    await user.click(screen.getByRole('link', { name: /Ajan kataloğu/ }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Menü' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      ),
+    );
   });
   it('disables mutating actions for readers', () => {
     render(<NewAnalysis session={session('reader')} />);
@@ -128,14 +219,15 @@ describe('operator workflows', () => {
     await waitFor(() => expect(list).toHaveBeenLastCalledWith('closed', 0));
     expect(screen.getByText('Sayfa 1 · Bu sayfada 10 kayıt')).toBeVisible();
   });
-  it('renders 36 catalog roles and separates 12 implemented from planned', async () => {
+  it('lists only the 12 working experts and summarises the roadmap in one line', async () => {
     const current = session();
     vi.spyOn(current.api, 'agents').mockResolvedValue(data.agents);
     render(<AgentCatalog api={current.api} />);
-    await screen.findByText('Kayıtlı rol');
+    await screen.findByText('12 uzman çalışıyor.');
     expect(screen.getAllByText('Uygulanmış', { exact: true })).toHaveLength(12);
-    expect(screen.getAllByText('Planlı', { exact: true })).toHaveLength(24);
-    expect(screen.getByText('36')).toBeVisible();
+    expect(screen.queryByText('Planlı', { exact: true })).toBeNull();
+    expect(screen.getByText('Kök neden analizcisi')).toBeVisible();
+    expect(screen.getByText(/24 rol daha tanımlı/)).toBeVisible();
   });
   it('retains typed reason on conflict, refreshes revision, and does not retry a write', async () => {
     const current = detailMocks();
@@ -196,7 +288,7 @@ describe('operator workflows', () => {
     render(<IncidentDetail session={current} id={data.incident.incident_id} />);
     await user.click(await screen.findByRole('button', { name: 'Kaydı yeniden analiz et' }));
     expect(await screen.findByText('report.summary')).toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent('farklar var');
+    expect(screen.getByText(/Önceki sonuçtan farklar var/)).toBeVisible();
     expect(replay).toHaveBeenCalledOnce();
   });
   it('links a selected recorded run to a different history run for comparison', async () => {
@@ -220,6 +312,8 @@ describe('operator workflows', () => {
       `#/compare?baseline=${data.record.run_id}&candidate=RUN-older`,
     );
     expect(screen.getAllByRole('link', { name: 'Seçili kayıtla karşılaştır' })).toHaveLength(1);
+    expect(screen.getByText('Analiz sonucu kaydedildi')).toBeVisible();
+    expect(screen.queryByText('Analysis result saved')).toBeNull();
   });
   it('supports arrow-key tabs and exposes selected tab semantics', async () => {
     const user = userEvent.setup();

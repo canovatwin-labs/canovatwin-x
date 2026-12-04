@@ -30,6 +30,13 @@ _CORROBORATION = {
 }
 
 
+def _percent(probability: float) -> str:
+    """Turkish percent text that never reads as certainty: 0.42 -> '%42,0', 0.9996 -> '> %99'."""
+    if probability >= 0.995:
+        return "> %99"
+    return "%" + f"{probability * 100:.1f}".replace(".", ",")
+
+
 def investigate(ctx: AnalysisContext) -> AnomalyResult:
     if ctx.signals is None:
         raise ValueError("Anomaly investigation requires signal statistics")
@@ -174,7 +181,10 @@ def _learned(ctx: AnalysisContext) -> DiagnosisResult | None:
             hypotheses.append(
                 Hypothesis(
                     fault_code=code,
-                    explanation=f"{_SIGNATURE_TEXT[item.signature]} (olasılık %{item.probability * 100:.1f}).",
+                    explanation=(
+                        f"{_SIGNATURE_TEXT[item.signature]} (model olasılığı {_percent(item.probability)}; "
+                        "simülasyon verisiyle eğitilmiş model)."
+                    ),
                     supporting_evidence=tuple(
                         dict.fromkeys((evidence[item.signature].evidence_id, *corroboration))
                     ),

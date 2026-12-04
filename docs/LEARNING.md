@@ -1,6 +1,6 @@
 # Öğrenilmiş arıza imzası sınıflandırıcısı
 
-3 Aralık 2026 · Motor 0.5.0 · Model `fault-signature-v1`
+3 Aralık 2026 · Motor 0.6.0 · Model `fault-signature-v2`
 
 Kök neden adayları artık dijital ikizden üretilen etiketli veriyle eğitilmiş bir
 sınıflandırıcıdan gelir. Kurallar yedek yol olarak korunur. Çalışma anında yeni
@@ -11,7 +11,7 @@ için yalnızca isteğe bağlı `numpy` gerekir.
 
 ```mermaid
 flowchart LR
-  G[Dinamik ikiz + ölçüm gürültüsü] --> Q[A02 kalite kapısı]
+  G[Dinamik ikiz 1.1 + ölçüm gürültüsü] --> Q[A02 kalite kapısı]
   Q --> F[34 fiziksel öznitelik]
   F --> M[MLP 34→64→9, softmax]
   M --> E[A03 kanıt: 9 olasılık + uzaklık]
@@ -25,7 +25,10 @@ flowchart LR
    çeker. Ardından ölçüm gerçekçiliği eklenir: kanal başına gürültü, ±%3 kazanç
    hatası ve ±0,3 °C referans sensör ofseti. Etiket değişmez. Eğitim, doğrulama ve
    test ayrı tohum aralıklarından gelir; aralıklar değerlendirme manifestiyle
-   çakışmaz (test ile korunur).
+   çakışmaz (test ile korunur). v2 veri seti (`twin-dataset-1.1`) gizli tesis
+   sapmalı `dynamic-1.1` üreticisini kullanır. Eğitim ve doğrulama pencerelerinin
+   yaklaşık %10'u eski referans üreticiden gelir; böylece fan gecikmesi olmayan
+   kayıtlar da tanınır. Test bölümüne referans penceresi hiç girmez.
 2. **Öznitelikler** (`learning/features.py`): erken/geç pencere farkları, birim
    bağımsız verim oranları (nominal debi ve kapasiteye göre) ve fan dinamiği
    kimliklendirmesi. Fan geri bildirimi, gecikmesi telafi edilmiş komuta karşı
@@ -35,7 +38,8 @@ flowchart LR
 3. **Model** (`learning/training.py`): iki gizli boyut ve iki L2 değeri arasında
    doğrulama log-kaybıyla seçim; erken durdurma; karar eşikleri doğrulama
    kümesinde, %2 yanlış alarm bütçesi altında macro F1 en yüksek olacak şekilde
-   seçilir. Test kümesi her seçim dondurulduktan sonra bir kez puanlanır.
+   seçilir. Bütçe, nokta tahmine değil yanlış alarm oranının %95 Wilson üst
+   sınırına uygulanır; v1'de doğrulamada %1,5 olan oran testte %2,6'ya çıkmıştı. Test kümesi her seçim dondurulduktan sonra bir kez puanlanır.
 4. **Çıkarım** (`learning/model.py`): artefaktın SHA-256'sı koda sabitlenmiştir.
    Değiştirilmiş veya farklı özniteliklerle eğitilmiş model yüklenmez. Eğitim
    aralığından çok uzak pencereler (|z| > 25) dağılım dışı sayılır; o zaman adaylar
@@ -47,29 +51,37 @@ Modelin hiç görmediği 4.000 test penceresi (dinamik ikiz, ölçüm gürültü
 
 | Ölçüm | Test |
 |---|---|
-| İlk tahminde doğru sınıf | %93,9 |
-| Doğru sınıf ilk iki tahminde | %99,8 |
-| Arıza kümesi macro F1 | %94,6 |
-| Arıza yakalama (alarm recall) | %99,4 |
-| Yanlış alarm (normal pencerede) | %2,6 (doğrulamada %1,5) |
-| Kalibrasyon hatası (ECE) | 0,016 |
+| Ölçüm | v1 | v2 |
+|---|---|---|
+| İlk tahminde doğru sınıf | %93,9 | %94,8 |
+| Doğru sınıf ilk iki tahminde | %99,8 | %99,7 |
+| Arıza kümesi macro F1 | %94,6 | %95,2 |
+| Arıza yakalama (alarm recall) | %99,4 | %99,0 |
+| Yanlış alarm (normal pencerede) | %2,6 | %1,8 (8/454) |
+| Kalibrasyon hatası (ECE) | 0,016 | 0,005 |
 
-Sınıf bazında: soğutma kaybı, hava yolu kısıtı, sensör sapması, kontrol salınımı
-ve birleşik arıza %99–100; yük artışı %97,6; normal %97,2. Ayrıntılı tablo ve
-karışıklık matrisi: [training/fault-signature-v1.md](training/fault-signature-v1.md).
+v2 sınıf bazında: hava yolu kısıtı, sensör sapması, kontrol salınımı, soğutma
+kaybı ve birleşik arıza %99–100; yük artışı %97,3; normal %96,0. Ayrıntılı tablo
+ve karışıklık matrisi: [training/fault-signature-v2.md](training/fault-signature-v2.md)
+(v1 kaydı: [training/fault-signature-v1.md](training/fault-signature-v1.md)).
 
-Paketteki 22 vakalık değerlendirme setinde (`canovatwin-evaluate`) core6 ve mvp12
-aday macro F1 değeri 0,60/0,65'ten 1,00'e, ilk üç adayda doğru arıza oranı
-0,75'ten 1,00'e çıktı. Alarm duyarlılığı 1,00 ve yanlış alarm 0 olarak kaldı.
+Paketteki 22 vakalık değerlendirme setinde core6 ve mvp12 aday macro F1 değeri
+0,60/0,65'ten 1,00'e çıktı. Bu sonucun nasıl okunması gerektiği ve eşik yöntemiyle
+karşılaştırma [EVALUATION.md](EVALUATION.md) içinde tartışılır.
 
 ### Bilinen sınır: fan kaybı ve fan uyumsuzluğu
 
-Bu iki sınıfta isabet yaklaşık %76'dır. Vakaların yaklaşık üçte birinde fan
-komutu %100'e doymuş veya hiç değişmiyor; bu durumda iki arıza aynı ölçümleri
-üretir ve fiziksel olarak ayırt edilemez. Sistem bu vakalarda iki adayı da
-olasılıklarıyla `uncertain` olarak raporlar. Doğru arıza, bu vakaların %99'undan
-fazlasında ilk iki aday içindedir. Ayrım için komutun değiştiği bir aralık
-(örneğin kısa bir fan hız testi) ya da bağımsız bir hava debisi/fan hızı ölçümü gerekir.
+Bu iki sınıfta isabet v2'de yaklaşık %80–81'dir (v1: %76); hataların neredeyse
+tamamı birbirine karışmadır. Vakaların bir kısmında fan komutu %100'e doymuş veya
+hiç değişmiyor; bu durumda iki arıza aynı ölçümleri üretir ve pasif ölçümle
+fiziksel olarak ayırt edilemez. Sistem bu vakalarda iki adayı da olasılıklarıyla
+`uncertain` olarak raporlar; doğru arıza neredeyse her zaman ilk iki adaydadır.
+
+Rapor bu durumda "Ne kontrol edilmeli?" listesinin başına ayırt edici testi
+koyar: fan komutunu kısa süre değiştirmek (örneğin %60 → %80). Geri bildirim
+komutla orantılı değişiyorsa fan kapasite kaybı, sabit kalıyorsa sürücü/geri
+bildirim uyumsuzluğu daha olasıdır. Bağımsız bir hava
+debisi/fan hızı ölçümü de ayrımı sağlar.
 
 ### Sentetik sonucun anlamı
 
@@ -99,7 +111,7 @@ doğruluğu, aşağıdaki yolla etiketli saha verisinde ölçülene kadar bilinm
 
    ```sh
    uv sync --locked --extra train
-   .venv/bin/canovatwin-train examples/training/twin-dataset-v1.json \
+   .venv/bin/canovatwin-train examples/training/twin-dataset-v2.json \
      --site-rows .local/site-rows.jsonl --output-dir .local/training/site-001 \
      --install --min-site-test-macro-f1 0.9
    ```
@@ -111,8 +123,8 @@ doğruluğu, aşağıdaki yolla etiketli saha verisinde ölçülene kadar bilinm
 
 ## Sürüm ve geriye uyumluluk
 
-Model değişimi bir motor değişimidir. 0.4.0 ile kaydedilmiş analizler okunur ve
-karşılaştırılır, fakat 0.5.0 motoru bunları "aynı sonuç" iddiasıyla yeniden
+Model değişimi bir motor değişimidir. Eski motorlarla kaydedilmiş analizler okunur ve
+karşılaştırılır, fakat 0.6.0 motoru bunları "aynı sonuç" iddiasıyla yeniden
 oynatmaz (`ReplayIncompatible`). Aynı girdi yeni motorla yeniden analiz edilebilir.
 
 Kalitesi yetersiz pencereler artık B03'e uğrar ve yalnızca kanıtı olan veri
@@ -122,10 +134,10 @@ akış → haberleşme kaybı (F08), ölçüm boşluğu → belirsiz haberleşme
 ## Komutlar
 
 ```sh
-.venv/bin/canovatwin-train examples/training/twin-dataset-v1.json --output-dir .local/training/run-001
-.venv/bin/canovatwin-evaluate run examples/evaluation/synthetic-v1.json --split test --output-dir .local/evaluation/run-002
+.venv/bin/canovatwin-train examples/training/twin-dataset-v2.json --output-dir .local/training/run-001
+.venv/bin/canovatwin-evaluate run examples/evaluation/synthetic-v2.json --split test --output-dir .local/evaluation/run-002
 ```
 
-Eğitim çıktı klasörü: `dataset.jsonl`, `fault-signature-v1.json`, `report.json`,
+Eğitim çıktı klasörü: `dataset.jsonl`, `fault-signature-v2.json`, `report.json`,
 `report.md`. Var olan klasörün üzerine yazılmaz. 24.000 pencerelik tam eğitim
-yaklaşık 3,5 dakika sürer.
+bu makinede yaklaşık 10 dakika sürer (veri üretimi ~2 dakika).

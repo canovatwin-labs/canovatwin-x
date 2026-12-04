@@ -22,7 +22,7 @@ incelemesi çalışıyor. Eksik sensörler ve bilinmeyen arıza etiketleri korun
 train ve validation kümelerinde birer zaman boşluğu var. İki kanalda eksik ve
 aralık dışı değer sayısı sıfır. Test incelemesi `insufficient_data` ve zorunlu
 insan incelemesi üretti. Bu sonuç beklenen güvenli çekimserliktir, arıza teşhis
-başarısı değildir. Ayrıntı: [AAU vaka çalışması](AAU_CASE_STUDY.md).
+başarısı değildir. Ayrıntı: [AAU vaka çalışması](../../AAU_CASE_STUDY.md).
 
 ## Testler ve açık sınırlar
 
