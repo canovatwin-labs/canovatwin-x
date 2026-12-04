@@ -161,7 +161,7 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
                   </button>
                 </div>
               </div>
-              <div className="stats">
+              <div className="stats two">
                 <Stat
                   title="Analiz sonucu"
                   value={
@@ -183,11 +183,6 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
                   title="İnceleme durumu"
                   value={<Badge value={data.incident.status} />}
                   detail={`${data.incident.run_count} kayıtlı çalışma`}
-                />
-                <Stat
-                  title="Ajan adımı"
-                  value={data.record.result.trace.length}
-                  detail={`${data.record.result.trace.filter((step) => step.status === 'completed').length} tamamlanan · ${data.record.result.trace.filter((step) => step.status === 'failed').length} başarısız`}
                 />
               </div>
               <div className="run-bar">
@@ -239,6 +234,19 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
                     <dd>{data.record.engine_version}</dd>
                   </div>
                   <div>
+                    <dt>Ajan adımı</dt>
+                    <dd>
+                      {data.record.result.trace.length} ·{' '}
+                      {
+                        data.record.result.trace.filter((step) => step.status === 'completed')
+                          .length
+                      }{' '}
+                      tamamlanan ·{' '}
+                      {data.record.result.trace.filter((step) => step.status === 'failed').length}{' '}
+                      başarısız
+                    </dd>
+                  </div>
+                  <div>
                     <dt>Uzman profili</dt>
                     <dd>{data.record.request.research ? 'mvp12' : 'core6'}</dd>
                   </div>
@@ -246,7 +254,7 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
               </details>
             </section>
             <section className="card detail-snapshot">
-              <PlantSnapshot record={data.record} />
+              <PlantSnapshot record={data.record} inDetail />
             </section>
             <div className="tabs" role="tablist" aria-label="Analiz ayrıntıları">
               {tabs.map(([key, title], index) => (

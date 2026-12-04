@@ -1,9 +1,27 @@
 """Human-readable presentation, separate from analysis and persistence."""
 
 from .contracts import AnalysisRun
+from .persistence.models import RecordedAnalysis
+
+SELF_CONSISTENCY_NOTE = (
+    "  Not: Bu pencere referans üreticiyle (veya dynamic-1.0 ile) üretildi. Üretici, D06 modeliyle "
+    "aynı ısıl denklemi ve parametreleri kullanır; bu hata öz-tutarlılıktır, doğrulama değil. "
+    "Modelden ayrışan tesis için panel/API'deki dynamic-1.1 ikizini kullanın."
+)
 
 
-def render_text(run: AnalysisRun) -> str:
+def model_check_is_self_consistent(record: RecordedAnalysis) -> bool:
+    """True when the synthetic plant shares D06's equation, so its error only shows self-consistency."""
+    if record.request.window.source != "synthetic":
+        return False
+    generation = record.generation or (
+        record.stream_experiment.recipe.generation if record.stream_experiment else None
+    )
+    return generation is None or generation.generator_version == "dynamic-1.0"
+
+
+def render_text(run: AnalysisRun, *, self_consistency: bool = False) -> str:
+    """Plain text report. ``self_consistency`` marks a model error that is not an independent check."""
     lines = [
         f"CanovaTwin X | {run.incident_id}",
         f"Çalışma: {run.status} | Saat: {run.clock_mode} | Kaynak: sentetik",
@@ -41,14 +59,17 @@ def render_text(run: AnalysisRun) -> str:
                 for case in research.simulation_cases
             )
             if research.model_adequate is not None:
+                verdict = "eşik içinde" if research.model_adequate else "eşik dışında"
                 lines.append(
-                    f"Model tutarlılığı: {research.model_adequate} | MAE={research.model_mae_c:.4f}°C | RMSE={research.model_rmse_c:.4f}°C"
+                    f"Model hatası: {verdict} | MAE={research.model_mae_c:.4f}°C | RMSE={research.model_rmse_c:.4f}°C"
                     + (
                         f" | sabit sıcaklık RMSE={research.model_persistence_rmse_c:.4f}°C"
                         if research.model_persistence_rmse_c is not None
                         else ""
                     )
                 )
+                if self_consistency:
+                    lines.append(SELF_CONSISTENCY_NOTE)
         lines.extend(f"Kontrol: {check}" for check in run.report.next_checks)
         lines.extend(f"Sınır: {limitation}" for limitation in run.report.limitations)
     return "\n".join(lines)

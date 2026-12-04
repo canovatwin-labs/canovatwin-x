@@ -173,7 +173,8 @@ tr:hover td {
   color: #ff97a7;
   border-color: #71334a;
 }
-.notice {
+.notice,
+.notice.neutral {
   background: #142338;
   color: #c8d7ed;
   border-color: #344a6c;
@@ -845,6 +846,50 @@ tr:hover td {
 .stats.four {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+.stats.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Secondary report sections: folded on screen, opened for printing. */
+details.report-fold {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0d1626;
+}
+details.report-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+details.report-fold > summary::-webkit-details-marker {
+  display: none;
+}
+details.report-fold > summary::before {
+  content: '▸';
+  color: var(--cyan);
+  transition: transform 0.15s;
+}
+details.report-fold[open] > summary::before {
+  transform: rotate(90deg);
+}
+details.report-fold > summary h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.fold-count {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.fold-body {
+  padding: 4px 16px 16px;
+}
 
 /* Mobile navigation: a disclosure instead of a sideways-scrolling strip. */
 .sidebar-head {
@@ -1107,6 +1152,18 @@ details.tech > summary {
   border-radius: 8px;
 }
 @media print {
+  details.report-fold {
+    border: 0;
+    background: none;
+  }
+  details.report-fold > summary::before {
+    content: none;
+  }
+  details.report-fold > summary,
+  .fold-body {
+    padding-left: 0;
+    padding-right: 0;
+  }
   details > summary,
   .experiment-details summary,
   .stream-stages b {

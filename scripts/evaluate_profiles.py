@@ -11,6 +11,7 @@ from canovatwin.contracts import AnalysisRequest, ResearchInputs
 from canovatwin.knowledge import demo_documents
 from canovatwin.supervisor import Supervisor
 from canovatwin.telemetry import Scenario, generate_case
+from canovatwin.version import ENGINE_VERSION
 
 
 def evaluate(repeats: int = 3) -> dict:
@@ -53,7 +54,7 @@ def evaluate(repeats: int = 3) -> dict:
                 )
             )
     return dict(
-        engine_version="0.6.0",
+        engine_version=ENGINE_VERSION,
         repeats=repeats,
         analysis_count=len(rows) * repeats,
         rows=rows,

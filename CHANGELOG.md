@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.20.1 — Sade ekran ve dürüst anlatım (motor 0.6.1)
+
+- Olay raporunun ilk görünümü yalnızca özet, sıcaklık grafiği ve neden adaylarından
+  oluşur. Gözlemler, enerji göstergesi, model değerlendirmesi, what-if, eksik veri,
+  doküman kaynakları ve geçmiş eşleşmeleri kapalı açılır bölümlerdir; PDF çıktısında
+  hepsi açılır.
+- Olay başlığı ile sanal tesis kutusundaki tekrar azaldı: ajan adımı sayısı teknik
+  ayrıntılara taşındı; tesis kutusu zamanı ve örnek sayısını başlığa bırakır.
+- "Ne oldu?" etiket listesi yerine düzgün bir Türkçe cümledir.
+- Ajan kataloğu: F02 "Sözcük tabanlı doküman araması" olarak adlandırıldı; araç adları
+  "Teknik ayrıntı" altında; "12 uzman çalışıyor" kutusu koyu temaya uyar (tüm nötr
+  bildirimler).
+- Demo doküman notları tamamen Türkçe (`demo-2`); sözcük araması aynı notları bulur.
+- Model hatası dürüst etiketlenir: `canovatwin analyze` referans üreteci D06 ile aynı
+  denklemi kullandığından çıktı "öz-tutarlılık, doğrulama değil" notu taşır; panel bu
+  kayıtlarda "Uygun" yerine "Öz-tutarlılık" gösterir. Raporun sınırlama cümlesi artık
+  tesisin her zaman modelden farklı olduğunu iddia etmez. Rapor metni değiştiği için
+  motor 0.6.1'dir; 0.6.0 kayıtları yeniden oynatılmaz, açıkça reddedilir.
+- `docs/THESIS_CONCLUSION.md`: sentetik sonuçlar, fan ikilisindeki ~%81 sınırı ve
+  gerçek bina verisindeki 0/44 sonucu tek sayfada.
+- `scripts/experiments/model_error_by_generator.py`: üreteç başına D06 hatası
+  (referans 0,020 °C, dynamic-1.0 0,000 °C, dynamic-1.1 0,096 °C ortalama MAE).
+
 ## 0.20.0 — Dış inceleme düzeltmeleri (motor 0.6.0)
 
 - Model hatası artık sıfır değil: varsayılan `dynamic-1.1` tesisi gizli ısıl

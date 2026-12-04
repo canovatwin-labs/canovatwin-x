@@ -8,8 +8,8 @@ and a local investigation workspace. The interactive simulation workflow runs on
 services or LLM calls. Validated external CSV windows have a separate, bounded
 offline review path.
 
-Developed within **CanovaTwin Labs**. Current application: **0.20.0** ·
-Analysis engine: **0.6.0** · Status: **research prototype**.
+Developed within **CanovaTwin Labs**. Current application: **0.20.1** ·
+Analysis engine: **0.6.1** · Status: **research prototype**.
 
 [Current status](docs/PROJECT_STATUS.md) · [Roadmap](docs/ROADMAP.md) ·
 [Development guide](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) ·
@@ -175,7 +175,9 @@ fraction can be varied without changing the original dynamic generator.
 
 This provides a reproducible **synthetic benchmark**, not independent field
 validation or a trained model. Read [the evaluation protocol](docs/EVALUATION.md)
-for denominators, abstentions, data isolation, limitations and interpretation.
+for denominators, abstentions, data isolation, limitations and interpretation, and
+the one-page [thesis conclusion](docs/THESIS_CONCLUSION.md) for what the synthetic
+and public-data results do and do not show.
 
 ## External dataset intake
 

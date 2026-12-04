@@ -1,6 +1,6 @@
 # Yerel inceleme paneli
 
-Panel, uygulama 0.20.0 ile aynı Python servisinden açılır (motor 0.6.0).
+Panel, uygulama 0.20.1 ile aynı Python servisinden açılır (motor 0.6.1).
 Çalışma sırasında internet, Node.js, ayrı bir ön yüz sunucusu veya LLM gerekmez.
 
 ## Kullanım
@@ -24,7 +24,7 @@ Yerel yapılandırmadaki `read_token` ile geçmişi ve raporları okuyabilirsini
 - **Ekipmanlar:** Yapılandırılmış sentetik üniteler ve geçmişte gözlenen diğer kimlikler. Ekipman ekranında tüm kayıtlardan hesaplanan sayaçlar, son pencere, birim/sensör sözleşmesi ve yalnızca o ekipmanın olayları görünür. Senaryo ve aktarım formu hedefi korur. Tanım, varsayılan ve eski kayıt kuralları [ASSETS.md](ASSETS.md) içinde açıklanır.
 - **Olay incelemeleri:** Durum filtresi, onarlı sayfalama, son rapor ve çalışma sayısı. Sayfadaki kayıt sayısı toplam olay sayısı olarak sunulmaz.
 - **Yeni analiz:** 11 sentetik senaryo, core6/mvp12 profili, 30–600 örnek ve tam sayı tohum. Üretilen pencere ve analiz kaydedilir; sonuç ayrıntısına yönlendirilir.
-- **Rapor:** En üstte sade özet: *Ne oldu? / Olası neden / Ne kontrol edilmeli?* Ardından arıza başlangıcı işaretli sıcaklık grafiği, enerji göstergesi, gözlemler, eleştiriyle birleştirilmiş neden adayları (olasılık çubuğuyla), kaynak alıntıları, geçmiş eşleşmeleri, model hatası ("sıcaklık sabit kalır" kıyasıyla) ve what-if hesapları. Kanıt kimlikleri, SHA-256 özetleri ve çalışma kimlikleri "Teknik ayrıntılar" altında kapalı durur. "PDF olarak kaydet" tarayıcının yazdırma penceresini baskı düzeniyle açar. Eski çekirdek kayıtlarındaki boş araştırma alanı desteklenir.
+- **Rapor:** İlk görünümde yalnızca sade özet (*Ne oldu? / Olası neden / Ne kontrol edilmeli?*; "Ne oldu?" tek bir Türkçe cümledir), arıza başlangıcı işaretli sıcaklık grafiği ve eleştiriyle birleştirilmiş neden adayları (olasılık çubuğuyla) açıktır. Gözlemler, enerji göstergesi, model değerlendirmesi ("sıcaklık sabit kalır" kıyasıyla), what-if hesapları, eksik veri analizi, doküman kaynakları ve geçmiş eşleşmeleri kapalı açılır bölümlerdir; PDF çıktısında hepsi açılır. Tesis modelle aynı denklemden üretildiyse model değerlendirmesi "Öz-tutarlılık" der, "Uygun" demez. Kanıt kimlikleri, SHA-256 özetleri ve çalışma kimlikleri "Teknik ayrıntılar" altında kapalı durur. "PDF olarak kaydet" tarayıcının yazdırma penceresini baskı düzeniyle açar. Eski çekirdek kayıtlarındaki boş araştırma alanı desteklenir.
 - **Telemetri:** Giriş/referans sıcaklık, IT yükü/soğutma ve fan komutu/geri bildirim grafikleri ve tüm 11 sensör alanının tablosu. Eksik değerler “—”; çizgi `null` ve zaman boşluklarında kesilir. Yatay eksen gerçek geçen süredir.
 - **Kanıtlar:** Metrik, değer/birim, üretici, kaynak türü ve ölçüm kimlikleri.
 - **Ajan izi:** O çalışmadaki tamamlanan/başarısız adım kayıtları, araç sayıları, süre, hata kodu ve uzman çıktısı.

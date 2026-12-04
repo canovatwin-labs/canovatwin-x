@@ -390,7 +390,13 @@ export function AgentCatalog({ api }: { api: ApiClient }) {
                         <h3>{agentName(agent.agent_id, agent.name)}</h3>
                         <p>{agent.purpose}</p>
                         {agent.allowed_tools.length > 0 && (
-                          <small className="mono">{agent.allowed_tools.join(', ')}</small>
+                          <details className="tech">
+                            <summary>Teknik ayrıntı</summary>
+                            <small>
+                              İzinli araçlar:{' '}
+                              <span className="mono">{agent.allowed_tools.join(', ')}</span>
+                            </small>
+                          </details>
                         )}
                       </article>
                     ))}

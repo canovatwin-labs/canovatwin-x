@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from .formatting import render_text
+from .formatting import model_check_is_self_consistent, render_text
 from .history import HistoryService
 from .persistence.models import IncidentStatus, Transition
 from .persistence.sqlite import SQLiteRepository
@@ -88,7 +88,8 @@ def run_history(args: argparse.Namespace) -> int:
             )
         elif command == "run":
             record = repo.get_run(args.run_id)
-            _emit(record, f"Kayıt: {record.run_id}\n" + render_text(record.result), args.format)
+            text = render_text(record.result, self_consistency=model_check_is_self_consistent(record))
+            _emit(record, f"Kayıt: {record.run_id}\n" + text, args.format)
         elif command == "audit":
             events = repo.audit(args.incident_id, limit=args.limit, offset=args.offset)
             _emit(
@@ -115,7 +116,9 @@ def run_history(args: argparse.Namespace) -> int:
             text = (
                 f"Önceki kayıt: {args.run_id}\nYeni kayıt: {outcome.record.run_id}\n"
                 f"Sonuçlar eşleşiyor: {outcome.matches}\nFarklı alanlar: {', '.join(outcome.differences) or 'yok'}\n"
-                + render_text(outcome.record.result)
+                + render_text(
+                    outcome.record.result, self_consistency=model_check_is_self_consistent(outcome.record)
+                )
             )
             _emit(outcome, text, args.format)
             return 0 if outcome.matches and outcome.record.result.status == "completed" else 1

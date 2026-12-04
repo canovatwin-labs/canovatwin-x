@@ -154,6 +154,8 @@ başarısı değildir:
 - Eşik yöntemi dijital ikize göre ayarlanmadı. Adil bir karşılaştırma için aynı
   eğitim bölümünde ayarlanmış bir eşik veya ağaç modeli taban çizgisi eklenmelidir.
 
+Tek sayfalık özet: [THESIS_CONCLUSION.md](THESIS_CONCLUSION.md).
+
 Tezde savunulabilir iddia şudur: çok uzmanlı akış, sentetik ikizde alarmı
 kaçırmaz ve öğrenilmiş imzayla aday sıralamasını belirgin biçimde iyileştirir;
 saha doğruluğu ise henüz ölçülmemiştir.
