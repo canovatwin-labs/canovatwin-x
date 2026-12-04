@@ -1,6 +1,6 @@
 # Dinamik sentetik işletim modeli
 
-Sprint 6 / uygulama 0.7.0, üretici `dynamic-1.0`. Mevcut referans üretici korunur. Panelde dinamik model varsayılandır; API'de `conditions` verilmezse eski referans üretici çalışır. CLI'nin mevcut senaryo komutları referans üreticiyi kullanmaya devam eder.
+Uygulama 0.20.0, varsayılan üretici `dynamic-1.1` (Sprint 6'daki `dynamic-1.0` aynen yeniden üretilebilir). Mevcut referans üretici korunur. Panelde dinamik model varsayılandır; API'de `conditions` verilmezse eski referans üretici çalışır. CLI'nin mevcut senaryo komutları referans üreticiyi kullanmaya devam eder.
 
 ## Kapsam ve birimler
 
@@ -30,8 +30,22 @@ Arıza etiketi uzmanlara verilmez. Kayıtta `generation` alanı senaryo, ayarlar
 
 Aynı üretici sürümü + senaryo + ayarlar + tohum + başlangıç + sayı aynı ölçüm penceresini üretir. Yeni bir analiz önceki kayıtları araştırma girdisine ekleyebilir; bu nedenle veri üretimini tekrarlamak ile saklanmış analizi yeniden yürütmek ayrı işlemlerdir. Replay saklanmış ölçümleri/politikayı/kaynakları kullanır, metadatayı korur; ölçümleri yeniden üretmez. Eski metadatasız kayıtlar desteklenir.
 
+## dynamic-1.1: model ile tesis artık aynı değil
+
+`dynamic-1.0`'da tesis tam olarak analiz modelinin denklemleriyle üretiliyordu; D06'nın MAE/RMSE değeri bu yüzden 0 °C çıkıyor ve "Uygun" görünüyordu. Bu, modelin kendini doğrulamasıydı. `dynamic-1.1` gizli bir tesis sapması ve ölçüm hatası ekler:
+
+- Isıl kapasite nominalin ×0,85–1,2'si, ortam iletkenliği ×0,7–1,4'ü (tohuma bağlı, analiz bilmez).
+- Sayaçlar: IT yükü kazancı ±%1, soğutma kazancı ±%2,5 sabit hata; örnek başına ±%0,4 / ±%1 gürültü.
+- Referans sensörü 3 sn gecikme ve ±0,05 °C gürültüyle okunur.
+
+D06 artık nominal modelle bu tesisi karşılaştırır ve ayrıca "sıcaklık ilk değerinde sabit kalır" kıyas modelinin RMSE değerini yayımlar. Tipik model hatası 0,06–0,53 °C'dir; kıyas modeli daha kötüyse model işe yarıyor demektir. `dynamic-1.0` kayıtları eski sıfır hatasını korur ve panel bunu "eski üretici" notuyla gösterir.
+
+## Zaman damgaları
+
+Başlangıç verilmezse pencere, son örnek üretim anına denk gelecek şekilde geriye doğru üretilir. Önceden 23:01'de başlatılan bir analiz 23:07 tarihli ölçüm gösterebiliyordu; artık API, CLI, akış laboratuvarı ve demo verisi gelecekte zaman damgası üretmez. Açık `start` verilirse aynen kullanılır.
+
 ## Doğrulamanın anlamı
 
 Varsayılan 360 örnekte 11 senaryo × 3 profil kontrol edildi: normal örnekler `clear`; eksik sensör ve iletişim kesintileri `insufficient_data`; diğerleri `needs_review`. Beklenen neden veya birleşik arızanın bileşenleri aday listesinde yer alır. Ek adaylar bulunabilir; bu kontrol kesin teşhis doğruluğu, Top-3 başarı veya gerçek saha başarısı değildir. Modelin kendisiyle tutarlılığı saha validasyonu yerine geçmez.
 
-CFD, birden fazla bölge, gerçek fan eğrileri, basınç ağı, chiller çevrimi, ekipman elektrik tüketimi/PUE ve saha kalibrasyonu henüz uygulanmadı. D03/D04/D05 rolleri bu model geliştirmesiyle etkinleşmiş sayılmaz.
+CFD, birden fazla bölge, gerçek fan eğrileri, basınç ağı, chiller çevrimi, ölçülmüş ekipman elektrik tüketimi ve saha kalibrasyonu henüz uygulanmadı. Paneldeki enerji göstergesi varsayımlı bir tahmindir. D03/D04/D05 rolleri bu model geliştirmesiyle etkinleşmiş sayılmaz.

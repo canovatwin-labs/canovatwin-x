@@ -24,7 +24,15 @@ Testler doğrudan `src` içindeki güncel kodu kullanır. `uv` yerine `python3 -
 
 ## Güncel durum
 
-Uygulama sürümü **0.7.0**, analiz motoru **0.4.0**. 12 uzmanlı çekirdek, yerel API ve React inceleme paneli çalışır durumda. Katmanlar ve tüm 36 rolün durumu `docs/PROJECT_STATUS.md`, son sprintin gerekçe ve test sonuçları `docs/SPRINT_6_REPORT.md` içinde.
+Uygulama sürümü **0.20.0**, analiz motoru **0.6.0**. 12 uzmanlı çekirdek, öğrenilmiş arıza imzası sınıflandırıcısı (`fault-signature-v2`), yerel API ve React inceleme paneli çalışır durumda. Katmanlar ve rollerin durumu [PROJECT_STATUS.md](PROJECT_STATUS.md), değişiklikler [CHANGELOG.md](../CHANGELOG.md) içinde. Eski sprint raporları [archive/](archive/README.md) altındadır.
+
+## Tek tıkla demo
+
+```sh
+.venv/bin/canovatwin-api demo
+```
+
+Komut `.local/demo/api-config.json` dosyasını gerekirse oluşturur, boş veritabanına dört örnek analiz (normal, eksik sensör, soğutma kaybı, fan kaybı) ekler, sunucuyu başlatır ve paneli giriş anahtarı bağlantıya gömülü olarak tarayıcıda açar. Anahtar adres çubuğundan hemen silinir. `--no-browser` tarayıcıyı açmadan bağlantıyı yalnızca yazdırır. Demo verisi çalıştırma anına göre geriye doğru üretilir; gelecekte zaman damgası taşımaz.
 
 ## Ekip çalışması ve güvenlik
 
@@ -37,9 +45,10 @@ Organizasyon deposuna geçiş adımları [GITHUB_SETUP.md](GITHUB_SETUP.md) içi
 ## Ne çalışıyor?
 
 - Özgün A01–F06 kataloğundaki 36 rol kayıtlı. Altı grup koordinatörü bu sayıya dahildir; Global Supervisor ayrıdır.
-- **12 rol aktif:** A02, A03, A06, B02, B03, B05, B06, D02, D06, F02, F03, F04. Kalan 24 rol planlıdır.
+- **12 rol aktif:** A02, A03, A06, B02, B03, B05, B06, D02, D06, F02, F03, F04. Kalan 24 rol yol haritasındadır; panel yalnızca çalışan uzmanları gösterir.
 - `mvp12` profilinde normal akışta 5, veri kalitesi yetersizse 4, anomalide kaynaklara göre 9–11 rol çalışır. `core6` karşılaştırma profilinde önceki 3/5/6 akışı korunur.
-- Geçmiş eşleme, zayıf hipotezleri ayırma, kaynaklı yerel doküman arama, what-if ve MAE/RMSE kontrolü çalışır.
+- Geçmiş eşleme, zayıf hipotezleri ayırma, kaynaklı yerel doküman arama, what-if ve MAE/RMSE kontrolü çalışır. Model hatası, analiz modelinin bilmediği parametrelerle üretilen tesise (`dynamic-1.1`) karşı ölçülür ve "sıcaklık sabit kalır" kıyas modeliyle birlikte raporlanır.
+- A03 arızanın başlangıç anını tahmin eder; rapor "ne kontrol edilmeli" adımları verir (fan kaybı / fan uyumsuzluğu ikilisinde ayırt edici adım testi ilk sıradadır).
 - Her rol yalnızca izinli deterministik aracını kullanır; görev, araç ve geçen süre bütçeleri uygulanır.
 - Kanıt değerleri kaynak ölçümlerden tekrar hesaplanır. Doğrulanmamış bulgu veya değiştirilmiş rapor yayımlanmaz.
 - İstatistik, hipotez, karşı kanıt, kaynak ölçüm kimlikleri ve ajan çalışma izleri JSON çıktısında bulunur.
@@ -59,7 +68,7 @@ Gerçek HTTP doğrulaması: `.venv/bin/python scripts/smoke_api.py`. Bu kontrol 
 
 ## Panel geliştirme ve ortak kalite kapısı
 
-Çalıştırmak için Node gerekmez. Panel kaynağını geliştirmek/derlemek için Node 20.19+ ve ilk kurulumda internet gerekir:
+Çalıştırmak için Node gerekmez. Panel kaynağını geliştirmek/derlemek için Node 22+ ve ilk kurulumda internet gerekir:
 
 ```sh
 cd web
@@ -127,15 +136,15 @@ Tek paket içindeki modüller, modüler monolitin ilk çekirdeğidir:
 - `src/canovatwin/web/`: Python paketine dahil edilen çevrimdışı panel derlemesi.
 - `history_cli.py`: geçmiş komutları; `identity.py`: runtime/depo için ortak olay kimliği.
 - `tests/unit`, `tests/integration`, `tests/e2e`: otomatik doğrulama.
-- `docs/`: mimari, geliştirme süreci ve sprint raporları.
+- `docs/`: mimari, geliştirme süreci ve rehberler; eski sprint raporları `docs/archive/` altında.
 
 Temel web paneli tamamlandı. Geniş Digital Twin Lab/Agent Workbench, PostgreSQL adaptörü, RAG ve LangGraph sonraki aşamalarda bu çekirdeğin çevresine eklenebilir. Boş servis klasörleri veya uygulanmış gibi görünen uzmanlar oluşturulmamıştır.
 
 ## Kapsam ve bilinen sınırlar
 
-Bu sürüm örnek kurallarla aday neden üretir; öğrenilmiş veya LLM tabanlı bir teşhis modeli değildir. Tanımlı arızaların tümü benzersiz olarak ayırt edilemez. Özellikle fan performansı ve geri bildirim sorunu birden fazla aday üretir. Birleşik senaryo için tek bir kesin etiket yerine bileşen adayları gösterilir.
+Aday nedenler kurallar ve dijital ikiz verisiyle eğitilmiş küçük bir sınıflandırıcıyla üretilir; LLM kullanılmaz. Sınıflandırıcı yalnızca sentetik veriyle eğitilmiştir, gerçek tesiste doğrulanmamıştır ([LEARNING.md](LEARNING.md)). Fan kaybı ile fan uyumsuzluğu pasif ölçümle tam ayrılamaz; rapor bu durumda fan komutuna adım testi önerir. Birleşik senaryo için tek bir kesin etiket yerine bileşen adayları gösterilir.
 
-Kanıt doğrulaması hesapların ve bağlantıların tutarlılığını denetler; fiziksel nedenin doğrulandığı anlamına gelmez. Tesisle kalibrasyon ve akademik karşılaştırma henüz yapılmadı. Simülatörün nominal kapasite/debi değerleri değiştirilirse analiz politikasındaki nominal değerler de ilgili ekipman profiline göre ayarlanmalıdır.
+Kanıt doğrulaması hesapların ve bağlantıların tutarlılığını denetler; fiziksel nedenin doğrulandığı anlamına gelmez. Tesisle kalibrasyon henüz yapılmadı; sentetik karşılaştırma ve gerçek veri doğrulamasının sınırları [EVALUATION.md](EVALUATION.md) içinde. Simülatörün nominal kapasite/debi değerleri değiştirilirse analiz politikasındaki nominal değerler de ilgili ekipman profiline göre ayarlanmalıdır.
 
 Süre bütçesi araç çağrılarından önce/sonra denetlenir; çalışan bir Python fonksiyonunu zorla sonlandırmaz. Bu runtime yalnızca paket içindeki güvenilir araçları yürütür. Harici LLM veya eklenti eklenmeden önce iptal, süreç izolasyonu ve sağlayıcı zaman aşımı tasarlanmalıdır.
 

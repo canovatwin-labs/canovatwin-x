@@ -65,7 +65,7 @@ bekleyen kontrol başarılı sayılmaz.
 ## Sonraki adım
 
 PR kontrolleri başarılı olduktan sonra `mirackeser` bağımsız incelemeyi yapar.
-Ardından yeni ürün geliştirmesine geçilir: [yol haritasındaki](ROADMAP.md)
+Ardından yeni ürün geliştirmesine geçilir: [yol haritasındaki](../../ROADMAP.md)
 bağımsız değerlendirme ve gerçekçi simülasyon işleri, mevcut issue/milestone
 planıyla eşleştirilir. Tamamlanmış yazılım testleri bağımsız teşhis başarısı
 veya saha doğrulaması olarak sunulmaz.

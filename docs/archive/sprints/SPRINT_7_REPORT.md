@@ -76,7 +76,7 @@ Yerel p50/p95 süreleri bir makine gözlemidir, performans garantisi değildir.
 
 Ham sonuçlar sürüm kontrolü dışındaki `work/sprint7-evaluation-a/` klasöründe
 saklandı. Yeniden üretme komutu ve paydaların tanımı [değerlendirme
-protokolünde](EVALUATION.md) bulunur.
+protokolünde](../../EVALUATION.md) bulunur.
 
 ## Katman ve uzman durumu
 
@@ -92,7 +92,7 @@ protokolünde](EVALUATION.md) bulunur.
   üzerinden alınır; panelde deney karşılaştırma ekranı henüz yok.
 
 Aktif uzmanlar: **A02, A03, A06; B02, B03, B05, B06; D02, D06; F02, F03,
-F04.** Roller ve sınırları [güncel durum belgesinde](PROJECT_STATUS.md) tek tek
+F04.** Roller ve sınırları [güncel durum belgesinde](../../PROJECT_STATUS.md) tek tek
 listelenmiştir.
 
 ## Açık kalan işler ve sıradaki adım

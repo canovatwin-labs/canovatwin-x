@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { Agent, RecordAnalysis, Sample, Schema } from './api/types';
 import { Badge, Empty, Pager, Stat } from './components';
-import { date, label, number } from './labels';
+import { agentName, date, label, number } from './labels';
 import { TelemetryChart } from './Telemetry';
 
 type Evidence = Schema['Evidence'];
@@ -409,8 +409,11 @@ export function TraceView({
                       <Badge value={item.status} />
                     </span>
                     <strong>
-                      {agents.find((agent) => agent.agent_id === item.agent_id)?.name ??
-                        'Katalog adı bulunamadı'}
+                      {agentName(
+                        item.agent_id,
+                        agents.find((agent) => agent.agent_id === item.agent_id)?.name ??
+                          'Katalog adı bulunamadı',
+                      )}
                     </strong>
                     <span className="duration-track" aria-hidden="true">
                       <span

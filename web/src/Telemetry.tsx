@@ -34,6 +34,8 @@ const chartKinds = {
   },
 } as const;
 export type ChartPoint = { x: number; y: number };
+/** A vertical line at elapsed seconds from the first sample. */
+export type ChartMarker = { at: number; label: string; kind: 'detected' | 'injected' };
 
 /** Preserve missing observations and communication gaps; use real elapsed time. */
 export function seriesSegments(samples: Sample[], field: Metric, interval = 1): ChartPoint[][] {
@@ -69,11 +71,13 @@ export function TelemetryChart({
   interval = 1,
   kind = 'temperature',
   highlightedIds = [],
+  markers = [],
 }: {
   kind?: keyof typeof chartKinds;
   samples: Sample[];
   interval?: number;
   highlightedIds?: string[];
+  markers?: ChartMarker[];
 }) {
   const id = useId();
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -193,6 +197,23 @@ export function TelemetryChart({
             </g>
           )),
         )}
+        {markers.map((marker, index) => {
+          if (!Number.isFinite(marker.at) || marker.at < 0 || marker.at > duration) return null;
+          const position = x(marker.at);
+          const right = position > width * 0.6;
+          return (
+            <g key={`${marker.kind}-${index}`} className={`chart-marker ${marker.kind}`}>
+              <line x1={position} x2={position} y1="30" y2="222" />
+              <text
+                x={right ? position - 6 : position + 6}
+                y={marker.kind === 'detected' ? 38 : 54}
+                textAnchor={right ? 'end' : 'start'}
+              >
+                {marker.label}
+              </text>
+            </g>
+          );
+        })}
         {highlighted.flatMap((sample) =>
           config.fields.map((field, index) => {
             const value = sample[field];
@@ -242,6 +263,10 @@ export function TelemetryChart({
       </div>
       <figcaption>
         Kayıtlı pencere · {config.unit} · Eksik ölçümler ve zaman boşlukları birleştirilmez.
+        {markers.some((marker) => marker.kind === 'detected') &&
+          ' Düz dikey çizgi, telemetriden tahmin edilen değişim anıdır.'}
+        {markers.some((marker) => marker.kind === 'injected') &&
+          ' Kesikli çizgi, sentetik senaryonun arızayı başlattığı andır.'}
         {highlightedIds.length > 0 &&
           ' Halkalar seçili kanıtın tekil ölçüm referanslarını gösterir; eksik kanal değerleri işaretlenmez.'}
       </figcaption>
@@ -249,17 +274,29 @@ export function TelemetryChart({
   );
 }
 
-export function TemperatureChart(props: { samples: Sample[]; interval?: number }) {
+export function TemperatureChart(props: {
+  samples: Sample[];
+  interval?: number;
+  markers?: ChartMarker[];
+}) {
   return <TelemetryChart {...props} kind="temperature" />;
 }
 
-export function Telemetry({ samples, interval }: { samples: Sample[]; interval?: number }) {
+export function Telemetry({
+  samples,
+  interval,
+  markers,
+}: {
+  samples: Sample[];
+  interval?: number;
+  markers?: ChartMarker[];
+}) {
   return (
     <>
       <div className="telemetry-charts">
-        <TemperatureChart samples={samples} interval={interval} />
-        <TelemetryChart samples={samples} interval={interval} kind="power" />
-        <TelemetryChart samples={samples} interval={interval} kind="fan" />
+        <TemperatureChart samples={samples} interval={interval} markers={markers} />
+        <TelemetryChart samples={samples} interval={interval} kind="power" markers={markers} />
+        <TelemetryChart samples={samples} interval={interval} kind="fan" markers={markers} />
       </div>
       <h3>Ölçüm tablosu</h3>
       <p className="muted">{samples.length} örnek · “—” eksik gözlem anlamına gelir.</p>

@@ -75,8 +75,12 @@ The ordinary intake report deliberately says
 `provenance_status=declared_unverified` and `analysis_status=not_connected`.
 The separate review option validates **all** partitions, then reads a bounded
 3–600-row window from the named partition and rechecks its file hash. It maps
-declared channels to canonical units; unmapped channels remain `null`. The
-existing deterministic `core6` rules run on a `declared_external` window:
+declared channels to canonical units; unmapped channels remain `null` and are
+listed in the window's `unmeasured` field. The quality gate treats those channels
+as absent by design: it reports `QUALITY_UNMEASURED_CHANNELS` and returns
+`insufficient_data`, but it does not propose sensor loss (`FAULT_F03`). A mapped
+channel with empty cells is still missing data and can still raise `FAULT_F03`.
+The existing deterministic `core6` rules run on a `declared_external` window:
 
 ```sh
 .venv/bin/canovatwin-dataset manifest.json --review-partition site_c_test --offset 0 --count 120 --output review.json

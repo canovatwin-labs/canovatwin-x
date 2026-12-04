@@ -1,7 +1,10 @@
 """Reports are composed only after the evidence gate succeeds."""
 
 from ..contracts import ResearchSummary, TechnicalReport
+from ..learning.model import load_model
 from ..state import AnalysisContext
+from .checks import next_checks
+from .signature import signature_from
 
 
 def compose_report(ctx: AnalysisContext) -> TechnicalReport:
@@ -32,9 +35,23 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
             if external
             else "Veriler sentetiktir; fiziksel model ve eşikler tesis verisiyle kalibre edilmemiştir."
         ),
-        "Hipotezler deterministik adaylardır; doğrulanmış arıza veya olasılık tahmini değildir.",
         "Kanıt kontrolü hesapların kaynağa uygunluğunu doğrular; fiziksel nedeni kesinleştirmez.",
     )
+    signature = signature_from(ctx.signals)
+    if signature is not None and signature[0].in_distribution:
+        limitations += (
+            f"Aday sıralaması dijital ikiz verisiyle eğitilmiş imza sınıflandırıcısından ({load_model().model_id}) "
+            "gelir; olasılıklar sentetik test kümesinde kalibre edilmiştir, saha verisiyle yeniden "
+            "eğitilmeden tesis doğruluğu varsayılmaz.",
+        )
+    else:
+        if signature is not None:
+            limitations += (
+                "Pencere sınıflandırıcının eğitim aralığının dışında; adaylar yalnızca örnek kurallardan üretildi.",
+            )
+        limitations += (
+            "Hipotezler deterministik adaylardır; doğrulanmış arıza veya olasılık tahmini değildir.",
+        )
     if status == "needs_review" and not hypotheses:
         limitations += ("Mevcut kurallar bu belirti için destekli bir kök neden adayı üretemedi.",)
     research = None
@@ -49,6 +66,9 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
             model_adequate=ctx.simulation_validation.model_adequate if ctx.simulation_validation else None,
             model_mae_c=ctx.simulation_validation.mae_c if ctx.simulation_validation else None,
             model_rmse_c=ctx.simulation_validation.rmse_c if ctx.simulation_validation else None,
+            model_persistence_rmse_c=ctx.simulation_validation.persistence_rmse_c
+            if ctx.simulation_validation
+            else None,
         )
         limitations += (
             "Geçmiş adaylar doğrulanmamıştır; yerel doküman eşleme sözcük tabanlıdır ve arıza kanıtı değildir.",
@@ -56,7 +76,9 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
         if ctx.simulation:
             limitations += (
                 ctx.simulation.limitation,
-                "Model hatası sentetik öz-tutarlılık ölçümüdür; tesis doğruluğunu göstermez.",
+                "Model hatası, nominal parametreli tek bölge modelinin ölçülen referans sıcaklığa göre "
+                "açık çevrim hatasıdır; sentetik tesisin parametreleri modelden farklıdır ve bu değer "
+                "saha doğruluğunu göstermez.",
             )
         if ctx.simulation_validation and not ctx.simulation_validation.model_adequate:
             limitations += ("Model hata eşiğini aştı; what-if sonuçları yalnızca açıklayıcı örnektir.",)
@@ -70,4 +92,5 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
         limitations=limitations,
         human_review_required=external or status != "clear",
         research=research,
+        next_checks=next_checks(hypotheses),
     )

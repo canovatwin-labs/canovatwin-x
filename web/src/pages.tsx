@@ -4,7 +4,7 @@ import type { Schema } from './api/types';
 import type { Session } from './App';
 import { Badge, Empty, ErrorNotice, Loading, PageHeading, Pager, Stat } from './components';
 import { useLoad } from './hooks';
-import { date, groups, scenarios } from './labels';
+import { agentName, date, groups, scenarios } from './labels';
 import { ConditionsForm, ExperimentGuide, defaultConditions } from './Experiment';
 import { LatestRunPreview } from './Overview';
 import { AssetSelector } from './Assets';
@@ -352,10 +352,12 @@ export function NewAnalysis({
 export function AgentCatalog({ api }: { api: ApiClient }) {
   const [refresh, setRefresh] = useState(0);
   const { data, loading, error } = useLoad(() => api.agents(), [api, refresh]);
+  const active = data?.filter((item) => item.status === 'active') ?? [];
+  const planned = data?.filter((item) => item.status === 'planned') ?? [];
   return (
     <>
       <PageHeading kicker="UZMAN MİMARİSİ" title="Ajan kataloğu">
-        Rollerin kapsamı, uygulanma durumu ve izinli araçları.
+        Çalışan uzmanlar, görevleri ve kullanabildikleri araçlar.
       </PageHeading>
       {loading ? (
         <Loading />
@@ -364,52 +366,45 @@ export function AgentCatalog({ api }: { api: ApiClient }) {
       ) : (
         data && (
           <>
-            <div className="stats">
-              <Stat
-                title="Kayıtlı rol"
-                value={data.length}
-                detail="Altı grup, her grupta altı rol"
-              />
-              <Stat
-                title="Uygulanmış uzman"
-                value={data.filter((item) => item.status === 'active').length}
-                detail="İhtiyaca göre deterministik yürütme"
-              />
-              <Stat
-                title="Planlı rol"
-                value={data.filter((item) => item.status === 'planned').length}
-                detail="Henüz uygulama yok"
-              />
-            </div>
             <div className="notice neutral">
-              <b>Global Supervisor çalışıyor.</b> 36 rolün dışında yer alır; araç izinlerini, görev
-              bütçelerini ve doğrulama kapılarını yönetir. Grup koordinatörleri planlıdır.
+              <b>{active.length} uzman çalışıyor.</b> Global Supervisor her analizde yalnızca
+              gereken uzmanları sırayla çağırır; araç izinlerini, bütçeleri ve doğrulama kapılarını
+              yönetir. LLM çağrısı yoktur.
             </div>
-            {Object.entries(groups).map(([id, title]) => (
-              <section className="agent-group" key={id}>
-                <h2>
-                  <span>{id}</span>
-                  {title}
-                </h2>
-                <div className="agent-grid">
-                  {data
-                    .filter((item) => item.group === id)
-                    .map((agent) => (
-                      <article className={`agent-card ${agent.status}`} key={agent.agent_id}>
+            {Object.entries(groups).map(([id, title]) => {
+              const members = active.filter((item) => item.group === id);
+              if (!members.length) return null;
+              return (
+                <section className="agent-group" key={id}>
+                  <h2>
+                    <span>{id}</span>
+                    {title}
+                  </h2>
+                  <div className="agent-grid">
+                    {members.map((agent) => (
+                      <article className="agent-card active" key={agent.agent_id}>
                         <div className="section-heading">
                           <span className="mono">{agent.agent_id}</span>
                           <Badge value={agent.status} />
                         </div>
-                        <h3>{agent.name}</h3>
+                        <h3>{agentName(agent.agent_id, agent.name)}</h3>
                         <p>{agent.purpose}</p>
                         {agent.allowed_tools.length > 0 && (
                           <small className="mono">{agent.allowed_tools.join(', ')}</small>
                         )}
                       </article>
                     ))}
-                </div>
-              </section>
-            ))}
+                  </div>
+                </section>
+              );
+            })}
+            {planned.length > 0 && (
+              <p className="roadmap-line">
+                <b>Yol haritası:</b> {planned.length} rol daha tanımlı fakat henüz uygulanmadı
+                (bakım planlama, enerji analizi, PLC testleri, operatör asistanı gibi). Ayrıntılar{' '}
+                <code>docs/ROADMAP.md</code> içinde.
+              </p>
+            )}
           </>
         )
       )}

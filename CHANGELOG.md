@@ -1,6 +1,48 @@
 # Changelog
 
-## Unreleased — Kanıt zaman bağlamı
+## 0.20.0 — Dış inceleme düzeltmeleri (motor 0.6.0)
+
+- Model hatası artık sıfır değil: varsayılan `dynamic-1.1` tesisi gizli ısıl
+  kapasite/iletkenlik sapması ve sayaç hatası taşır; D06 ayrıca "sıcaklık sabit
+  kalır" kıyas RMSE'sini yayımlar. `dynamic-1.0`, `evaluation-1.0` ve
+  `twin-dataset-1.0` birebir yeniden üretilebilir.
+- Başlangıç verilmeyen pencereler geriye doğru üretilir; API, CLI, akış ve demo
+  verisi gelecek tarihli ölçüm taşımaz.
+- A03 arıza başlangıç anını tahmin eder (`change_onset_s`); panel bunu sıcaklık
+  grafiğinde, üretim metadatası varsa enjekte edilen başlangıçla birlikte işaretler.
+- Rapor `next_checks` taşır; fan kaybı/fan uyumsuzluğu ikilisinde ayırt edici fan
+  adım testi ilk sıradadır.
+- Sınıflandırıcı `fault-signature-v2`: `dynamic-1.1` ve %10 referans üretici
+  karışımıyla yeniden eğitildi; yanlış alarm eşiği Wilson üst sınırıyla seçilir.
+  Test: ilk tahmin %94,8, macro F1 %95,2, yanlış alarm %1,8.
+- Panel: sade sonuç özeti, PDF olarak kaydetme, enerji göstergesi, birleşik aday +
+  eleştiri görünümü, teknik kimlikler katlanır bölümde, Türkçe uzman/gözlem/what-if
+  adları, yalnızca çalışan uzmanlar + yol haritası satırı, okunabilir koyu kartlar,
+  mobil menü.
+- `canovatwin-api demo`: tek komutla örnek veri, sunucu ve otomatik giriş bağlantısı.
+- Sprint ve teslim raporları `docs/archive/` altına taşındı; USAGE sürüm bilgisi düzeltildi.
+- EVALUATION: eşik yöntemi ile ajanların karşılaştırmasının tez tartışması ve gerçek
+  veri doğrulamasının bugünkü sınırları.
+- Halka açık LBNL AFDD deney verisiyle (62 gün) ilk gerçek veri denemesi: sistem teşhis
+  üretmedi ve ölçülmeyen kanalları sensör kaybı saydı; sonuçlar `docs/PUBLIC_DATA_LBNL_AFDD.md`.
+- `TelemetryWindow.unmeasured`: kaynağın hiç ölçmediği kanallar beyan edilir. A02 bunları
+  eksik ölçüm saymaz, `QUALITY_UNMEASURED_CHANNELS` yazar ve F03 sensör kaybı önermez;
+  eşik yöntemi de çekimser kalır. Dış veri incelemesi eşlenmeyen kanalları otomatik beyan
+  eder. LBNL verisinde yanlış F03 adayı 62/62 günden 1/62 güne indi. Boş alan JSON'a
+  yazılmaz; mevcut kimlikler değişmez.
+- Aday olasılık metni kesinlik iddia etmez: "model olasılığı > %99 (simülasyonda eğitildi)".
+
+## Öğrenilmiş arıza imzası (motor 0.5.0)
+
+- Dijital ikizden 24.000 etiketli pencereyle eğitilmiş imza sınıflandırıcısı B03 adaylarını sıralar;
+  4.000 görülmemiş test penceresinde ilk tahmin %93,9, ilk iki tahmin %99,8, arıza kümesi macro F1 %94,6.
+- A03 dokuz sınıf olasılığını ve eğitim uzaklığını kanıt olarak yayımlar; F03 bunları ham pencereden yeniden hesaplar.
+- Dağılım dışı pencereler kurallara döner ve rapor bunu belirtir.
+- Kalitesi yetersiz pencereler kanıtlı veri arızalarını (F03 sensör kaybı, F08 haberleşme kaybı) aday gösterir.
+- `canovatwin-train` ve `canovatwin-site-rows`: tekrar üretilebilir eğitim ve etiketli saha verisiyle yeniden eğitim.
+- Motor 0.5.0: 0.4.0 kayıtları okunur, fakat yeni motorla aynı sonuç iddiasıyla yeniden oynatılmaz.
+
+## Önceki — Kanıt zaman bağlamı
 
 - Seçili kanıtın kaynak ölçümleri üç kanallı zaman grafiğinde işaretlenir.
 - On bileşenli ajan evrim planı ve kabul sınırları belgelendi.
@@ -17,7 +59,7 @@ Two version numbers exist: the **application** version (`pyproject.toml`) and th
 of stored analyses. The engine version only changes when diagnostic behaviour changes.
 
 > The "Sprint N" labels below refer to the internal development sprints documented
-> in `docs/SPRINT_N_REPORT.md`. They are different from the GitHub milestones
+> in `docs/archive/sprints/SPRINT_N_REPORT.md`. They are different from the GitHub milestones
 > (Sprint A1-A6, Phase B), which describe the academic and Canovate roadmap.
 
 ## 0.19.0 — 2026-11-08

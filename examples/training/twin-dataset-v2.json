@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "generator_version": "twin-dataset-1.1",
+  "dataset_id": "twin-signature-v2",
+  "start": "2026-01-01T00:00:00Z",
+  "seeds": {
+    "train": {
+      "first": 20000000,
+      "count": 16000
+    },
+    "validation": {
+      "first": 21000000,
+      "count": 4000
+    },
+    "test": {
+      "first": 22000000,
+      "count": 4000
+    }
+  },
+  "sample_count": [
+    60,
+    600
+  ]
+}

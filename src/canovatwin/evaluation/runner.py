@@ -25,6 +25,8 @@ from .models import (
     digest,
 )
 
+TWIN_VERSIONS = {"evaluation-1.0": "dynamic-1.0", "evaluation-1.1": "dynamic-1.1"}
+
 
 def _source_digest() -> str:
     root = Path(__file__).resolve().parents[1]
@@ -83,6 +85,7 @@ def evaluate(manifest: ExperimentManifest, *, split: Split = "test") -> Evaluati
             seed=specification.seed,
             start=specification.start,
             conditions=specification.conditions,
+            generator_version=TWIN_VERSIONS[manifest.generator_version],
         )
         case = generate_experiment_case(metadata, specification.variation)
         fingerprint = _content_fingerprint(case)

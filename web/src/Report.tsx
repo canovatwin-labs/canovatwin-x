@@ -1,6 +1,11 @@
+import { useEffect, useRef } from 'react';
 import type { RecordAnalysis } from './api/types';
 import { Badge, Stat } from './components';
-import { label, number } from './labels';
+import { ENERGY_ASSUMPTIONS, energySummary } from './energy';
+import { date, label, number, observationTitle, whatIfName } from './labels';
+import { TelemetryChart, type ChartMarker } from './Telemetry';
+
+type Hypothesis = NonNullable<RecordAnalysis['result']['report']>['hypotheses'][number];
 
 function EvidenceLinks({ ids, onSelect }: { ids: string[]; onSelect?: (id: string) => void }) {
   return (
@@ -20,6 +25,190 @@ function EvidenceLinks({ ids, onSelect }: { ids: string[]; onSelect?: (id: strin
   );
 }
 
+/** Classifier probability behind a candidate, read from its own supporting evidence. */
+export function candidateProbability(record: RecordAnalysis, hypothesis: Hypothesis) {
+  const supporting = new Set(hypothesis.supporting_evidence);
+  const values = record.result.evidence
+    .filter((item) => supporting.has(item.evidence_id) && item.metric.startsWith('signature_p_'))
+    .map((item) => item.value);
+  return values.length ? Math.max(...values) : undefined;
+}
+
+/** Estimated onset from A03, and the injected onset when the run came from the twin. */
+export function chartMarkers(record: RecordAnalysis): ChartMarker[] {
+  const samples = record.request.window.samples;
+  const first = samples[0] ? Date.parse(samples[0].timestamp) : NaN;
+  const markers: ChartMarker[] = [];
+  const onset = record.result.evidence.find(
+    (item) => item.producer === 'A03' && item.metric === 'change_onset_s',
+  );
+  if (onset && record.result.report?.status === 'needs_review')
+    markers.push({ at: onset.value, label: 'Tahmini başlangıç', kind: 'detected' });
+  const generation = record.generation ?? record.stream_experiment?.recipe.generation;
+  if (generation && generation.scenario !== 'normal' && Number.isFinite(first)) {
+    const injected = Date.parse(generation.start) + Math.floor(generation.count / 3) * 1000;
+    markers.push({
+      at: (injected - first) / 1000,
+      label: 'Senaryo başlangıcı (sentetik)',
+      kind: 'injected',
+    });
+  }
+  return markers;
+}
+
+function whatHappened(record: RecordAnalysis) {
+  const report = record.result.report!;
+  const titles = [...new Set(report.observations.map((item) => observationTitle(item.code)))];
+  if (report.status === 'clear') return 'Bu zaman penceresinde anormallik bulunmadı.';
+  if (report.status === 'insufficient_data')
+    return `Veri kalitesi teşhis için yetersiz${titles.length ? `: ${titles.join(', ').toLocaleLowerCase('tr-TR')}` : ''}.`;
+  return titles.length
+    ? `${titles.slice(0, 3).join(', ')} saptandı.`
+    : 'Anormallik bulundu; ayrıntılar aşağıda.';
+}
+
+/** Rounded model probabilities never read as certainty: 0.997 is "> %99", not "%100". */
+export function probabilityText(probability: number) {
+  if (probability >= 0.995) return '> %99';
+  if (probability < 0.005) return '< %1';
+  return `%${number(probability * 100, 0)}`;
+}
+
+export function ResultBrief({ record }: { record: RecordAnalysis }) {
+  const report = record.result.report!;
+  const [top, second] = report.hypotheses;
+  const probability = top ? candidateProbability(record, top) : undefined;
+  const onset = chartMarkers(record).find((marker) => marker.kind === 'detected');
+  const first = record.request.window.samples[0];
+  const checks = report.next_checks ?? [];
+  return (
+    <section className={`result-brief ${report.status}`} aria-labelledby="brief-title">
+      <div className="section-heading">
+        <h2 id="brief-title">Özet</h2>
+        <div className="actions">
+          <Badge value={report.status} />
+          <button className="secondary no-print" type="button" onClick={() => window.print()}>
+            PDF olarak kaydet
+          </button>
+        </div>
+      </div>
+      <div className="brief-grid">
+        <div>
+          <h3>Ne oldu?</h3>
+          <p>{whatHappened(record)}</p>
+          {onset && first && (
+            <small>
+              Tahmini başlangıç:{' '}
+              {date(new Date(Date.parse(first.timestamp) + onset.at * 1000).toISOString())}
+            </small>
+          )}
+        </div>
+        <div>
+          <h3>Olası neden</h3>
+          {top ? (
+            <>
+              <p>
+                <strong>{label(top.fault_code)}</strong>
+                {probability !== undefined && (
+                  <> · model olasılığı {probabilityText(probability)} (simülasyonda eğitildi)</>
+                )}
+              </p>
+              {second && (
+                <small>
+                  İkinci aday: {label(second.fault_code)}
+                  {candidateProbability(record, second) !== undefined &&
+                    ` (${probabilityText(candidateProbability(record, second)!)})`}
+                </small>
+              )}
+            </>
+          ) : (
+            <p>
+              {report.status === 'clear'
+                ? 'Arıza adayı yok.'
+                : 'Kanıtla desteklenen bir aday üretilemedi.'}
+            </p>
+          )}
+        </div>
+        <div>
+          <h3>Ne kontrol edilmeli?</h3>
+          {checks.length ? (
+            <ol>
+              {checks.map((check) => (
+                <li key={check}>{check}</li>
+              ))}
+            </ol>
+          ) : (
+            <p>
+              {report.status === 'clear'
+                ? 'Rutin izlemeye devam edin.'
+                : 'Aday nedenlerin kanıtlarını inceleyin.'}
+            </p>
+          )}
+        </div>
+      </div>
+      <small>{report.summary} Karar desteğidir; kesin fiziksel teşhis değildir.</small>
+    </section>
+  );
+}
+
+export function EnergyIndicator({ record }: { record: RecordAnalysis }) {
+  const summary = energySummary(
+    record.request.window.samples,
+    record.request.research?.expected_interval_s ?? 1,
+  );
+  if (!summary) return null;
+  const change =
+    summary.earlyCoolingKw > 0
+      ? ((summary.lateCoolingKw - summary.earlyCoolingKw) / summary.earlyCoolingKw) * 100
+      : undefined;
+  return (
+    <section>
+      <h3>Enerji göstergesi</h3>
+      <div className="stats four">
+        <Stat
+          title="IT enerjisi"
+          value={`${number(summary.itKwh, 3)} kWh`}
+          detail={`${number(summary.hours * 60, 1)} dk pencere · ölçülen`}
+        />
+        <Stat
+          title="Soğutma elektriği"
+          value={`${number(summary.coolingKwh, 3)} kWh`}
+          detail={`Tahmini · fan ${number(summary.fanKwh, 3)} + kompresör ${number(summary.compressorKwh, 3)}`}
+        />
+        <Stat
+          title="Kısmi PUE (soğutma)"
+          value={number(summary.partialPue, 2)}
+          detail="(IT + soğutma elektriği) / IT"
+        />
+        <Stat
+          title="Soğutma gücü değişimi"
+          value={
+            change === undefined
+              ? '—'
+              : `${change > 0 ? '+' : change < 0 ? '−' : ''}%${number(Math.abs(change), 0)}`
+          }
+          detail="Son üçte bir, ilk üçte bire göre"
+        />
+      </div>
+      <p className="hint">
+        Ölçülen değer yalnızca IT yüküdür. Fan gücü hızın küpüyle (
+        {number(ENERGY_ASSUMPTIONS.ratedFanKw, 2)} kW anma), kompresör gücü çekilen ısı / COP{' '}
+        {ENERGY_ASSUMPTIONS.cop} varsayımıyla tahmin edilir.
+      </p>
+    </section>
+  );
+}
+
+function legacyModelNote(record: RecordAnalysis) {
+  const generation = record.generation ?? record.stream_experiment?.recipe.generation;
+  if (record.request.window.source !== 'synthetic') return undefined;
+  if (!generation)
+    return 'Bu kayıt referans üreticisiyle oluşturuldu: ölçüm modelle aynı denklemden geldiği için bu hata bağımsız bir doğrulama değildir.';
+  if (generation.generator_version === 'dynamic-1.0')
+    return 'Bu kayıt dynamic-1.0 ikiziyle oluşturuldu: tesis modelle birebir aynı olduğundan hata sıfıra yakındır ve bağımsız bir doğrulama değildir.';
+  return undefined;
+}
+
 export function ReportView({
   record,
   onInspectEvidence,
@@ -30,6 +219,30 @@ export function ReportView({
   const result = record.result;
   const report = result.report;
   const research = report?.research;
+  const container = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Printed reports include the notes that stay folded on screen.
+    const folded: HTMLDetailsElement[] = [];
+    const open = () => {
+      container.current
+        ?.querySelectorAll<HTMLDetailsElement>('details.print-open')
+        .forEach((item) => {
+          if (!item.open) {
+            item.open = true;
+            folded.push(item);
+          }
+        });
+    };
+    const restore = () => {
+      folded.splice(0).forEach((item) => (item.open = false));
+    };
+    window.addEventListener('beforeprint', open);
+    window.addEventListener('afterprint', restore);
+    return () => {
+      window.removeEventListener('beforeprint', open);
+      window.removeEventListener('afterprint', restore);
+    };
+  }, []);
   if (!report)
     return (
       <div className="notice danger" role="alert">
@@ -40,110 +253,158 @@ export function ReportView({
         </p>
       </div>
     );
+  const samples = record.request.window.samples;
+  const reviews = new Map(
+    (research?.hypothesis_reviews ?? []).map((review) => [review.fault_code, review]),
+  );
+  const shown = new Set(report.hypotheses.map((item) => item.fault_code));
+  const eliminated = [...reviews.values()].filter((review) => !shown.has(review.fault_code));
+  const modelNote = legacyModelNote(record);
   return (
-    <div className="stack">
-      <div className={`report-summary ${report.status}`}>
-        <div className="section-heading">
-          <h2>Analiz sonucu</h2>
-          <Badge value={report.status} />
-        </div>
-        <p>{report.summary}</p>
-        <small>
-          {report.human_review_required
-            ? 'İnsan incelemesi gerekli.'
-            : 'Tanımlı kurallarla anormallik belirtisi bulunmadı.'}{' '}
-          Bu sonuç kesin fiziksel teşhis değildir.
-        </small>
-      </div>
-      <section>
-        <h3>Gözlemler</h3>
-        {report.observations.length ? (
+    <div className="stack report" ref={container}>
+      <header className="print-only print-header">
+        <h1>CanovaTwin X · Arıza inceleme raporu</h1>
+        <p>
+          {record.request.window.asset_id} · {date(samples[0]!.timestamp)} —{' '}
+          {date(samples.at(-1)!.timestamp)} · Motor {record.engine_version} · Çalışma{' '}
+          {record.run_id}
+        </p>
+      </header>
+      <ResultBrief record={record} />
+      <TelemetryChart
+        samples={samples}
+        interval={record.request.research?.expected_interval_s}
+        markers={chartMarkers(record)}
+      />
+      {report.observations.length > 0 && (
+        <section>
+          <h3>Gözlemler</h3>
           <ul className="findings">
             {report.observations.map((observation) => (
               <li key={observation.code}>
-                <span className="mono">{observation.code}</span>
+                <b>{observationTitle(observation.code)}</b>
                 <p>{observation.message}</p>
-                <small>
-                  Kanıt:{' '}
-                  <EvidenceLinks ids={observation.evidence_ids} onSelect={onInspectEvidence} />
-                </small>
+                <details className="tech">
+                  <summary>Teknik ayrıntı</summary>
+                  <small>
+                    Kod <span className="mono">{observation.code}</span> · Kanıt:{' '}
+                    <EvidenceLinks ids={observation.evidence_ids} onSelect={onInspectEvidence} />
+                  </small>
+                </details>
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="muted">Bu çalışmada raporlanan anormallik gözlemi yok.</p>
-        )}
-      </section>
+        </section>
+      )}
       <section>
         <h3>Neden adayları</h3>
         {report.hypotheses.length ? (
           <div className="hypotheses">
-            {report.hypotheses.map((hypothesis) => (
-              <article key={hypothesis.fault_code}>
-                <div className="section-heading">
-                  <h4>{label(hypothesis.fault_code)}</h4>
-                  <Badge value={hypothesis.assessment} />
-                </div>
-                <p>{hypothesis.explanation}</p>
-                <small>
-                  Destek:{' '}
-                  <EvidenceLinks
-                    ids={hypothesis.supporting_evidence}
-                    onSelect={onInspectEvidence}
-                  />
-                </small>
-                <small>
-                  Karşı kanıt:{' '}
-                  <EvidenceLinks
-                    ids={hypothesis.contradicting_evidence ?? []}
-                    onSelect={onInspectEvidence}
-                  />
-                </small>
-              </article>
-            ))}
+            {report.hypotheses.map((hypothesis, index) => {
+              const probability = candidateProbability(record, hypothesis);
+              const review = reviews.get(hypothesis.fault_code);
+              return (
+                <article key={hypothesis.fault_code}>
+                  <div className="section-heading">
+                    <h4>
+                      {index + 1}. {label(hypothesis.fault_code)}
+                    </h4>
+                    <div className="actions">
+                      {review && <Badge value={review.verdict} />}
+                      <Badge value={hypothesis.assessment} />
+                    </div>
+                  </div>
+                  {probability !== undefined && (
+                    <div
+                      className="probability"
+                      role="meter"
+                      aria-label={`${label(hypothesis.fault_code)} olasılığı`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.round(probability * 100)}
+                    >
+                      <span style={{ width: `${probability * 100}%` }} />
+                      <b>{probabilityText(probability)}</b>
+                    </div>
+                  )}
+                  <p>{hypothesis.explanation}</p>
+                  {review && <small>Eleştiri: {review.reason}</small>}
+                  <details className="tech">
+                    <summary>Kanıt kimlikleri</summary>
+                    <small>
+                      Destek:{' '}
+                      <EvidenceLinks
+                        ids={hypothesis.supporting_evidence}
+                        onSelect={onInspectEvidence}
+                      />
+                    </small>
+                    <small>
+                      Karşı kanıt:{' '}
+                      <EvidenceLinks
+                        ids={hypothesis.contradicting_evidence ?? []}
+                        onSelect={onInspectEvidence}
+                      />
+                    </small>
+                  </details>
+                </article>
+              );
+            })}
           </div>
         ) : (
           <p className="muted">
-            Nihai raporda neden adayı yok. Veri yetersizse bu, arıza olmadığı anlamına gelmez.
+            {report.status === 'clear'
+              ? 'Neden adayı yok.'
+              : 'Nihai raporda neden adayı yok. Veri yetersizse bu, arıza olmadığı anlamına gelmez.'}
+          </p>
+        )}
+        {eliminated.length > 0 && (
+          <p className="muted eliminated">
+            Eleştiri sonrası elenen:{' '}
+            {eliminated
+              .map((review) => `${label(review.fault_code)} (${label(review.verdict)})`)
+              .join(', ')}
           </p>
         )}
       </section>
+      <EnergyIndicator record={record} />
       {research && (
         <>
-          {research.hypothesis_reviews && research.hypothesis_reviews.length > 0 && (
-            <section>
-              <h3>Hipotez eleştirisi</h3>
-              {research.hypothesis_reviews.map((review) => (
-                <article className="review" key={review.fault_code}>
-                  <b>{label(review.fault_code)}</b> <Badge value={review.verdict} />
-                  <p>{review.reason}</p>
-                </article>
-              ))}
-            </section>
-          )}
           {research.model_mae_c != null && (
             <section>
               <h3>Model değerlendirmesi</h3>
-              <div className="stats">
+              <div className="stats four">
                 <Stat
                   title="MAE"
-                  value={`${number(research.model_mae_c, 4)} °C`}
+                  value={`${number(research.model_mae_c, 3)} °C`}
                   detail="Ortalama mutlak hata"
                 />
                 <Stat
                   title="RMSE"
-                  value={`${number(research.model_rmse_c, 4)} °C`}
+                  value={`${number(research.model_rmse_c, 3)} °C`}
                   detail="Kök ortalama kare hata"
+                />
+                <Stat
+                  title="Kıyas: sabit sıcaklık"
+                  value={
+                    research.model_persistence_rmse_c == null
+                      ? '—'
+                      : `${number(research.model_persistence_rmse_c, 3)} °C`
+                  }
+                  detail="Sıcaklık ilk değerinde kalsaydı RMSE"
                 />
                 <Stat
                   title="Model yeterliliği"
                   value={research.model_adequate ? 'Uygun' : 'Sınırlı'}
-                  detail="Sentetik referansa göre"
+                  detail="MAE ≤ 0,5 °C ve RMSE ≤ 0,75 °C"
                 />
               </div>
               <p className="hint">
-                Bu değerler sentetik model tutarlılığıdır; gerçek tesis doğruluğunu göstermez.
+                Nominal parametreli tek bölge ısıl modeli, pencere boyunca açık çevrimde
+                çalıştırılıp ölçülen referans sıcaklıkla karşılaştırılır. Sentetik tesisin ısıl
+                kütlesi, kayıp katsayısı ve sayaç hataları modelden farklıdır ve modele verilmez.
+                Değerler saha doğruluğunu göstermez.
               </p>
+              {modelNote && <p className="notice warn">{modelNote}</p>}
             </section>
           )}
           {research.simulation_cases && research.simulation_cases.length > 0 && (
@@ -164,7 +425,7 @@ export function ReportView({
                   <tbody>
                     {research.simulation_cases.map((item) => (
                       <tr key={item.scenario_id}>
-                        <td>{item.scenario_id}</td>
+                        <td>{whatIfName(item.scenario_id)}</td>
                         <td>{number(item.final_c)} °C</td>
                         <td>{number(item.reduction_vs_baseline_c)} °C</td>
                       </tr>
@@ -197,10 +458,13 @@ export function ReportView({
                     {hit.title} <small>v{hit.version}</small>
                   </h4>
                   <blockquote>{hit.excerpt}</blockquote>
-                  <small>
-                    {hit.document_id} · karakter {hit.start}–{hit.end}
-                  </small>
-                  <small className="mono">SHA-256: {hit.content_hash}</small>
+                  <details className="tech">
+                    <summary>Teknik ayrıntı</summary>
+                    <small>
+                      {hit.document_id} · karakter {hit.start}–{hit.end}
+                    </small>
+                    <small className="mono">SHA-256: {hit.content_hash}</small>
+                  </details>
                 </article>
               ))}
             </section>
@@ -211,26 +475,28 @@ export function ReportView({
               <p className="muted">Belirti benzerliği, doğrulanmış teşhis değildir.</p>
               {research.historical_matches.map((match) => (
                 <article className="review" key={match.run_id}>
-                  <span className="mono">{match.run_id}</span>
                   <p>
-                    Belirti benzerliği: {number(match.score * 100, 0)}% · Geçmiş adaylar:{' '}
+                    Belirti benzerliği: %{number(match.score * 100, 0)} · Geçmiş adaylar:{' '}
                     {match.candidate_faults.map(label).join(', ') || 'Yok'}
                   </p>
-                  <small>Geçmişteki değerlendirme doğrulanmamıştır.</small>
+                  <details className="tech">
+                    <summary>Teknik ayrıntı</summary>
+                    <small className="mono">{match.run_id}</small>
+                  </details>
                 </article>
               ))}
             </section>
           )}
         </>
       )}
-      <section className="limitations">
-        <h3>Sınırlar ve inceleme notları</h3>
+      <details className="limitations print-open">
+        <summary>Sınırlar ve inceleme notları ({report.limitations.length})</summary>
         <ul>
           {report.limitations.map((limitation, index) => (
             <li key={index}>{limitation}</li>
           ))}
         </ul>
-      </section>
+      </details>
     </div>
   );
 }

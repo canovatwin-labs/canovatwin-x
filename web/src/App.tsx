@@ -13,10 +13,45 @@ import { AssetList, AssetWorkspace } from './Assets';
 
 export type Session = { api: ApiClient; principal: Principal; health: Schema['Readiness'] };
 
+/** `canovatwin-api demo` opens the panel with its key in the URL fragment. */
+export function accessKeyFromHash(hash: string) {
+  return /^#access=([A-Za-z0-9_-]{32,256})$/.exec(hash)?.[1];
+}
+
+/** Drop the key from the address bar and history before anything else renders it. */
+function dropLaunchKey() {
+  window.history.replaceState(
+    null,
+    '',
+    `${window.location.pathname}${window.location.search}#/operations`,
+  );
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+}
+
 export function App() {
   const [session, setSession] = useState<Session>();
   const [expired, setExpired] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [launchKey, setLaunchKey] = useState(() => accessKeyFromHash(window.location.hash));
   const current = useRef<ApiClient | undefined>(undefined);
+  useEffect(() => {
+    if (launchKey) dropLaunchKey();
+  }, [launchKey]);
+  useEffect(() => {
+    // A launch link pasted into an open tab changes only the hash: no reload happens.
+    const relaunch = () => {
+      const key = accessKeyFromHash(window.location.hash);
+      if (!key) return;
+      dropLaunchKey();
+      current.current?.close();
+      current.current = undefined;
+      setSession(undefined);
+      setExpired(false);
+      setLaunchKey(key);
+    };
+    window.addEventListener('hashchange', relaunch);
+    return () => window.removeEventListener('hashchange', relaunch);
+  }, []);
   const route = useRoute();
   const routePath = route.split('?')[0];
   const compareParams = new URLSearchParams(route.split('?')[1] ?? '');
@@ -47,10 +82,19 @@ export function App() {
     setExpired(true);
   };
   useEffect(() => {
+    setMenuOpen(false);
     if (session) document.querySelector<HTMLHeadingElement>('main h1')?.focus();
   }, [route, session]);
   if (!session)
-    return <Login onConnect={connect} onUnauthorized={unauthorized} expired={expired} />;
+    return (
+      <Login
+        key={launchKey ?? 'manual'}
+        onConnect={connect}
+        onUnauthorized={unauthorized}
+        expired={expired}
+        initialKey={expired ? undefined : launchKey}
+      />
+    );
   const incident = /^\/incidents\/([A-Za-z0-9_-]{1,100})$/.exec(route)?.[1];
   const streamRun = /^\/stream\/([A-Za-z0-9_-]{1,100})$/.exec(route)?.[1];
   const page =
@@ -104,18 +148,29 @@ export function App() {
       >
         İçeriğe geç
       </a>
-      <aside className="sidebar">
-        <a href="#/operations" className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            CX
-          </span>
-          <span>
-            CanovaTwin <b>X</b>
-            <small>İnceleme paneli</small>
-          </span>
-        </a>
+      <aside className={`sidebar${menuOpen ? ' open' : ''}`}>
+        <div className="sidebar-head">
+          <a href="#/operations" className="brand">
+            <span className="brand-mark" aria-hidden="true">
+              CX
+            </span>
+            <span>
+              CanovaTwin <b>X</b>
+              <small>İnceleme paneli</small>
+            </span>
+          </a>
+          <button
+            type="button"
+            className="secondary menu-toggle"
+            aria-expanded={menuOpen}
+            aria-controls="main-navigation"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? 'Kapat' : 'Menü'}
+          </button>
+        </div>
         <p className="sidebar-caption">ÇALIŞMA ALANI</p>
-        <nav aria-label="Ana gezinme">
+        <nav id="main-navigation" aria-label="Ana gezinme">
           <a href="#/operations" aria-current={routePath === '/operations' ? 'page' : undefined}>
             <NavIcon name="operations" />
             Operasyon merkezi
@@ -187,27 +242,32 @@ export function Login({
   onConnect,
   onUnauthorized,
   expired,
+  initialKey,
 }: {
   onConnect: (session: Session) => void;
   onUnauthorized: () => void;
   expired: boolean;
+  initialKey?: string;
 }) {
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const attempt = useRef<ApiClient | undefined>(undefined);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    if (initialKey) void open(initialKey);
+    return () => {
       attempt.current?.close();
-    },
-    [],
-  );
+    };
+  }, []);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    await open(token.trim());
+  }
+  async function open(key: string) {
     setError(undefined);
     setBusy(true);
-    const api = new ApiClient(token.trim(), onUnauthorized);
+    const api = new ApiClient(key, onUnauthorized);
     attempt.current = api;
     try {
       const [principal, health] = await Promise.all([api.session(), api.health()]);
@@ -239,8 +299,8 @@ export function Login({
           Aday nedenleri, kaynakları ve ajanların izini tek yerde görün.
         </p>
         <div className="login-facts">
-          <span>36 kayıtlı rol</span>
-          <span>12 uygulanmış uzman</span>
+          <span>12 çalışan uzman</span>
+          <span>Kanıtı doğrulanan rapor</span>
           <span>0 LLM çağrısı</span>
         </div>
         <small>Sentetik telemetri · Fiziksel kontrol komutu yok</small>
@@ -282,6 +342,10 @@ export function Login({
         </form>
         <details className="help">
           <summary>Anahtar nerede?</summary>
+          <p>
+            Hızlı demo için terminalde <code>canovatwin-api demo</code> komutunu çalıştırın; panel
+            örnek analizlerle ve giriş yapılmış olarak açılır.
+          </p>
           <p>
             Proje klasöründeki <code>.local/api-config.json</code> dosyasında{' '}
             <code>read_token</code> veya <code>write_token</code> alanını kullanın. İlk kurulum için

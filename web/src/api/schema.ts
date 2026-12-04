@@ -652,10 +652,10 @@ export interface components {
       count: number;
       /**
        * Generator Version
-       * @default dynamic-1.0
-       * @constant
+       * @default dynamic-1.1
+       * @enum {string}
        */
-      generator_version: "dynamic-1.0";
+      generator_version: "dynamic-1.0" | "dynamic-1.1";
       scenario: components["schemas"]["Scenario"];
       /** Seed */
       seed: number;
@@ -674,7 +674,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.19.0
+       * @default 0.20.0
        */
       application_version: string;
       /**
@@ -1058,7 +1058,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.19.0
+       * @default 0.20.0
        */
       application_version: string;
       /**
@@ -1181,6 +1181,8 @@ export interface components {
       model_adequate?: boolean | null;
       /** Model Mae C */
       model_mae_c?: number | null;
+      /** Model Persistence Rmse C */
+      model_persistence_rmse_c?: number | null;
       /** Model Rmse C */
       model_rmse_c?: number | null;
       /**
@@ -1456,6 +1458,8 @@ export interface components {
       mae_c: number;
       /** Model Adequate */
       model_adequate: boolean;
+      /** Persistence Rmse C */
+      persistence_rmse_c?: number | null;
       /** Rmse C */
       rmse_c: number;
     };
@@ -1634,6 +1638,11 @@ export interface components {
       kind: "report";
       /** Limitations */
       limitations: string[];
+      /**
+       * Next Checks
+       * @default []
+       */
+      next_checks: string[];
       /** Observations */
       observations: components["schemas"]["Observation"][];
       research?: components["schemas"]["ResearchSummary"] | null;
@@ -1666,6 +1675,11 @@ export interface components {
        * @enum {string}
        */
       source: "synthetic" | "declared_external";
+      /**
+       * Unmeasured
+       * @default []
+       */
+      unmeasured: ("inlet_c" | "reference_inlet_c" | "return_c" | "supply_c" | "ambient_c" | "humidity_pct" | "fan_command_pct" | "fan_feedback_pct" | "airflow_m3s" | "it_load_kw" | "cooling_kw")[];
     };
     /** VerificationResult */
     VerificationResult: {

@@ -43,6 +43,12 @@ def render_text(run: AnalysisRun) -> str:
             if research.model_adequate is not None:
                 lines.append(
                     f"Model tutarlılığı: {research.model_adequate} | MAE={research.model_mae_c:.4f}°C | RMSE={research.model_rmse_c:.4f}°C"
+                    + (
+                        f" | sabit sıcaklık RMSE={research.model_persistence_rmse_c:.4f}°C"
+                        if research.model_persistence_rmse_c is not None
+                        else ""
+                    )
                 )
+        lines.extend(f"Kontrol: {check}" for check in run.report.next_checks)
         lines.extend(f"Sınır: {limitation}" for limitation in run.report.limitations)
     return "\n".join(lines)

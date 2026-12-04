@@ -11,12 +11,12 @@ from canovatwin.telemetry import Scenario
         (Scenario.NORMAL, "clear", None),
         (Scenario.FAN_LOSS, "needs_review", FaultCode.FAN_LOSS),
         (Scenario.SENSOR_BIAS, "needs_review", FaultCode.SENSOR_BIAS),
-        (Scenario.SENSOR_MISSING, "insufficient_data", None),
+        (Scenario.SENSOR_MISSING, "insufficient_data", FaultCode.SENSOR_MISSING),
         (Scenario.LOAD_SURGE, "needs_review", FaultCode.LOAD_SURGE),
         (Scenario.COOLING_LOSS, "needs_review", FaultCode.COOLING_LOSS),
         (Scenario.AIRFLOW_RESTRICTION, "needs_review", FaultCode.AIRFLOW_RESTRICTION),
         (Scenario.FAN_MISMATCH, "needs_review", FaultCode.FAN_MISMATCH),
-        (Scenario.COMMUNICATION_LOSS, "insufficient_data", None),
+        (Scenario.COMMUNICATION_LOSS, "insufficient_data", FaultCode.COMMUNICATION_LOSS),
         (Scenario.CONTROL_OSCILLATION, "needs_review", FaultCode.CONTROL_OSCILLATION),
         (Scenario.COMBINED, "needs_review", FaultCode.COOLING_LOSS),
     ],
@@ -33,8 +33,8 @@ def test_all_scenarios(request_factory, scenario, status, cause):
     if status == "clear":
         assert ids == ("A02", "A03", "B02", "F03", "F04")
     elif status == "insufficient_data":
-        assert ids == ("A02", "F03", "F04")
-        assert not run.report.hypotheses
+        assert ids == ("A02", "B03", "F03", "F04")
+        assert [h.fault_code for h in run.report.hypotheses] == [cause]
     else:
         assert ids == ("A02", "A03", "B02", "B03", "F03", "F04")
     if cause:
@@ -58,7 +58,7 @@ def test_before_fault_is_normal(case_factory, scenario):
     assert Supervisor().run(request).report.status == "clear"
 
 
-def test_evidence_counterclaims_preserved(request_factory):
+def test_rule_fallback_preserves_counterclaims(request_factory, rule_diagnosis):
     report = Supervisor().run(request_factory(Scenario.COOLING_LOSS)).report
     weak_load_candidate = next(h for h in report.hypotheses if h.fault_code == FaultCode.LOAD_SURGE)
     assert weak_load_candidate.assessment == "uncertain"

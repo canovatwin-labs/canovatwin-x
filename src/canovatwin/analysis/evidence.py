@@ -56,7 +56,8 @@ def verify(ctx: AnalysisContext) -> VerificationResult:
         elif ctx.anomaly != investigate(ctx):
             errors.append("Anomaly claims disagree with signal rules")
     if ctx.diagnosis is not None:
-        if ctx.anomaly is None or ctx.signals is None:
+        data_only = ctx.quality is not None and not ctx.quality.usable
+        if not data_only and (ctx.anomaly is None or ctx.signals is None):
             errors.append("Diagnosis lacks upstream analysis")
         elif ctx.diagnosis != diagnose(ctx):
             errors.append("Hypotheses disagree with supporting or contradicting evidence")

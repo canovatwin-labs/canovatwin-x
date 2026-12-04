@@ -5,8 +5,8 @@ import type { Incident, Status } from './api/types';
 import type { Session } from './App';
 import { Badge, Empty, ErrorNotice, Loading, PageHeading, Pager, Stat } from './components';
 import { useLoad } from './hooks';
-import { date, label } from './labels';
-import { EvidenceView, ReportView, TraceView } from './Report';
+import { auditReason, date, label } from './labels';
+import { EvidenceView, ReportView, TraceView, chartMarkers } from './Report';
 import { Telemetry } from './Telemetry';
 import { PlantSnapshot } from './Overview';
 
@@ -133,11 +133,17 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
                   >
                     {data.incident.asset_id}
                   </a>
-                  <p className="mono strong">{id}</p>
-                  <small>İlk kayıt: {date(data.incident.created_at)}</small>
+                  <p className="strong">
+                    {date(data.record.request.window.samples[0]!.timestamp)} —{' '}
+                    {date(data.record.request.window.samples.at(-1)!.timestamp)}
+                  </p>
+                  <small>
+                    {data.record.request.window.samples.length} ölçüm ·{' '}
+                    {label(data.record.request.window.source)} · İlk kayıt{' '}
+                    {date(data.incident.created_at)}
+                  </small>
                 </div>
                 <div className="actions">
-                  <Badge value={data.incident.status} />
                   <a className="button secondary" href={comparisonLink(data.record.run_id)}>
                     Temel olarak karşılaştır
                   </a>
@@ -157,14 +163,26 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
               </div>
               <div className="stats">
                 <Stat
-                  title="İnceleme revizyonu"
-                  value={data.incident.revision}
-                  detail={`${data.incident.run_count} kaydedilmiş çalışma`}
+                  title="Analiz sonucu"
+                  value={
+                    <Badge
+                      value={
+                        data.record.result.status === 'blocked'
+                          ? 'blocked'
+                          : data.record.result.report?.status
+                      }
+                    />
+                  }
+                  detail={
+                    data.record.result.report?.human_review_required
+                      ? 'İnsan incelemesi gerekli'
+                      : 'Belirti yok'
+                  }
                 />
                 <Stat
-                  title="Seçili çalışma"
-                  value={<Badge value={data.record.result.status} />}
-                  detail={`Motor ${data.record.engine_version}`}
+                  title="İnceleme durumu"
+                  value={<Badge value={data.incident.status} />}
+                  detail={`${data.incident.run_count} kayıtlı çalışma`}
                 />
                 <Stat
                   title="Ajan adımı"
@@ -187,7 +205,7 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
                     )}
                     {data.runs.items.map((run) => (
                       <option key={run.run_id} value={run.run_id}>
-                        {date(run.recorded_at)} · {run.run_id.slice(-8)}
+                        {date(run.recorded_at)}
                         {run.replay_of ? ' · Yeniden analiz' : ''}
                       </option>
                     ))}
@@ -201,14 +219,31 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
                   {busy ? 'İşlem sürüyor…' : 'Kaydı yeniden analiz et'}
                 </button>
               </div>
-              <small className="mono">Çalışma: {data.record.run_id}</small>
-              <p className="hint">
-                {data.record.request.research ? 'mvp12' : 'core6'} ·{' '}
-                {data.record.request.window.samples.length} ölçüm ·{' '}
-                {label(data.record.request.window.source)} ·{' '}
-                {date(data.record.request.window.samples[0]!.timestamp)} —{' '}
-                {date(data.record.request.window.samples.at(-1)!.timestamp)}
-              </p>
+              <details className="tech">
+                <summary>Teknik ayrıntılar</summary>
+                <dl className="spec-list">
+                  <div>
+                    <dt>Olay kimliği</dt>
+                    <dd className="mono">{id}</dd>
+                  </div>
+                  <div>
+                    <dt>Çalışma kimliği</dt>
+                    <dd className="mono">{data.record.run_id}</dd>
+                  </div>
+                  <div>
+                    <dt>İnceleme revizyonu</dt>
+                    <dd>{data.incident.revision}</dd>
+                  </div>
+                  <div>
+                    <dt>Analiz motoru</dt>
+                    <dd>{data.record.engine_version}</dd>
+                  </div>
+                  <div>
+                    <dt>Uzman profili</dt>
+                    <dd>{data.record.request.research ? 'mvp12' : 'core6'}</dd>
+                  </div>
+                </dl>
+              </details>
             </section>
             <section className="card detail-snapshot">
               <PlantSnapshot record={data.record} />
@@ -269,6 +304,7 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
                 <Telemetry
                   samples={data.record.request.window.samples}
                   interval={data.record.request.research?.expected_interval_s}
+                  markers={chartMarkers(data.record)}
                 />
               )}
               {tab === 'evidence' && (
@@ -369,7 +405,7 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
                             <small>
                               {date(event.recorded_at)} · {event.actor} · Revizyon {event.revision}
                             </small>
-                            <p>{event.reason}</p>
+                            <p>{auditReason(event.reason)}</p>
                             {event.new_status && (
                               <p>
                                 {label(event.old_status)} → {label(event.new_status)}

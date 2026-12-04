@@ -39,7 +39,7 @@ from ..policy import Policy, default_policy
 from ..registry import ACTIVE_IDS, REGISTRY, AgentDefinition
 from ..snapshots import capture_history
 from ..stream_experiment import StreamRecipe, run_stream_experiment
-from ..telemetry import Scenario, generate_case
+from ..telemetry import Scenario, generate_case, start_observed_at
 from ..version import ENGINE_VERSION
 from .boundary import APIProblem, RequestBoundaryMiddleware, decode_body, error_response, safe_issues
 from .models import (
@@ -365,20 +365,34 @@ def create_app(settings: APISettings) -> FastAPI:
         if body.profile == "core6" and body.documents is not None:
             raise APIProblem(422, "INVALID_REQUEST", "Documents require the mvp12 profile")
         generation = None
-        start = body.start or datetime.now(UTC)
         if body.conditions is not None:
-            generation = GenerationMetadata(
-                scenario=Scenario(body.scenario),
-                count=body.count,
-                seed=body.seed,
-                start=start,
-                conditions=operating_conditions(asset, body.conditions),
-                asset_id=body.asset_id,
+            conditions = operating_conditions(asset, body.conditions)
+
+            def operating(start: datetime) -> GenerationMetadata:
+                return GenerationMetadata(
+                    scenario=Scenario(body.scenario),
+                    count=body.count,
+                    seed=body.seed,
+                    start=start,
+                    conditions=conditions,
+                    asset_id=body.asset_id,
+                )
+
+            generation = operating(
+                body.start
+                or start_observed_at(
+                    datetime.now(UTC),
+                    lambda probe: generate_operating_case(operating(probe)).observation_time,
+                )
             )
             case = generate_operating_case(generation)
         else:
             case = generate_case(
-                Scenario(body.scenario), count=body.count, seed=body.seed, start=start, asset_id=body.asset_id
+                Scenario(body.scenario),
+                count=body.count,
+                seed=body.seed,
+                start=body.start,
+                asset_id=body.asset_id,
             )
         research = (
             ResearchInputs(documents=body.documents if body.documents is not None else demo_documents())
@@ -401,18 +415,28 @@ def create_app(settings: APISettings) -> FastAPI:
         body: Annotated[StreamBody, Depends(stream_body)], user: Annotated[Principal, Depends(writer)]
     ):
         asset = configured_asset(body.asset_id)
-        recipe = StreamRecipe(
-            generation=GenerationMetadata(
-                scenario=body.scenario,
-                count=body.count,
-                seed=body.seed,
-                start=body.start or datetime.now(UTC),
-                conditions=operating_conditions(asset, body.conditions),
-                asset_id=body.asset_id,
-            ),
-            delivery=body.delivery,
-        )
+        conditions = operating_conditions(asset, body.conditions)
+
+        def stream_recipe(start: datetime) -> StreamRecipe:
+            return StreamRecipe(
+                generation=GenerationMetadata(
+                    scenario=body.scenario,
+                    count=body.count,
+                    seed=body.seed,
+                    start=start,
+                    conditions=conditions,
+                    asset_id=body.asset_id,
+                ),
+                delivery=body.delivery,
+            )
+
         try:
+            recipe = stream_recipe(
+                body.start
+                or start_observed_at(
+                    datetime.now(UTC), lambda probe: run_stream_experiment(stream_recipe(probe)).as_of
+                )
+            )
             experiment = run_stream_experiment(recipe)
         except ValueError:
             raise APIProblem(

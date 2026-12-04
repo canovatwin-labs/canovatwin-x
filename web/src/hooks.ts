@@ -27,6 +27,9 @@ export function useRoute() {
   useEffect(() => {
     const update = () => setRoute(window.location.hash.slice(1) || '/operations');
     window.addEventListener('hashchange', update);
+    // The hash may change between the first render and this subscription (the demo
+    // launch link rewrites it in an earlier effect), so read it once more here.
+    update();
     return () => window.removeEventListener('hashchange', update);
   }, []);
   return route;

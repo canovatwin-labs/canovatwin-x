@@ -34,7 +34,8 @@ class ExperimentCase(Contract):
 
 class ExperimentManifest(Contract):
     schema_version: Literal["1.0"] = "1.0"
-    generator_version: Literal["evaluation-1.0"] = "evaluation-1.0"
+    # evaluation-1.0 cases come from the dynamic-1.0 twin, evaluation-1.1 from dynamic-1.1.
+    generator_version: Literal["evaluation-1.0", "evaluation-1.1"] = "evaluation-1.0"
     dataset_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,64}$")
     source: Literal["canovatwin-synthetic"] = "canovatwin-synthetic"
     license: Literal["MIT"] = "MIT"

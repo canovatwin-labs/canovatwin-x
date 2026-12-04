@@ -8,10 +8,10 @@ import pytest
 from pydantic import ValidationError
 
 from canovatwin.api.models import AnalyzeBody
-from canovatwin.contracts import AnalysisRequest
+from canovatwin.contracts import AnalysisRequest, FaultCode
 from canovatwin.dataset_intake.cli import main
 from canovatwin.dataset_intake.models import CHANNEL_UNITS, Channel, DatasetManifest, Partition
-from canovatwin.dataset_intake.review import review_partition
+from canovatwin.dataset_intake.review import load_window, review_partition
 from canovatwin.telemetry import Scenario, generate_case
 
 from .test_validation import fixture_manifest
@@ -28,6 +28,10 @@ def test_review_with_missing_channels_abstains_and_marks_external(tmp_path):
     assert review.run.report.status == "insufficient_data"
     assert review.run.report.human_review_required
     assert review.run.commands == () and review.run.llm_calls == 0
+    # Channels the manifest never maps are declared unmeasured, not reported as lost sensors.
+    window = load_window(manifest, tmp_path, "partition-2", count=3)[3]
+    assert window.unmeasured == tuple(name for name in CHANNEL_UNITS if name not in manifest.channels)
+    assert FaultCode.SENSOR_MISSING not in {h.fault_code for h in review.run.report.hypotheses}
     assert all(item.source == "declared_external" for item in review.run.evidence)
     assert "yalnız beyan" in review.run.report.limitations[0]
 

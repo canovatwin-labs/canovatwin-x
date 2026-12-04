@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "canovatwin-x"
-version = "0.19.0"
+version = "0.20.0"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -13,7 +13,8 @@ requires-python = ">=3.12"
 dependencies = ["pydantic>=2.12,<3", "fastapi>=0.115,<1", "uvicorn>=0.30,<1"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<10", "pytest-cov>=6,<8", "ruff>=0.12,<1", "httpx2>=2.16,<3"]
+dev = ["pytest>=8,<10", "pytest-cov>=6,<8", "ruff>=0.12,<1", "httpx2>=2.16,<3", "numpy>=2.2,<3"]
+train = ["numpy>=2.2,<3"]
 
 [project.scripts]
 canovatwin = "canovatwin.cli:main"
@@ -23,9 +24,11 @@ canovatwin-dataset = "canovatwin.dataset_intake.cli:main"
 canovatwin-aau = "canovatwin.dataset_intake.aau_cli:main"
 
 canovatwin-hospital-audit = "canovatwin.dataset_intake.figshare_hospital_cli:main"
+canovatwin-train = "canovatwin.learning.cli:main"
+canovatwin-site-rows = "canovatwin.learning.site:main"
 
 [tool.setuptools.package-data]
-canovatwin = ["web/index.html", "web/assets/*.js", "web/assets/*.css", "web/assets/*.svg", "web/assets/*.png", "web/assets/*.webp", "web/assets/*.ico", "web/assets/*.woff", "web/assets/*.woff2"]
+canovatwin = ["learning/models/*.json", "web/index.html", "web/assets/*.js", "web/assets/*.css", "web/assets/*.svg", "web/assets/*.png", "web/assets/*.webp", "web/assets/*.ico", "web/assets/*.woff", "web/assets/*.woff2"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
