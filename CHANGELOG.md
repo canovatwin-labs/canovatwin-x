@@ -1,7 +1,19 @@
 # Changelog
 
-## Yayımlanmamış — Özet ilk ekranda
+## 0.20.2 — Özet ilk ekranda ve basılabilir rapor (motor 0.6.1)
 
+- Uygulama sürümü 0.20.2: panel değiştiği halde sürüm 0.20.1 kaldığı için mevcut
+  kurulumlarda `uv sync --locked --no-editable` paketi yenilemiyor ve eski arayüzü
+  bırakıyordu. Sürüm artınca `uv sync` paketi kendiliğinden yeniden kurar. Motor 0.6.1
+  ve model dosyası değişmedi; motor 0.6.1 kayıtları aynen yeniden oynatılır.
+- PDF çıktısı Chrome'un kendi yazdırma motoruyla A4'e basılıp kontrol edildi ve
+  düzeltildi: rapor paneli bütün halinde sonraki sayfaya itilmediği için özet ve
+  sıcaklık grafiği ilk sayfada; "İçeriğe geç" bağlantısı her sayfaya basılmıyor;
+  kartlar, tablo satırları ve başlıklar sayfa sınırında bölünmüyor. "Arka plan
+  grafikleri" açıkken koyu kutular ve kenar boşlukları artık koyu basılmıyor; soluk
+  ikincil yazılar koyulaştı, olasılık çubuğu iki ayarda da görünür.
+- `docs/demo.md`: ölçülmüş değerlerle 5 dakikalık fan performans kaybı demosu; sonuçların
+  simülasyona dayandığı ve gerçek bina verisiyle doğrulanmadığı en başta yazar.
 - Olay ayrıntısı: özet (ne oldu, olası neden, ne kontrol edilmeli) sekmelerin üstüne
   alındı; 1366×800 ekranda ilk bakışta görünür ve her sekmede kalır. Başlık kutusu tek
   ince satıra indi; çalışma seçimi ve işlemler sayfa başlığına, sanal tesis şeması

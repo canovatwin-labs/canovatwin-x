@@ -1033,6 +1033,7 @@ details.limitations > summary {
     background: #ffffff !important;
     color: #111827 !important;
   }
+  .skip,
   .sidebar,
   .topbar,
   footer,
@@ -1091,9 +1092,21 @@ details.limitations > summary {
   .chart text {
     fill: #374151;
   }
-  section,
-  .hypotheses article {
+  /* Keep small blocks whole, but let the long report panel flow from page 1. */
+  .result-brief,
+  .chart,
+  .stat,
+  .source,
+  .findings li,
+  .hypotheses article,
+  tr {
     break-inside: avoid;
+  }
+  h2,
+  h3,
+  h4,
+  summary {
+    break-after: avoid;
   }
 }
 
@@ -1219,5 +1232,50 @@ details.tech > summary {
   .page-heading .run-bar button,
   .page-heading .run-bar .button {
     min-height: 44px;
+  }
+}
+
+/* Paper is white whether or not "Background graphics" is ticked: dark panels lose their
+   fill, faint secondary text turns dark, and only the probability bar keeps its colour. */
+@media print {
+  :root {
+    color-scheme: light;
+  }
+  main,
+  main *,
+  main *::before,
+  main *::after {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  main small,
+  main th,
+  .chart figcaption,
+  .fold-count,
+  .badge {
+    color: #374151 !important;
+  }
+  .badge {
+    border: 1px solid #9ca3af;
+  }
+  .chart-marker text {
+    fill: #92400e;
+  }
+  .chart-marker.injected text {
+    fill: #5b21b6;
+  }
+  .probability {
+    background: #e5e7eb !important;
+    border: 1px solid #c7ced9;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .probability span {
+    background: #93c5fd !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .probability b {
+    color: #111827 !important;
   }
 }

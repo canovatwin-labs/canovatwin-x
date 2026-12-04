@@ -8,7 +8,7 @@ and a local investigation workspace. The interactive simulation workflow runs on
 services or LLM calls. Validated external CSV windows have a separate, bounded
 offline review path.
 
-Developed within **CanovaTwin Labs**. Current application: **0.20.1** ·
+Developed within **CanovaTwin Labs**. Current application: **0.20.2** ·
 Analysis engine: **0.6.1** · Status: **research prototype**.
 
 [Current status](docs/PROJECT_STATUS.md) · [Roadmap](docs/ROADMAP.md) ·
