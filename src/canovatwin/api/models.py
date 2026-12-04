@@ -13,7 +13,7 @@ from ..stream_experiment import Delivery
 from ..telemetry import Scenario
 
 API_VERSION = "1.0"
-APPLICATION_VERSION = "0.20.1"
+APPLICATION_VERSION = "0.20.2"
 
 
 class AnalyzeBody(Contract):
