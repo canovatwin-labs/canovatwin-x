@@ -640,9 +640,6 @@ tbody tr:hover {
 .agent-card.active {
   border-top: 3px solid #499879;
 }
-.agent-card.planned {
-  background: #f9fbfa;
-}
 .agent-card p {
   color: var(--muted);
   font-size: 13px;
@@ -664,9 +661,6 @@ tbody tr:hover {
 }
 .incident-header .stats {
   margin: 24px 0;
-}
-.incident-header .stat {
-  background: #f9fbfa;
 }
 .run-bar {
   display: flex;
