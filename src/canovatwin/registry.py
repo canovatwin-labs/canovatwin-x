@@ -53,7 +53,7 @@ _CATALOG = (
     ("E05", "Test Execution Agent", "İzole test ortamında senaryo çalıştırma"),
     ("E06", "Regression Analyst", "Eski/yeni test sonuçlarını karşılaştırma"),
     ("F01", "Knowledge Supervisor", "Bilgi iş akışını yönetme"),
-    ("F02", "Technical Document Retriever", "Doküman ve RAG araması"),
+    ("F02", "Technical Document Retriever", "Sözcük tabanlı doküman araması"),
     ("F03", "Evidence Verifier", "Kanıt ve iddia geçerlilik kontrolü"),
     ("F04", "Report Composer", "Teknik arıza raporu"),
     ("F05", "Operator Assistant", "Doğal dil soru-cevap"),

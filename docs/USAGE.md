@@ -24,7 +24,7 @@ Testler doğrudan `src` içindeki güncel kodu kullanır. `uv` yerine `python3 -
 
 ## Güncel durum
 
-Uygulama sürümü **0.20.0**, analiz motoru **0.6.0**. 12 uzmanlı çekirdek, öğrenilmiş arıza imzası sınıflandırıcısı (`fault-signature-v2`), yerel API ve React inceleme paneli çalışır durumda. Katmanlar ve rollerin durumu [PROJECT_STATUS.md](PROJECT_STATUS.md), değişiklikler [CHANGELOG.md](../CHANGELOG.md) içinde. Eski sprint raporları [archive/](archive/README.md) altındadır.
+Uygulama sürümü **0.20.1**, analiz motoru **0.6.1**. 12 uzmanlı çekirdek, öğrenilmiş arıza imzası sınıflandırıcısı (`fault-signature-v2`), yerel API ve React inceleme paneli çalışır durumda. Katmanlar ve rollerin durumu [PROJECT_STATUS.md](PROJECT_STATUS.md), değişiklikler [CHANGELOG.md](../CHANGELOG.md) içinde. Eski sprint raporları [archive/](archive/README.md) altındadır.
 
 ## Tek tıkla demo
 
@@ -47,7 +47,7 @@ Organizasyon deposuna geçiş adımları [GITHUB_SETUP.md](GITHUB_SETUP.md) içi
 - Özgün A01–F06 kataloğundaki 36 rol kayıtlı. Altı grup koordinatörü bu sayıya dahildir; Global Supervisor ayrıdır.
 - **12 rol aktif:** A02, A03, A06, B02, B03, B05, B06, D02, D06, F02, F03, F04. Kalan 24 rol yol haritasındadır; panel yalnızca çalışan uzmanları gösterir.
 - `mvp12` profilinde normal akışta 5, veri kalitesi yetersizse 4, anomalide kaynaklara göre 9–11 rol çalışır. `core6` karşılaştırma profilinde önceki 3/5/6 akışı korunur.
-- Geçmiş eşleme, zayıf hipotezleri ayırma, kaynaklı yerel doküman arama, what-if ve MAE/RMSE kontrolü çalışır. Model hatası, analiz modelinin bilmediği parametrelerle üretilen tesise (`dynamic-1.1`) karşı ölçülür ve "sıcaklık sabit kalır" kıyas modeliyle birlikte raporlanır.
+- Geçmiş eşleme, zayıf hipotezleri ayırma, kaynaklı yerel doküman arama, what-if ve MAE/RMSE kontrolü çalışır. Panel ve API'de model hatası, analiz modelinin bilmediği parametrelerle üretilen tesise (`dynamic-1.1`) karşı ölçülür ve "sıcaklık sabit kalır" kıyas modeliyle birlikte raporlanır. `canovatwin analyze` ise tekrar üretilebilirlik için referans üreteci kullanır; bu üretici D06 ile aynı denklemi kullandığından çıktıdaki hata (MAE ≈ 0,02 °C) "öz-tutarlılık, doğrulama değil" notuyla verilir.
 - A03 arızanın başlangıç anını tahmin eder; rapor "ne kontrol edilmeli" adımları verir (fan kaybı / fan uyumsuzluğu ikilisinde ayırt edici adım testi ilk sıradadır).
 - Her rol yalnızca izinli deterministik aracını kullanır; görev, araç ve geçen süre bütçeleri uygulanır.
 - Kanıt değerleri kaynak ölçümlerden tekrar hesaplanır. Doğrulanmamış bulgu veya değiştirilmiş rapor yayımlanmaz.

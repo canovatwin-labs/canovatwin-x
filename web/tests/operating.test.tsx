@@ -124,3 +124,15 @@ it('renders actual latest run data while queue counters remain page scoped', asy
   expect(within(label.parentElement!).getByText('1')).toBeVisible();
   expect(screen.getByText('Sayfa 1 · Seçili filtre')).toBeVisible();
 });
+
+it('leaves the time and sample count to the incident header in the detail view', () => {
+  const record = structuredClone(data.record);
+  const { unmount } = render(<PlantSnapshot record={record} />);
+  expect(screen.getByText(/Son kaydedilen ölçüm · /)).toBeVisible();
+  expect(screen.getByText(/kayıtlı örnek · 1 sanal ekipman/)).toBeVisible();
+  unmount();
+  render(<PlantSnapshot record={record} inDetail />);
+  expect(screen.getByText('Penceredeki son ölçüm')).toBeVisible();
+  expect(screen.queryByText(/Son kaydedilen ölçüm · /)).toBeNull();
+  expect(screen.queryByText(/kayıtlı örnek/)).toBeNull();
+});

@@ -1,11 +1,19 @@
 import json
 import sys
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
 from canovatwin.cli import main
-from canovatwin.contracts import ResearchInputs
+from canovatwin.contracts import AnalysisRequest, ResearchInputs
+from canovatwin.formatting import SELF_CONSISTENCY_NOTE, model_check_is_self_consistent, render_text
+from canovatwin.history import HistoryService
+from canovatwin.knowledge import demo_documents
+from canovatwin.operating import GenerationMetadata, OperatingConditions, generate_operating_case
 from canovatwin.persistence.sqlite import SQLiteRepository
+from canovatwin.telemetry import Scenario
 
 
 def invoke(monkeypatch, capsys, args):
@@ -98,3 +106,41 @@ def test_explicit_request_is_not_augmented_from_live_sources(request_factory, tm
         assert repo.get_run(record["run_id"]).request == request
     code, _ = invoke(monkeypatch, capsys, ["--input", str(path), "--profile", "mvp12"])
     assert code == 2
+
+
+def test_reference_generator_model_error_is_labelled_self_consistency(monkeypatch, capsys):
+    """The CLI generator shares D06's equation, so its tiny error is not a validation."""
+    code, out = invoke(monkeypatch, capsys, ["--scenario", "cooling_loss"])
+    assert code == 0
+    model_line = next(line for line in out.out.splitlines() if line.startswith("Model hatası:"))
+    assert "MAE=" in model_line and "True" not in model_line
+    assert "Not: Bu pencere referans üreticiyle" in out.out
+    assert "öz-tutarlılıktır, doğrulama değil" in out.out
+    assert "dynamic-1.1" in out.out
+
+
+def test_records_from_the_dynamic_twin_carry_no_self_consistency_note():
+    start = datetime(2026, 12, 1, tzinfo=UTC)
+    for version, noted in (("dynamic-1.1", False), ("dynamic-1.0", True)):
+        metadata = GenerationMetadata(
+            generator_version=version,
+            scenario=Scenario.FAN_LOSS,
+            count=120,
+            seed=7,
+            start=start,
+            conditions=OperatingConditions(),
+        )
+        case = generate_operating_case(metadata)
+        request = AnalysisRequest(
+            window=case.window,
+            as_of=case.observation_time,
+            research=ResearchInputs(documents=demo_documents()),
+        )
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            SQLiteRepository(Path(folder) / "h.sqlite3", create=True) as repo,
+        ):
+            record = HistoryService(repo).analyze(request, generation=metadata)
+        assert model_check_is_self_consistent(record) is noted
+        text = render_text(record.result, self_consistency=model_check_is_self_consistent(record))
+        assert (SELF_CONSISTENCY_NOTE in text) is noted

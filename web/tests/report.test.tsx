@@ -3,9 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { RecordAnalysis } from '../src/api/types';
 import { energySummary } from '../src/energy';
-import { chartMarkers, probabilityText, ReportView, TraceView } from '../src/Report';
+import { chartMarkers, probabilityText, ReportView, TraceView, whatHappened } from '../src/Report';
 import { seriesSegments, TemperatureChart } from '../src/Telemetry';
 import { data } from './fixtures';
+
+/** Secondary sections are folded on screen; open one the way a reader would. */
+async function openFold(title: string) {
+  await userEvent.click(screen.getByRole('heading', { name: title }));
+}
 
 describe('scientific meaning and result states', () => {
   it('shows a blocked run as no final report', () => {
@@ -144,10 +149,82 @@ describe('plain-language result brief', () => {
     window.dispatchEvent(new Event('afterprint'));
     expect(notes.open).toBe(false);
   });
-  it('says when the model error is not an independent check', () => {
+  it('says when the model error is not an independent check', async () => {
     render(<ReportView record={data.record} />);
+    await openFold('Model değerlendirmesi');
     expect(screen.getByText(/referans üreticisiyle oluşturuldu/)).toBeVisible();
+    expect(screen.getByText('Öz-tutarlılık')).toBeVisible();
+    expect(screen.queryByText('Uygun')).toBeNull();
+    expect(screen.queryByText(/modelden farklıdır/)).toBeNull();
     expect(screen.getByText('Kıyas: sabit sıcaklık')).toBeVisible();
+  });
+});
+
+describe('what happened, in one sentence', () => {
+  function withObservations(status: 'needs_review' | 'insufficient_data', codes: string[]) {
+    const record = structuredClone(data.record);
+    const report = record.result.report!;
+    report.status = status;
+    report.observations = codes.map((code) => ({ code, message: 'x', evidence_ids: [] }));
+    return record;
+  }
+  it('joins findings into a Turkish sentence instead of listing labels', () => {
+    expect(
+      whatHappened(withObservations('needs_review', ['TEMPERATURE_RISE', 'FAN_TRACKING'])),
+    ).toBe('Sıcaklık pencere boyunca yükseldi ve fan geri bildirimi komutu izlemedi.');
+    expect(
+      whatHappened(
+        withObservations('needs_review', [
+          'HIGH_TEMPERATURE',
+          'FAN_TRACKING',
+          'LOW_AIRFLOW',
+          'LOW_COOLING',
+        ]),
+      ),
+    ).toBe(
+      'Giriş sıcaklığı eşiğin üzerine çıktı, fan geri bildirimi komutu izlemedi ve hava debisi fan hızına göre düşük kaldı. 1 gözlem daha aşağıda listelendi.',
+    );
+  });
+  it('says why the data is not enough when it abstains', () => {
+    expect(
+      whatHappened(
+        withObservations('insufficient_data', ['QUALITY_MISSING_VALUES', 'QUALITY_LATEST_AGE_S']),
+      ),
+    ).toBe('Teşhis için veri yeterli değil: bazı ölçümler eksik ve son ölçüm güncel değil.');
+    expect(whatHappened(withObservations('insufficient_data', []))).toBe(
+      'Teşhis için veri yeterli değil.',
+    );
+  });
+});
+
+describe('short first view', () => {
+  it('shows only the summary, the temperature chart and the candidates unfolded', () => {
+    const { container } = render(<ReportView record={reviewed()} />);
+    expect(screen.getByRole('region', { name: 'Özet' })).toBeVisible();
+    expect(screen.getByRole('img', { name: /giriş ve referans sıcaklığı/ })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Neden adayları' })).toBeVisible();
+    const folds = [...container.querySelectorAll<HTMLDetailsElement>('details.report-fold')];
+    expect(folds.map((fold) => fold.querySelector('h3')!.textContent)).toEqual(
+      expect.arrayContaining([
+        'Gözlemler',
+        'Enerji göstergesi',
+        'Model değerlendirmesi',
+        'What-if hesapları',
+        'Doküman kaynakları',
+      ]),
+    );
+    expect(folds.every((fold) => !fold.open)).toBe(true);
+    expect(screen.getByText(/COP 3/)).not.toBeVisible();
+  });
+  it('opens every folded section for the PDF and folds them back afterwards', () => {
+    const { container } = render(<ReportView record={reviewed()} />);
+    const folds = [...container.querySelectorAll<HTMLDetailsElement>('details.report-fold')];
+    expect(folds.length).toBeGreaterThanOrEqual(5);
+    window.dispatchEvent(new Event('beforeprint'));
+    expect(folds.every((fold) => fold.open)).toBe(true);
+    expect(screen.getByText(/COP 3/)).toBeVisible();
+    window.dispatchEvent(new Event('afterprint'));
+    expect(folds.every((fold) => !fold.open)).toBe(true);
   });
 });
 
@@ -180,6 +257,22 @@ describe('onset markers', () => {
     expect(container.querySelectorAll('.chart-marker.injected line')).toHaveLength(1);
     expect(screen.queryByText(/referans üreticisiyle/)).toBeNull();
   });
+  it('judges model adequacy only when the twin differs from the model', async () => {
+    const record = reviewed();
+    record.generation = {
+      generator_version: 'dynamic-1.1',
+      scenario: 'fan_loss',
+      count: 120,
+      seed: 42,
+      start: record.request.window.samples[0]!.timestamp,
+      conditions: { workload: 'steady', baseline_load_kw: 4.2, ambient_c: 30, fan_response_s: 6 },
+      asset_id: 'synthetic-unit-01',
+    };
+    render(<ReportView record={record} />);
+    await openFold('Model değerlendirmesi');
+    expect(screen.queryByText('Öz-tutarlılık')).toBeNull();
+    expect(screen.getByText(/modelden farklıdır ve modele verilmez/)).toBeVisible();
+  });
 });
 
 describe('energy indicator', () => {
@@ -208,19 +301,21 @@ describe('energy indicator', () => {
     expect(summary.hours * 3600).toBe(1);
     expect(energySummary([sample(0, 4, 6, 50)])).toBeUndefined();
   });
-  it('shows the indicator with its assumptions', () => {
+  it('shows the indicator with its assumptions', async () => {
     render(<ReportView record={data.record} />);
     expect(screen.getByText('Enerji göstergesi')).toBeVisible();
+    await openFold('Enerji göstergesi');
     expect(screen.getByText(/COP 3/)).toBeVisible();
     expect(screen.getByText(/0,75 kW anma/)).toBeVisible();
   });
-  it('writes a falling cooling trend with a Turkish minus sign', () => {
+  it('writes a falling cooling trend with a Turkish minus sign', async () => {
     const samples = Array.from({ length: 9 }, (_, i) => sample(i, 4, i < 3 ? 8 : 6, 50));
     const record = {
       ...data.record,
       request: { ...data.record.request, window: { ...data.record.request.window, samples } },
     };
     render(<ReportView record={record} />);
+    await openFold('Enerji göstergesi');
     expect(screen.getByText(/^−%\d+$/)).toBeVisible();
     expect(screen.queryByText(/%-/)).toBeNull();
   });

@@ -77,8 +77,8 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
             limitations += (
                 ctx.simulation.limitation,
                 "Model hatası, nominal parametreli tek bölge modelinin ölçülen referans sıcaklığa göre "
-                "açık çevrim hatasıdır; sentetik tesisin parametreleri modelden farklıdır ve bu değer "
-                "saha doğruluğunu göstermez.",
+                "açık çevrim hatasıdır. Sentetik tesis modelle aynı denklemden üretildiyse bu değer "
+                "yalnızca öz-tutarlılıktır, doğrulama değildir; hiçbir durumda saha doğruluğunu göstermez.",
             )
         if ctx.simulation_validation and not ctx.simulation_validation.model_adequate:
             limitations += ("Model hata eşiğini aştı; what-if sonuçları yalnızca açıklayıcı örnektir.",)

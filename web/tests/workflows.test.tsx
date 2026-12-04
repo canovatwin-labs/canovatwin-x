@@ -228,6 +228,9 @@ describe('operator workflows', () => {
     expect(screen.queryByText('Planlı', { exact: true })).toBeNull();
     expect(screen.getByText('Kök neden analizcisi')).toBeVisible();
     expect(screen.getByText(/24 rol daha tanımlı/)).toBeVisible();
+    // Tool names are for engineers: folded under technical details, not on the card face.
+    expect(screen.getByText('check_sensor_quality', { exact: false })).not.toBeVisible();
+    expect(screen.getAllByText('Teknik ayrıntı').length).toBeGreaterThan(0);
   });
   it('retains typed reason on conflict, refreshes revision, and does not retry a write', async () => {
     const current = detailMocks();

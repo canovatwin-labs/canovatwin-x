@@ -1,8 +1,17 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { RecordAnalysis } from './api/types';
 import { Badge, Stat } from './components';
 import { ENERGY_ASSUMPTIONS, energySummary } from './energy';
-import { date, label, number, observationTitle, whatIfName } from './labels';
+import {
+  capitalize,
+  date,
+  joinClauses,
+  label,
+  number,
+  observationClauses,
+  observationTitle,
+  whatIfName,
+} from './labels';
 import { TelemetryChart, type ChartMarker } from './Telemetry';
 
 type Hypothesis = NonNullable<RecordAnalysis['result']['report']>['hypotheses'][number];
@@ -22,6 +31,30 @@ function EvidenceLinks({ ids, onSelect }: { ids: string[]; onSelect?: (id: strin
           )
         : 'Yok'}
     </span>
+  );
+}
+
+/**
+ * A secondary report section: folded on screen so the first view stays short,
+ * opened for printing so the PDF still carries every section.
+ */
+export function Fold({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count?: number;
+  children: ReactNode;
+}) {
+  return (
+    <details className="report-fold print-open">
+      <summary>
+        <h3>{title}</h3>
+        {count !== undefined && <span className="fold-count">{count}</span>}
+      </summary>
+      <div className="fold-body">{children}</div>
+    </details>
   );
 }
 
@@ -56,15 +89,26 @@ export function chartMarkers(record: RecordAnalysis): ChartMarker[] {
   return markers;
 }
 
-function whatHappened(record: RecordAnalysis) {
+/** One plain Turkish sentence for "Ne oldu?", not a list of labels. */
+export function whatHappened(record: RecordAnalysis) {
   const report = record.result.report!;
-  const titles = [...new Set(report.observations.map((item) => observationTitle(item.code)))];
   if (report.status === 'clear') return 'Bu zaman penceresinde anormallik bulunmadı.';
+  const clauses = [
+    ...new Set(
+      report.observations.map(
+        (item) =>
+          observationClauses[item.code] ?? observationTitle(item.code).toLocaleLowerCase('tr-TR'),
+      ),
+    ),
+  ];
   if (report.status === 'insufficient_data')
-    return `Veri kalitesi teşhis için yetersiz${titles.length ? `: ${titles.join(', ').toLocaleLowerCase('tr-TR')}` : ''}.`;
-  return titles.length
-    ? `${titles.slice(0, 3).join(', ')} saptandı.`
-    : 'Anormallik bulundu; ayrıntılar aşağıda.';
+    return clauses.length
+      ? `Teşhis için veri yeterli değil: ${joinClauses(clauses)}.`
+      : 'Teşhis için veri yeterli değil.';
+  if (!clauses.length) return 'Ölçümler normal çalışmadan ayrıştı; ayrıntılar aşağıda.';
+  const shown = clauses.slice(0, 3);
+  const rest = clauses.length - shown.length;
+  return `${capitalize(joinClauses(shown))}.${rest > 0 ? ` ${rest} gözlem daha aşağıda listelendi.` : ''}`;
 }
 
 /** Rounded model probabilities never read as certainty: 0.997 is "> %99", not "%100". */
@@ -162,8 +206,7 @@ export function EnergyIndicator({ record }: { record: RecordAnalysis }) {
       ? ((summary.lateCoolingKw - summary.earlyCoolingKw) / summary.earlyCoolingKw) * 100
       : undefined;
   return (
-    <section>
-      <h3>Enerji göstergesi</h3>
+    <Fold title="Enerji göstergesi">
       <div className="stats four">
         <Stat
           title="IT enerjisi"
@@ -195,7 +238,7 @@ export function EnergyIndicator({ record }: { record: RecordAnalysis }) {
         {number(ENERGY_ASSUMPTIONS.ratedFanKw, 2)} kW anma), kompresör gücü çekilen ısı / COP{' '}
         {ENERGY_ASSUMPTIONS.cop} varsayımıyla tahmin edilir.
       </p>
-    </section>
+    </Fold>
   );
 }
 
@@ -276,26 +319,6 @@ export function ReportView({
         interval={record.request.research?.expected_interval_s}
         markers={chartMarkers(record)}
       />
-      {report.observations.length > 0 && (
-        <section>
-          <h3>Gözlemler</h3>
-          <ul className="findings">
-            {report.observations.map((observation) => (
-              <li key={observation.code}>
-                <b>{observationTitle(observation.code)}</b>
-                <p>{observation.message}</p>
-                <details className="tech">
-                  <summary>Teknik ayrıntı</summary>
-                  <small>
-                    Kod <span className="mono">{observation.code}</span> · Kanıt:{' '}
-                    <EvidenceLinks ids={observation.evidence_ids} onSelect={onInspectEvidence} />
-                  </small>
-                </details>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       <section>
         <h3>Neden adayları</h3>
         {report.hypotheses.length ? (
@@ -366,12 +389,30 @@ export function ReportView({
           </p>
         )}
       </section>
+      {report.observations.length > 0 && (
+        <Fold title="Gözlemler" count={report.observations.length}>
+          <ul className="findings">
+            {report.observations.map((observation) => (
+              <li key={observation.code}>
+                <b>{observationTitle(observation.code)}</b>
+                <p>{observation.message}</p>
+                <details className="tech">
+                  <summary>Teknik ayrıntı</summary>
+                  <small>
+                    Kod <span className="mono">{observation.code}</span> · Kanıt:{' '}
+                    <EvidenceLinks ids={observation.evidence_ids} onSelect={onInspectEvidence} />
+                  </small>
+                </details>
+              </li>
+            ))}
+          </ul>
+        </Fold>
+      )}
       <EnergyIndicator record={record} />
       {research && (
         <>
           {research.model_mae_c != null && (
-            <section>
-              <h3>Model değerlendirmesi</h3>
+            <Fold title="Model değerlendirmesi">
               <div className="stats four">
                 <Stat
                   title="MAE"
@@ -394,22 +435,28 @@ export function ReportView({
                 />
                 <Stat
                   title="Model yeterliliği"
-                  value={research.model_adequate ? 'Uygun' : 'Sınırlı'}
-                  detail="MAE ≤ 0,5 °C ve RMSE ≤ 0,75 °C"
+                  value={
+                    modelNote ? 'Öz-tutarlılık' : research.model_adequate ? 'Uygun' : 'Sınırlı'
+                  }
+                  detail={
+                    modelNote
+                      ? 'Doğrulama değil: tesis modelle aynı denklemden'
+                      : 'MAE ≤ 0,5 °C ve RMSE ≤ 0,75 °C'
+                  }
                 />
               </div>
               <p className="hint">
                 Nominal parametreli tek bölge ısıl modeli, pencere boyunca açık çevrimde
-                çalıştırılıp ölçülen referans sıcaklıkla karşılaştırılır. Sentetik tesisin ısıl
-                kütlesi, kayıp katsayısı ve sayaç hataları modelden farklıdır ve modele verilmez.
+                çalıştırılıp ölçülen referans sıcaklıkla karşılaştırılır.
+                {!modelNote &&
+                  ' Sentetik tesisin ısıl kütlesi, kayıp katsayısı ve sayaç hataları modelden farklıdır ve modele verilmez.'}{' '}
                 Değerler saha doğruluğunu göstermez.
               </p>
               {modelNote && <p className="notice warn">{modelNote}</p>}
-            </section>
+            </Fold>
           )}
           {research.simulation_cases && research.simulation_cases.length > 0 && (
-            <section>
-              <h3>What-if hesapları</h3>
+            <Fold title="What-if hesapları" count={research.simulation_cases.length}>
               <p className="muted">
                 Varsayımsal, açık çevrim hesapları. Fiziksel ekipmana uygulanmaz.
               </p>
@@ -433,11 +480,10 @@ export function ReportView({
                   </tbody>
                 </table>
               </div>
-            </section>
+            </Fold>
           )}
           {research.missing_fields && research.missing_fields.length > 0 && (
-            <section>
-              <h3>Eksik veri analizi</h3>
+            <Fold title="Eksik veri analizi" count={research.missing_fields.length}>
               <ul>
                 {research.missing_fields.map((field) => (
                   <li key={field.sensor}>
@@ -446,11 +492,10 @@ export function ReportView({
                   </li>
                 ))}
               </ul>
-            </section>
+            </Fold>
           )}
           {research.document_hits && research.document_hits.length > 0 && (
-            <section>
-              <h3>Doküman kaynakları</h3>
+            <Fold title="Doküman kaynakları" count={research.document_hits.length}>
               <p className="muted">Sözcük tabanlı arama · Kaydedilmiş sürüm</p>
               {research.document_hits.map((hit, index) => (
                 <article className="source" key={`${hit.document_id}-${index}`}>
@@ -467,11 +512,10 @@ export function ReportView({
                   </details>
                 </article>
               ))}
-            </section>
+            </Fold>
           )}
           {research.historical_matches && research.historical_matches.length > 0 && (
-            <section>
-              <h3>Geçmiş eşleşmeleri</h3>
+            <Fold title="Geçmiş eşleşmeleri" count={research.historical_matches.length}>
               <p className="muted">Belirti benzerliği, doğrulanmış teşhis değildir.</p>
               {research.historical_matches.map((match) => (
                 <article className="review" key={match.run_id}>
@@ -485,7 +529,7 @@ export function ReportView({
                   </details>
                 </article>
               ))}
-            </section>
+            </Fold>
           )}
         </>
       )}

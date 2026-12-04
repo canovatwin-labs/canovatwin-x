@@ -1,14 +1,14 @@
 # CanovaTwin X — Güncel yetenek ve tamamlanma durumu
 
-**3 Aralık 2026 · Uygulama 0.20.0 / Motor 0.6.0 · Öğrenilmiş arıza imzası ve dış inceleme düzeltmeleri geliştirme dalı**
+**4 Aralık 2026 · Uygulama 0.20.1 / Motor 0.6.1 · Öğrenilmiş arıza imzası ve dış inceleme düzeltmeleri geliştirme dalı**
 
 Dış inceleme düzeltmeleri: model hatası artık analiz modelinin bilmediği tesise
-karşı ölçülür (`dynamic-1.1`, 0 °C öz-doğrulama kaldırıldı); üretilen veriler
+karşı ölçülür (`dynamic-1.1`); komut satırının referans üreteci ve `dynamic-1.0` modelle aynı denklemi kullandığından bu kayıtlar "öz-tutarlılık, doğrulama değil" olarak etiketlenir; üretilen veriler
 gelecek tarih taşımaz; arıza başlangıcı tahmin edilir ve grafikte işaretlenir;
 rapor "ne oldu / olası neden / ne kontrol edilmeli" özetiyle başlar ve PDF olarak
 kaydedilir; enerji göstergesi eklendi; tek komutla demo (`canovatwin-api demo`);
 panel yalnızca çalışan 12 uzmanı Türkçe adlarıyla gösterir. Eşik yöntemiyle
-karşılaştırmanın dürüst tartışması [EVALUATION.md](EVALUATION.md) içindedir.
+karşılaştırmanın dürüst tartışması [EVALUATION.md](EVALUATION.md), tek sayfalık tez sonucu [THESIS_CONCLUSION.md](THESIS_CONCLUSION.md) içindedir.
 
 Çalışan çıktı: yerel panel, API ve CLI üzerinden kullanılan, kalıcı geçmiş ve
 kanıtlı rapor üreten 12 uzmanlı çevrimdışı karar destek çekirdeği. Sprint 19 main üzerinde. Sprint 20 PR #48 ara dala birleştirildi; bu çalışma

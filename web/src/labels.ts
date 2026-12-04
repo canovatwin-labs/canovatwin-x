@@ -83,6 +83,47 @@ export const observationTitles: Record<string, string> = {
 };
 export const observationTitle = (code: string) => observationTitles[code] ?? 'Gözlem';
 
+/**
+ * The same findings as clauses of one Turkish sentence for the plain summary.
+ * Anomalies read in the past tense, data-quality findings in the present.
+ */
+export const observationClauses: Record<string, string> = {
+  TEMPERATURE_RISE: 'sıcaklık pencere boyunca yükseldi',
+  HIGH_TEMPERATURE: 'giriş sıcaklığı eşiğin üzerine çıktı',
+  SENSOR_DISAGREEMENT: 'aynı bölgedeki sıcaklık sensörleri birbirinden ayrıştı',
+  FAN_TRACKING: 'fan geri bildirimi komutu izlemedi',
+  LOW_AIRFLOW: 'hava debisi fan hızına göre düşük kaldı',
+  LOW_COOLING: 'soğutma gücü hava debisine göre düşük kaldı',
+  LOAD_INCREASE: 'IT yükü pencere başına göre arttı',
+  CONTROL_OSCILLATION: 'fan komutu tekrar tekrar yön değiştirdi',
+  FAULT_SIGNATURE: 'ölçüm örüntüsü normal çalışmadan ayrıştı',
+  HUMIDITY_HIGH: 'nem hedef aralığın üzerine çıktı',
+  HUMIDITY_LOW: 'nem hedef aralığın altına indi',
+  MISSING_SENSOR_VALUES: 'bazı sensör değerleri eksik',
+  STALE_STREAM: 'veri akışı durmuş görünüyor',
+  STREAM_GAPS: 'veri akışında boşluklar var',
+  QUALITY_MISSING_VALUES: 'bazı ölçümler eksik',
+  QUALITY_UNMEASURED_CHANNELS: 'kaynak bazı kanalları hiç ölçmüyor',
+  QUALITY_OUT_OF_RANGE_VALUES: 'bazı ölçümler fiziksel aralığın dışında',
+  QUALITY_AIR_TEMPERATURE_ORDER_VIOLATIONS: 'dönüş havası üfleme havasından soğuk görünüyor',
+  QUALITY_DUPLICATE_SAMPLE_IDS: 'aynı ölçüm kimliği tekrarlanıyor',
+  QUALITY_NON_INCREASING_TIMESTAMPS: 'zaman sırası bozuk',
+  QUALITY_MAX_GAP_S: 'ölçümler arasında boşluk var',
+  QUALITY_WINDOW_SPAN_S: 'inceleme penceresi çok uzun',
+  QUALITY_LATEST_AGE_S: 'son ölçüm güncel değil',
+};
+
+/** "a", "a ve b", "a, b ve c". */
+export function joinClauses(items: string[]) {
+  if (items.length < 2) return items.join('');
+  return `${items.slice(0, -1).join(', ')} ve ${items.at(-1)}`;
+}
+
+/** First letter upper-cased with Turkish rules (i → İ). */
+export function capitalize(text: string) {
+  return text ? text[0]!.toLocaleUpperCase('tr-TR') + text.slice(1) : text;
+}
+
 export const whatIfNames: Record<string, string> = {
   restore_load: 'Yük eski düzeyine inerse',
   restore_cooling: 'Soğutma kapasitesi geri gelirse',

@@ -6,7 +6,17 @@ import { date, number, scenarios } from './labels';
 import { TelemetryChart } from './Telemetry';
 import { workloadNames } from './Experiment';
 
-export function PlantSnapshot({ record }: { record: RecordAnalysis }) {
+/**
+ * Schematic of the last recorded sample. `inDetail` drops the time and sample count
+ * that the incident header above it already shows.
+ */
+export function PlantSnapshot({
+  record,
+  inDetail = false,
+}: {
+  record: RecordAnalysis;
+  inDetail?: boolean;
+}) {
   const samples = record.request.window.samples;
   const last = samples.at(-1)!;
   const age = Math.max(0, (Date.parse(record.request.as_of) - Date.parse(last.timestamp)) / 1000);
@@ -16,7 +26,9 @@ export function PlantSnapshot({ record }: { record: RecordAnalysis }) {
       <div className="snapshot-heading">
         <div>
           <span className="eyebrow">SANAL TESİS / TEK ISIL BÖLGE</span>
-          <p>Son kaydedilen ölçüm · {date(last.timestamp)}</p>
+          <p>
+            {inDetail ? 'Penceredeki son ölçüm' : `Son kaydedilen ölçüm · ${date(last.timestamp)}`}
+          </p>
         </div>
         <span className="badge neutral">Canlı bağlantı yok</span>
       </div>
@@ -60,7 +72,7 @@ export function PlantSnapshot({ record }: { record: RecordAnalysis }) {
         </article>
       </div>
       <div className="snapshot-meta">
-        <span>{samples.length} kayıtlı örnek · 1 sanal ekipman</span>
+        {!inDetail && <span>{samples.length} kayıtlı örnek · 1 sanal ekipman</span>}
         {generation ? (
           <span>
             {workloadNames[generation.conditions.workload]} · Tohum {generation.seed} ·{' '}
