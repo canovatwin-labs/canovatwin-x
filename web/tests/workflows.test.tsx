@@ -332,3 +332,55 @@ describe('operator workflows', () => {
     expect(screen.getByRole('tab', { name: 'Geçmiş' })).toHaveFocus();
   });
 });
+
+describe('incident detail first screen', () => {
+  const id = data.incident.incident_id;
+  it('puts the summary above the tabs and keeps it on every tab', async () => {
+    render(<IncidentDetail session={detailMocks()} id={id} />);
+    const brief = await screen.findByRole('region', { name: 'Özet' });
+    expect(
+      brief.compareDocumentPosition(screen.getByRole('tablist')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole('tab', { name: 'Telemetri' }));
+    expect(screen.getAllByRole('region', { name: 'Özet' })).toHaveLength(1);
+    expect(screen.getByRole('region', { name: 'Özet' })).toBeVisible();
+  });
+  it('says "review required" once and keeps the header to one line of facts', async () => {
+    render(<IncidentDetail session={detailMocks()} id={id} />);
+    await screen.findByRole('region', { name: 'Özet' });
+    expect(screen.getAllByText('İnceleme gerekli')).toHaveLength(1);
+    expect(screen.queryByText('İnsan incelemesi gerekli')).toBeNull();
+    expect(screen.queryByText('Analiz sonucu')).toBeNull();
+    const line = screen.getByRole('region', { name: 'Olay bilgisi' });
+    expect(within(line).getByText('Açık')).toBeVisible();
+    expect(
+      within(line).getByText(new RegExp(`${data.record.request.window.samples.length} ölçüm`)),
+    ).toBeVisible();
+  });
+  it('shows the virtual plant in the telemetry tab, not above the report', async () => {
+    render(<IncidentDetail session={detailMocks()} id={id} />);
+    await screen.findByRole('region', { name: 'Özet' });
+    expect(screen.queryByText('Penceredeki son ölçüm')).toBeNull();
+    await userEvent.click(screen.getByRole('tab', { name: 'Telemetri' }));
+    expect(screen.getByText('Penceredeki son ölçüm')).toBeVisible();
+  });
+  it('prints the whole report, folds open, even from another tab', async () => {
+    const { container } = render(<IncidentDetail session={detailMocks()} id={id} />);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Telemetri' }));
+    let openWhilePrinting: boolean[] = [];
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {
+      window.dispatchEvent(new Event('beforeprint'));
+      openWhilePrinting = [
+        ...container.querySelectorAll<HTMLDetailsElement>('details.print-open'),
+      ].map((item) => item.open);
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'PDF olarak kaydet' }));
+    expect(print).toHaveBeenCalledOnce();
+    expect(screen.getByRole('tab', { name: 'Rapor' })).toHaveAttribute('aria-selected', 'true');
+    expect(openWhilePrinting.length).toBeGreaterThanOrEqual(5);
+    expect(openWhilePrinting.every(Boolean)).toBe(true);
+    window.dispatchEvent(new Event('afterprint'));
+    const folds = [...container.querySelectorAll<HTMLDetailsElement>('details.print-open')];
+    expect(folds.every((item) => !item.open)).toBe(true);
+  });
+});

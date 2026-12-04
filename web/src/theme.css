@@ -299,25 +299,6 @@ tr:hover td {
 .help {
   border-color: var(--line);
 }
-.ops-kpis {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px;
-  margin: 24px 0;
-}
-.ops-kpis .stat {
-  position: relative;
-  overflow: hidden;
-}
-.ops-kpis .stat:before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 22px;
-  width: 32px;
-  height: 2px;
-  background: var(--cyan);
-}
 .ops-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
@@ -552,9 +533,6 @@ tr:hover td {
   .ops-grid {
     grid-template-columns: 1fr;
   }
-  .ops-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 @media (max-width: 760px) {
   .app-shell {
@@ -565,12 +543,6 @@ tr:hover td {
   }
   .fleet-map {
     grid-template-columns: 1fr;
-  }
-  .ops-kpis {
-    gap: 10px;
-  }
-  .ops-kpis .stat {
-    padding: 16px;
   }
   .ops-distribution {
     min-height: 190px;
@@ -837,7 +809,6 @@ tr:hover td {
 }
 
 /* Dark surface for stat and planned-agent cards. */
-.incident-header .stat,
 .queue-stats .stat,
 .agent-card.planned {
   background: #0d1626;
@@ -845,9 +816,6 @@ tr:hover td {
 }
 .stats.four {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.stats.two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 /* Secondary report sections: folded on screen, opened for printing. */
@@ -1073,7 +1041,7 @@ details.limitations > summary {
   .run-bar,
   .back-link,
   .page-heading,
-  .incident-header .actions,
+  .incident-line,
   .detail-snapshot,
   .no-print,
   .notice.neutral,
@@ -1095,8 +1063,7 @@ details.limitations > summary {
   .tab-panel,
   .result-brief,
   .stat,
-  .hypotheses article,
-  .incident-header .stat {
+  .hypotheses article {
     background: #ffffff !important;
     color: #111827 !important;
     border-color: #c7ced9 !important;
@@ -1168,5 +1135,89 @@ details.tech > summary {
   .experiment-details summary,
   .stream-stages b {
     color: #000;
+  }
+}
+
+/* Incident detail: one thin line of facts, with the run controls in the page heading,
+   so the summary fits the first screen. */
+.incident-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.line-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.line-facts a {
+  font-weight: 600;
+}
+.line-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.page-heading .run-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.page-heading .run-bar .inline-label {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.page-heading .run-bar select {
+  width: auto;
+  max-width: 14rem;
+  min-height: 36px;
+  padding: 4px 8px;
+}
+.page-heading .run-bar button,
+.page-heading .run-bar .button {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.incident-line ~ .result-brief {
+  margin-bottom: 16px;
+}
+@media (max-width: 760px) {
+  .page-heading .run-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+  }
+  .page-heading .run-bar .inline-label {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+  .page-heading .run-bar select {
+    width: 100%;
+    max-width: none;
+  }
+  .page-heading .run-bar button,
+  .page-heading .run-bar .button {
+    min-height: 44px;
   }
 }

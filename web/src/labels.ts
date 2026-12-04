@@ -135,6 +135,13 @@ export const date = (value: string) =>
   new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'medium' }).format(
     new Date(value),
   );
+/** "4.12.2026 21:18:34 — 21:24:23": the end date is left out when it is the same day. */
+export function timeRange(start: string, end: string) {
+  const day = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short' });
+  const time = new Intl.DateTimeFormat('tr-TR', { timeStyle: 'medium' });
+  const sameDay = day.format(new Date(start)) === day.format(new Date(end));
+  return `${date(start)} — ${sameDay ? time.format(new Date(end)) : date(end)}`;
+}
 export const number = (value: number | null | undefined, digits = 2) =>
   value == null ? '—' : value.toLocaleString('tr-TR', { maximumFractionDigits: digits });
 export const scenarios = [
