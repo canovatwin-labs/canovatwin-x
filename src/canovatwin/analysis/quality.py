@@ -27,6 +27,35 @@ UNCHANGED_SENSORS = (
     ("inlet_c", "reference_inlet_c", "Giriş sıcaklık sensörü", "referans sensör"),
     ("reference_inlet_c", "inlet_c", "Referans sıcaklık sensörü", "giriş sensörü"),
 )
+# Rounded readings differ by float noise (0.30000000000000004); it must not decide a check.
+STEP_TOLERANCE_C = 1e-6
+
+
+def temperature_step_c(samples, fields=("inlet_c", "reference_inlet_c")) -> float:
+    """The data's measurement step: the smallest change between consecutive readings.
+
+    A 0.5 °C sensor only ever changes in 0.5 °C steps; continuous readings give a step
+    near zero. With two sensors the coarser one counts.
+    """
+    steps = []
+    for field in fields:
+        values = [v for s in samples if (v := getattr(s, field)) is not None]
+        changes = [abs(b - a) for a, b in pairwise(values) if abs(b - a) > STEP_TOLERANCE_C]
+        if changes:
+            steps.append(min(changes))
+    return max(steps, default=0.0)
+
+
+def companion_change_c(policy, step_c: float | None) -> float:
+    """How far the companion must move before an unchanged sensor counts as frozen.
+
+    A sensor that repeats one reading may still have moved by up to one step, and the
+    companion's own reading hides up to one step. Asking the companion for three steps
+    leaves at least one step of real movement the repeating sensor did not show.
+    """
+    if policy.unchanged_step_factor is None or step_c is None:
+        return policy.unchanged_companion_c
+    return max(policy.unchanged_companion_c, policy.unchanged_step_factor * step_c)
 
 
 def unchanged_s(samples, field: str, companion: str, min_change_c: float) -> float:
@@ -47,6 +76,18 @@ def unchanged_s(samples, field: str, companion: str, min_change_c: float) -> flo
         if value is not None:
             run.append(sample)
     return longest
+
+
+def unchanged_metrics(samples, policy) -> dict[str, tuple[float, str]]:
+    """Frozen-sensor metrics: each sensor's longest unchanged span and the data's step."""
+    step = None if policy.unchanged_step_factor is None else temperature_step_c(samples)
+    # Engine 0.7.0 compared against the fixed change exactly; its replays keep that.
+    limit = companion_change_c(policy, step) - (0.0 if step is None else STEP_TOLERANCE_C)
+    metrics = {
+        f"{field.removesuffix('_c')}_unchanged_s": (unchanged_s(samples, field, companion, limit), "s")
+        for field, companion, *_ in UNCHANGED_SENSORS
+    }
+    return metrics if step is None else metrics | {"temperature_step_c": (step, "degC")}
 
 
 def measured_channels(ctx: AnalysisContext) -> tuple[str, ...]:
@@ -70,14 +111,8 @@ def quality_metrics(ctx: AnalysisContext) -> dict[str, tuple[float, str]]:
     )
     declared = {"unmeasured_channels": (float(len(window.unmeasured)), "count")} if window.unmeasured else {}
     p = ctx.policy
-    unchanged = {
-        f"{field.removesuffix('_c')}_unchanged_s": (
-            unchanged_s(samples, field, companion, p.unchanged_companion_c),
-            "s",
-        )
-        for field, companion, *_ in UNCHANGED_SENSORS
-        if p.max_unchanged_s is not None and field in measured and companion in measured
-    }
+    both = {"inlet_c", "reference_inlet_c"} <= set(measured)
+    unchanged = unchanged_metrics(samples, p) if p.max_unchanged_s is not None and both else {}
     return {
         "missing_values": (float(missing), "count"),
         "out_of_range_values": (float(invalid), "count"),
@@ -138,17 +173,23 @@ def check_quality(ctx: AnalysisContext) -> QualityResult:
                 "bu bir sensör kaybı değil, teşhis kapsamı dışında.",
             ),
         )
+    step = metrics.get("temperature_step_c", (None,))[0]
+    limit = companion_change_c(p, step)
+    change = _decimal(limit)
+    if limit > p.unchanged_companion_c:
+        change += f" °C (ölçüm adımının {p.unchanged_step_factor:g} katı)"
+    else:
+        change += " °C"
     for field, _, sensor, companion in UNCHANGED_SENSORS:
         metric = f"{field.removesuffix('_c')}_unchanged_s"
         if metric in metrics:
             seconds = metrics[metric][0]
-            change = f"{p.unchanged_companion_c:g}".replace(".", ",")
             checks += (
                 (
                     metric,
                     seconds >= p.max_unchanged_s,
                     f"{sensor} {seconds:.0f} s boyunca hiç değişmedi; aynı sürede {companion} en az "
-                    f"{change} °C değişti. Sensör donmuş olabilir.",
+                    f"{change} değişti. Sensör donmuş olabilir.",
                 ),
             )
     issues = tuple(
@@ -157,3 +198,8 @@ def check_quality(ctx: AnalysisContext) -> QualityResult:
         if failed
     )
     return QualityResult(usable=not issues, issues=issues, evidence=evidence)
+
+
+def _decimal(value: float) -> str:
+    """0.5 → "0,5"; float noise such as 1.5000000000000002 is not printed."""
+    return f"{round(value, 3):g}".replace(".", ",")

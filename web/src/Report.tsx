@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { RecordAnalysis } from './api/types';
 import { Badge, Stat } from './components';
 import { ENERGY_ASSUMPTIONS, energySummary } from './energy';
@@ -173,6 +173,32 @@ export function groupMatches(matches: HistoricalMatch[]) {
 }
 
 /** Fan loss and fan command/feedback mismatch look alike in passive measurements. */
+/** Printed pages include the notes that stay folded on screen. */
+function usePrintOpen(container: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const folded: HTMLDetailsElement[] = [];
+    const open = () => {
+      container.current
+        ?.querySelectorAll<HTMLDetailsElement>('details.print-open')
+        .forEach((item) => {
+          if (!item.open) {
+            item.open = true;
+            folded.push(item);
+          }
+        });
+    };
+    const restore = () => {
+      folded.splice(0).forEach((item) => (item.open = false));
+    };
+    window.addEventListener('beforeprint', open);
+    window.addEventListener('afterprint', restore);
+    return () => {
+      window.removeEventListener('beforeprint', open);
+      window.removeEventListener('afterprint', restore);
+    };
+  }, [container]);
+}
+
 const FAN_PAIR = new Set(['FAULT_F01', 'FAULT_F07']);
 /** Same text as the engine's fan pair test (analysis/checks.py, FAN_PAIR_TEST). */
 export const FAN_PAIR_TEST =
@@ -196,8 +222,14 @@ export function ResultBrief({
   // The pair test is shown in the fan note; the check list keeps the other checks.
   const checks = (report.next_checks ?? []).filter((check) => !fanPair || check !== FAN_PAIR_TEST);
   const capacity = report.observations.find((item) => item.code === 'COOLING_CAPACITY_LIMIT');
+  const section = useRef<HTMLElement>(null);
+  usePrintOpen(section);
   return (
-    <section className={`result-brief ${report.status}`} aria-labelledby="brief-title">
+    <section
+      ref={section}
+      className={`result-brief ${report.status}`}
+      aria-labelledby="brief-title"
+    >
       <div className="section-heading">
         <h2 id="brief-title">Özet</h2>
         <div className="actions">
@@ -253,13 +285,19 @@ export function ResultBrief({
             </p>
           )}
           {fanPair && (
-            <p className="pair-note" role="note">
-              <strong>
-                Fan performans kaybı ile fan komutu/geri bildirim uyumsuzluğu karışabilir.
-              </strong>{' '}
-              Sentetik testte bu iki arıza yaklaşık %81 doğrulukla ayrıldı; yüksek model olasılığı
-              kesinlik değildir. Ayırt edici kontrol: {FAN_PAIR_TEST}
-            </p>
+            <div className="pair-note" role="note">
+              <p>
+                <strong>Fan kaybı ile fan komutu/geri bildirim uyumsuzluğu karışabilir.</strong>{' '}
+                Ayırt etmek için fan komutunu kısa süre değiştirip geri bildirimi izleyin.
+              </p>
+              <details className="print-open">
+                <summary>Ayrıntı</summary>
+                <p>
+                  Sentetik testte bu iki arıza yaklaşık %81 doğrulukla ayrıldı; yüksek model
+                  olasılığı kesinlik değildir. {FAN_PAIR_TEST}
+                </p>
+              </details>
+            </div>
           )}
         </div>
         <div>
@@ -355,29 +393,7 @@ export function ReportView({
   const report = result.report;
   const research = report?.research;
   const container = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // Printed reports include the notes that stay folded on screen.
-    const folded: HTMLDetailsElement[] = [];
-    const open = () => {
-      container.current
-        ?.querySelectorAll<HTMLDetailsElement>('details.print-open')
-        .forEach((item) => {
-          if (!item.open) {
-            item.open = true;
-            folded.push(item);
-          }
-        });
-    };
-    const restore = () => {
-      folded.splice(0).forEach((item) => (item.open = false));
-    };
-    window.addEventListener('beforeprint', open);
-    window.addEventListener('afterprint', restore);
-    return () => {
-      window.removeEventListener('beforeprint', open);
-      window.removeEventListener('afterprint', restore);
-    };
-  }, []);
+  usePrintOpen(container);
   if (!report)
     return (
       <div className="notice danger" role="alert">

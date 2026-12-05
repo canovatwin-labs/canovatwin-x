@@ -1,6 +1,6 @@
 # Tez için sonuç
 
-5 Aralık 2026 · Motor 0.7.0 · Sınıflandırıcı `fault-signature-v2`
+5 Aralık 2026 · Motor 0.8.0 · Sınıflandırıcı `fault-signature-v2`
 
 CanovaTwin X, veri merkezi soğutmasındaki arızalar için çok uzmanlı, kanıt izli bir
 inceleme akışıdır. Bütün eğitim ve testler **dijital ikizle üretilmiş sentetik veriyle**
@@ -58,7 +58,7 @@ Fan kaybı çoğu zaman aday listesinde hiç yer almadığı için rapordaki ay�
 isabetin yaklaşık %81 olduğunu ve ayırt edici kontrolü yazar. Bu bir doğruluk
 düzeltmesi değildir; sınıflandırıcı yeniden eğitilmedi.
 
-## 3. Dış incelemenin diğer bulguları (motor 0.7.0)
+## 3. Dış incelemenin diğer bulguları (motor 0.7.0 ve 0.8.0)
 
 Bütün sayılar `scripts/experiments/review_conditions.py` ile yeniden üretilir (sentetik
 veri, varsayılan koşul, 360 örnek).
@@ -93,9 +93,48 @@ tepkisi 1–20 s, gürültü 0 ve 0,04 °C; 600 örnek) yanlış alarm ölçüle
   kalır, 0,25 °C şartında 0/884.
 
 Kuralla incelemenin denemesi giriş ve referans sensörü için 20/20 "veri yetersiz" verir.
-Sınırlar: bölge sıcaklığı hiç değişmiyorsa donmuş sensör ayırt edilemez (gösterdiği
-değer o zaman doğrudur); eşik 0,1 °C veya daha ince çözünürlük için seçildi, 0,2 °C'lik
-sensörlerde yanlış alarm verir.
+Bölge sıcaklığı hiç değişmiyorsa donmuş sensör ayırt edilemez; gösterdiği değer o zaman
+doğrudur.
+
+**Kaba sensör çözünürlüğü (motor 0.8.0).** İkinci dış inceleme, sabit 0,25 °C şartının
+kaba sensörlerde yanlış alarm verdiğini bildirdi. Deneme: normal senaryoda giriş ve
+referans sıcaklığı yuvarlandı; üç iş yükü × 4,2 ve 7 kW × 20 tohum, 360 örnek (120
+pencere, "inceleme ızgarası"). Motor 0.7.0'da 0,5 °C çözünürlükte koşula göre 6/20 ile
+20/20 arası, 1 °C'de 0/20 ile 20/20 arası "veri yetersiz" çıktı. İnceleme 0,5 °C için
+7–20/20 bildirmişti; burada en düşük değer 6/20 çıktı.
+
+Motor 0.8.0'da diğer sensörden istenen değişim verinin ölçüm adımına bağlıdır. Ölçüm
+adımı, penceredeki ardışık iki okuma arasındaki en küçük değişimdir; iki sensörden kaba
+olanı sayılır. Şart: diğer sensör en az 0,25 °C **ve** en az 3 ölçüm adımı değişmiş
+olmalı. Gerekçe: aynı değeri tekrarlayan sensör bir adıma kadar hareketi gizleyebilir,
+diğer sensörün kendi okuması da bir adım gizler; üç adım, tekrarlayan sensörün
+göstermediği en az bir tam adımlık gerçek hareket bırakır. Ham sentetik veride ölçüm
+adımı sıfıra yakındır, kural motor 0.7.0 ile aynı çalışır.
+
+Yanlış alarm ve gerçek donmayı yakalama (donma: sensör 30. örnekten sonra sabit, aynı
+120 pencere; yanlış alarm ayrıca 884 normal pencerede):
+
+| Çözünürlük | Kural | Yanlış alarm (120) | Yanlış alarm (884) | Donma yakalandı: giriş / referans (120) |
+|---|---|---|---|---|
+| Ham | 0.7.0 ve 0.8.0 | 0 | 0 | 104 / 103 |
+| 0,1 °C | 0.7.0 ve 0.8.0 | 0 | 0 | 106 / 106 |
+| 0,5 °C | 0.7.0 (sabit 0,25 °C) | 93 | 805 | 100 / 99 |
+| 0,5 °C | 2 adım (seçilmedi) | 20 | 267 | 70 / 69 |
+| 0,5 °C | **0.8.0 (3 adım)** | **0** | **0** | **54 / 45** |
+| 1 °C | 0.7.0 (sabit 0,25 °C) | 80 | 769 | 80 / 80 |
+| 1 °C | 2 adım (seçilmedi) | 19 | 119 | 45 / 27 |
+| 1 °C | **0.8.0 (3 adım)** | **0** | **0** | **15 / 1** |
+
+İki adım yanlış alarmı bitirmedi; üç adım iki kümede de 0 yanlış alarm verdi ve
+seçildi. Bedeli açıktır: kaba sensörde gerçek donma daha az yakalanır. 1 °C
+çözünürlükte oda 6 dakikada nadiren 3 °C değişir; donma 120 pencerenin giriş sensöründe
+15'inde, referans sensöründe 1'inde yakalandı. İnceleme ızgarası rapor olarak yeniden
+çalıştırıldığında motor 0.8.0'da 0,5 ve 1 °C'de hiçbir koşulda "veri yetersiz" çıkmaz.
+
+Bu denemede ayrıca görülen ve bu sürümde değiştirilmeyen bir etki: kaba çözünürlükte
+sıcaklık artışı kuralı da yuvarlamadan etkilenir. 7 kW'ta adaysız "inceleme gerekli"
+ham veride sabit ve döngüsel yükte 0/20 iken, 0,5 °C'de 7/20 ve 1/20, 1 °C'de 15/20 ve
+19/20 çıkar. Toplu iş yükünde ham veride de 19/20'dir; bunu kapasite notu açıklar.
 
 **Kapasite sınırında yük.** İncelemenin 8 kW döngüsel yükte 15/20 "inceleme gerekli,
 neden yok" sonucu aynen üretildi. Normal senaryoda üç iş yükü × 5–8 kW (yedi düzey) × 20
@@ -106,8 +145,11 @@ adımını ekler. Gözlem kendi başına alarm üretmez, yalnız bulunmuş bir a
 açıklar; bu yüzden hiçbir pencerenin durumu değişmedi.
 
 **Değişmeyenler ve eski kayıtlar.** 22 vakalık uçtan uca değerlendirmenin bütün vaka
-sonuçları motor 0.6.1 ile aynıdır; yalnız süreler değişti. Motor 0.6.1 kayıtları bu iki
-kural kapalı olarak yeniden oynatılır ve birebir aynı sonucu verir.
+sonuçları motor 0.6.1, 0.7.0 ve 0.8.0'da aynıdır; yalnız süreler değişti. Fan, sapma ve
+kapasite ölçümleri de 0.8.0'da aynıdır. Eski kayıtlar, sonradan eklenen kurallar kapalı
+olarak yeniden oynatılır ve birebir aynı sonucu verir: motor 0.6.1 kayıtları üç kural
+kapalı, motor 0.7.0 kayıtları ölçüm adımı kuralı kapalı (iki gerçek 0.6.1 ve bir gerçek
+0.7.0 kaydıyla test edildi).
 
 ## 4. Gerçek bina verisi: 44 arızalı günün 0'ında teşhis
 
@@ -127,7 +169,7 @@ CC BY 4.0). Veri, dört gerçek klima santrali ve çatı tipi ünitesinden 62 g�
 - Betimsel kontrol: soğutmayı kesen arıza (vana tam kapalı) sıcaklıkta açıkça görünür.
   Kontrolörün telafi ettiği arızalar (kaçak, damper sıkışması) neredeyse iz bırakmaz.
 - Sınıflandırıcı yalnız simülasyon verisiyle eğitildi. Bu sonuç tezin son aşamasında
-  düzeltilmeye çalışılmadı; tezin sınırıdır (bkz. bölüm 6).
+  düzeltilmeye çalışılmadı; tezin sınırıdır (bkz. bölüm 6 ve 7).
 
 ## 5. Savunulabilir ve savunulamaz iddialar
 
@@ -149,10 +191,33 @@ Savunulamaz:
   ayrışan `dynamic-1.1` 0,096 °C (en düşük 0,025, en yüksek 0,213). Ölçüm:
   `scripts/experiments/model_error_by_generator.py`. Hiçbiri saha hatası değildir.
 - "Sistem küçük sensör sapmalarını yakalar." 0,5 °C sapma 0/20 yakalandı (bölüm 3).
+- "Sistem donmuş sensörü yakalar." Yalnız giriş ve referans sıcaklık sensöründe, yalnız
+  bölge sıcaklığı değişirken; 1 °C çözünürlükte 120 donmanın 15'i ve 1'i (bölüm 3).
 - "Fan kaybı yüksek olasılıkla gösterildiyse kesindir." Zor koşulda ve geç başlayan
   arızada fan kaybı çoğunlukla fan uyumsuzluğu sanıldı (bölüm 2).
 
-## 6. Sahaya geçmek için gerekenler
+## 6. Modelin ve kapsamın sınırları
+
+Bunlar bu turda düzeltilmeye çalışılmadı; tezde sınır olarak yazılır.
+
+1. **Yalnız simülasyonla eğitildi.** Sınıflandırıcı dijital ikizin ürettiği veriyle
+   eğitildi ve test edildi. Halka açık gerçek bina verisinde 44 arızalı günün hiçbirinde
+   teşhis üretilmedi (bölüm 4). Gerçek tesisteki doğruluk ölçülmedi.
+2. **Fan kaybı ile fan uyumsuzluğu karışabilir.** Sentetik testte iki sınıf yaklaşık
+   %81 ayrılır; zor koşulda ve geç başlayan arızada fan kaybı çoğunlukla uyumsuzluk
+   sanılır (bölüm 2). Panel ikisinin karışabileceğini ve ayırt edici fan testini yazar.
+3. **0,5 °C sensör sapması yakalanmaz, 1 °C yakalanır.** 0,3 ve 0,5 °C: 0/20; 1 °C:
+   20/20 (bölüm 3).
+4. **Donma kontrolü yalnız iki sıcaklık sensöründe.** Giriş ve referans sıcaklık
+   sensörü birbirine karşı denetlenir. Fan geri bildirimi, hava debisi, soğutma gücü,
+   IT yükü, nem, üfleme, dönüş ve ortam sıcaklığı donarsa uyarı verilmez. Kaba
+   çözünürlükte iki sıcaklık sensörünün donması da daha az yakalanır (bölüm 3).
+5. **Panelden kendi ölçüm dosyanız (CSV) yüklenemez.** Panel yalnız dijital ikiz
+   senaryoları üretir. Komut satırındaki `canovatwin-dataset`, bildirim dosyasıyla
+   (manifest) tanımlanan bir CSV'yi doğrular ve keşif amaçlı inceleyebilir; panelde bu
+   yol yoktur. Panelden yükleme gelecek çalışmadır.
+
+## 7. Sahaya geçmek ve gelecek çalışma
 
 1. Hedef tesisin kendi kanalları: en azından IT yükü, fan komutu ve fan geri bildirimi,
    soğutma gücü ve bağımsız bir referans sıcaklık sensörü.
@@ -160,3 +225,4 @@ Savunulamaz:
    test kümesinde hedef tutmayan model kurulmaz ([LEARNING.md](LEARNING.md)).
 3. Normal işletimde saatlik yanlış alarm ve başlangıç anı tahmin hatasının sahada
    ölçülmesi.
+4. Panelden ölçüm dosyası yükleme ve donma kontrolünün diğer kanallara genişletilmesi.

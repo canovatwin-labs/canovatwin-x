@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.22.0 — Kapanış turu: kaba sensörde donma kuralı, sade olay listesi (motor 0.8.0)
+
+İkinci dış incelemenin bütün maddeleri önce yeniden üretildi; sayılar
+[THESIS_CONCLUSION.md](docs/THESIS_CONCLUSION.md) bölüm 3 ve 6'da,
+`scripts/experiments/review_conditions.py` ile yeniden üretilir.
+
+- **Motor 0.8.0 — donma kuralı kaba sensörde yanlış alarm vermez.** Motor 0.7.0,
+  sıcaklıkları 0,5 °C'ye yuvarlanmış normal pencerelerde koşula göre 6/20 ile 20/20,
+  1 °C'de 0/20 ile 20/20 "veri yetersiz" veriyordu. Artık diğer sensörden istenen değişim
+  en az 0,25 °C ve verideki ölçüm adımının en az 3 katıdır. 0,1 / 0,5 / 1 °C'de yanlış
+  alarm 120 ve 884 normal pencerede 0'dır. Bedeli: kaba sensörde gerçek donma daha az
+  yakalanır (0,5 °C'de giriş 54/120, referans 45/120; 1 °C'de 15/120 ve 1/120). Ham
+  veride ve 0,1 °C'de sonuçlar değişmedi. 2 adım denendi, yanlış alarmı bitirmedi.
+- **Eski kayıtlar aynen yeniden oynatılır.** Yeni şart politikada kapatılabilir bir
+  alandır ve olay kimliğine katılmaz. Motor 0.7.0 kayıtları bu şart kapalıyken, 0.6.1
+  kayıtları ayrıca donma ve kapasite kuralları kapalıyken birebir aynı sonucu verir
+  (gerçek bir 0.7.0 kaydıyla test edildi). 22 vakalık değerlendirmenin bütün vaka
+  sonuçları ve fan, sapma, kapasite ölçümleri değişmedi.
+- **Eksik veri cümlesi tek kez.** "Bazı ölçümler eksik ve bazı sensör değerleri eksik"
+  yerine "bazı sensör ölçümleri eksik".
+- **Olay incelemeleri kuyrukla açılır.** Tablo 1.471. pikselden 352. piksele çıktı
+  (1366 px genişlik, temiz demo): üstteki tesis görünümü, iki grafik ve üç sayaç kartı kaldırıldı; sayılar kuyruk
+  başlığında tek satırdır. Tesis görünümü ve grafikler olay ayrıntısında kalır.
+- **Fan uyarısı iki kısa cümle.** "İkisi karışabilir" ve ayırt edici kontrol; %81 ve
+  fan adım testinin tamamı "Ayrıntı" altında kapalı, PDF'te açık.
+- **Akış laboratuvarı kayıpsız aktarımla açılır.** Gecikme ve tekrar profilinde normal
+  senaryo 20 tohumun 19'unda "veri yetersiz" veriyordu; kayıpsız aktarımda 20/20
+  "belirti yok". Gecikmeli profil seçenek olarak kaldı.
+- **Model sınırları tezde.** Yalnız simülasyonla eğitim (gerçek bina verisinde 0/44),
+  fan kaybı–uyumsuzluk karışması, 0,5 °C sapma, yalnız iki sensörde donma kontrolü ve
+  panelden CSV yüklenememesi bölüm 6'da sınır olarak yazıldı. Kaba çözünürlükte sıcaklık
+  artışı kuralının da etkilendiği (7 kW'ta adaysız inceleme) ölçüldü ve yazıldı;
+  değiştirilmedi.
+- `docs/demo.md` temiz kurulumda yeniden doğrulandı; eski demo kayıtlarını kenara alan
+  adım eklendi.
+
 ## 0.21.0 — Donmuş sensör, kapasite sınırı ve dürüst fan uyarısı (motor 0.7.0)
 
 Dış incelemenin bütün bulguları önce yeniden üretildi; sayılar ve yöntem

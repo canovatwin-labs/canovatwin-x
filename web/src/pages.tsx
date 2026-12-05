@@ -2,11 +2,10 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ApiClient } from './api/client';
 import type { Schema } from './api/types';
 import type { Session } from './App';
-import { Badge, Empty, ErrorNotice, Loading, PageHeading, Pager, Stat } from './components';
+import { Badge, Empty, ErrorNotice, Loading, PageHeading, Pager } from './components';
 import { useLoad } from './hooks';
 import { agentName, date, groups, likelyCause, scenarios } from './labels';
 import { ConditionsForm, ExperimentGuide, defaultConditions } from './Experiment';
-import { LatestRunPreview } from './Overview';
 import { AssetSelector } from './Assets';
 
 export function IncidentList({ api }: { api: ApiClient }) {
@@ -30,38 +29,24 @@ export function IncidentList({ api }: { api: ApiClient }) {
       >
         Kaydedilen analizleri ve inceleme durumlarını izleyin.
       </PageHeading>
-      {data && !loading && error === undefined && (
-        <>
-          <div className="stats queue-stats">
-            <Stat
-              title="Görüntülenen kayıt"
-              value={data.items.length}
-              detail={`Sayfa ${offset / 10 + 1} · Seçili filtre`}
-            />
-            <Stat
-              title="İnceleme bekleyen"
-              value={data.items.filter((i) => i.status !== 'closed').length}
-              detail="Bu sayfadaki açık ve incelenen olaylar"
-            />
-            <Stat
-              title="Dikkat gerektiren"
-              value={
-                data.items.filter(
-                  (i) =>
-                    i.latest_report_status !== 'clear' || i.latest_analysis_status === 'blocked',
-                ).length
-              }
-              detail="Bu sayfadaki son rapor ve engellenen çalışmalar"
-            />
-          </div>
-          {data.items[0] && <LatestRunPreview api={api} runId={data.items[0].latest_run_id} />}
-        </>
-      )}
       <section className="card">
         <div className="section-heading">
           <div>
             <h2>İnceleme kuyruğu</h2>
             <p className="muted">İnceleme durumu ile analiz sonucu ayrı gösterilir.</p>
+            {data && !loading && error === undefined && (
+              <small className="muted queue-counts">
+                Bu sayfada {data.items.length} olay ·{' '}
+                {data.items.filter((i) => i.status !== 'closed').length} inceleme bekliyor ·{' '}
+                {
+                  data.items.filter(
+                    (i) =>
+                      i.latest_report_status !== 'clear' || i.latest_analysis_status === 'blocked',
+                  ).length
+                }{' '}
+                dikkat gerektiriyor
+              </small>
+            )}
           </div>
           <div className="actions">
             <label className="inline-label">

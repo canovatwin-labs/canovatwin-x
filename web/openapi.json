@@ -1491,7 +1491,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.21.0",
+            "default": "0.22.0",
             "title": "Application Version",
             "type": "string"
           },
@@ -2307,6 +2307,19 @@
             "exclusiveMinimum": 0,
             "title": "Unchanged Companion C",
             "type": "number"
+          },
+          "unchanged_step_factor": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 3.0,
+            "title": "Unchanged Step Factor"
           }
         },
         "title": "Policy",
@@ -2388,7 +2401,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.21.0",
+            "default": "0.22.0",
             "title": "Application Version",
             "type": "string"
           },
@@ -3985,7 +3998,7 @@
   },
   "info": {
     "title": "CanovaTwin X",
-    "version": "0.21.0"
+    "version": "0.22.0"
   },
   "openapi": "3.1.0",
   "paths": {

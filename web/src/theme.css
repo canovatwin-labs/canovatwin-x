@@ -268,11 +268,6 @@ tr:hover td {
 .flow-connector.warm b {
   color: #ffbe70;
 }
-.result-ribbon {
-  background: #0c2230;
-  border-color: #254153;
-  color: var(--ink);
-}
 .agent-card,
 .source-card,
 .evidence-card,
@@ -694,8 +689,7 @@ tr:hover td {
   stroke-width: 2;
 }
 
-/* Dark surface for stat and planned-agent cards. */
-.queue-stats .stat,
+/* Dark surface for planned-agent cards. */
 .agent-card.planned {
   background: #0d1626;
   color: var(--ink);
@@ -850,6 +844,19 @@ details.report-fold > summary h3 {
   border-radius: 6px;
   background: #1b2433;
   font-size: 13px;
+}
+.brief-grid .pair-note p {
+  margin: 0;
+}
+.brief-grid .pair-note summary {
+  margin-top: 6px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+}
+.brief-grid .pair-note details p {
+  margin-top: 4px;
+  color: var(--muted);
 }
 .probability {
   position: relative;

@@ -1,10 +1,5 @@
-import type { ApiClient } from './api/client';
 import type { RecordAnalysis } from './api/types';
-import { Badge, ErrorNotice, Loading } from './components';
-import { useLoad } from './hooks';
 import { date, number, scenarios } from './labels';
-import { Fold } from './Report';
-import { TelemetryChart } from './Telemetry';
 import { workloadNames } from './Experiment';
 
 /**
@@ -118,82 +113,5 @@ export function PlantSnapshot({
         </details>
       )}
     </>
-  );
-}
-
-export function LatestRunPreview({
-  api,
-  runId,
-  foldCharts = false,
-}: {
-  api: ApiClient;
-  runId: string;
-  /** The operations page folds the charts: the incident detail already shows them. */
-  foldCharts?: boolean;
-}) {
-  const loaded = useLoad(() => api.run(runId), [api, runId]);
-  return (
-    <section className="card operations-overview">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">OPERASYON GÖRÜNÜMÜ</p>
-          <h2>Kaydedilmiş tesis görünümü</h2>
-          <small className="muted">Sayfadaki ilk olayın son çalışması</small>
-        </div>
-        {loaded.data && (
-          <a className="button secondary" href={`#/incidents/${loaded.data.result.incident_id}`}>
-            Analiz ayrıntıları →
-          </a>
-        )}
-      </div>
-      {loaded.loading ? (
-        <Loading />
-      ) : loaded.error !== undefined ? (
-        <ErrorNotice error={loaded.error} />
-      ) : (
-        loaded.data && (
-          <>
-            <PlantSnapshot record={loaded.data} />
-            {foldCharts ? (
-              <Fold title="Ölçüm grafikleri">
-                <OverviewCharts record={loaded.data} />
-              </Fold>
-            ) : (
-              <OverviewCharts record={loaded.data} />
-            )}
-            <div className="result-ribbon">
-              <Badge
-                value={
-                  loaded.data.result.status === 'blocked'
-                    ? 'blocked'
-                    : loaded.data.result.report?.status
-                }
-              />
-              <p>
-                {loaded.data.result.report?.summary ??
-                  'Doğrulama kapısı çalışmayı engelledi; nihai rapor yok.'}
-              </p>
-              <span>{loaded.data.result.trace.length} ajan adımı</span>
-            </div>
-          </>
-        )
-      )}
-    </section>
-  );
-}
-
-function OverviewCharts({ record }: { record: RecordAnalysis }) {
-  return (
-    <div className="overview-charts">
-      <TelemetryChart
-        samples={record.request.window.samples}
-        interval={record.request.research?.expected_interval_s}
-      />
-      <TelemetryChart
-        samples={record.request.window.samples}
-        interval={record.request.research?.expected_interval_s}
-        kind="power"
-      />
-    </div>
   );
 }

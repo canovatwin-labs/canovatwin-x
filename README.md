@@ -2,7 +2,7 @@
 
 **A simulation-first digital twin for investigating data-center cooling faults.**
 
-Application **0.21.0** · analysis engine **0.7.0** · research prototype ·
+Application **0.22.0** · analysis engine **0.8.0** · research prototype ·
 [MIT License](LICENSE)
 
 ## Purpose
@@ -63,11 +63,15 @@ Details, denominators and how each number is reproduced:
   never been measured; on public building data it produced no diagnosis.
 - Fan loss and fan mismatch cannot be told apart reliably from passive measurements.
   The report says so and recommends a short fan step test.
-- Sensor offsets below 1 °C are not detected. A frozen sensor is detected only when
-  the second sensor in the same zone moves.
+- Sensor offsets below 1 °C are not detected (0.5 °C: 0/20; 1 °C: 20/20).
+- Only the two inlet temperature sensors are checked for freezing, and only while the
+  zone temperature moves. With 1 °C sensors few freezes are caught (15 and 1 of 120).
+  Other channels that freeze raise no warning.
 - What-if results come from a reduced, uncalibrated thermal model.
 - 24 of the 36 registered roles are planned, not implemented. Document search is
   keyword matching over local notes.
+- You cannot upload your own CSV in the panel; the panel only runs digital-twin
+  scenarios. That is future work.
 - No physical device or PLC connection exists; it would be a separate, later stage.
 
 Development and quality gate: [DEVELOPMENT.md](docs/DEVELOPMENT.md) ·

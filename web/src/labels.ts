@@ -102,10 +102,11 @@ export const observationClauses: Record<string, string> = {
   FAULT_SIGNATURE: 'ölçüm örüntüsü normal çalışmadan ayrıştı',
   HUMIDITY_HIGH: 'nem hedef aralığın üzerine çıktı',
   HUMIDITY_LOW: 'nem hedef aralığın altına indi',
-  MISSING_SENSOR_VALUES: 'bazı sensör değerleri eksik',
+  // Both missing-data findings say the same thing; one clause, so it reads once.
+  MISSING_SENSOR_VALUES: 'bazı sensör ölçümleri eksik',
   STALE_STREAM: 'veri akışı durmuş görünüyor',
   STREAM_GAPS: 'veri akışında boşluklar var',
-  QUALITY_MISSING_VALUES: 'bazı ölçümler eksik',
+  QUALITY_MISSING_VALUES: 'bazı sensör ölçümleri eksik',
   QUALITY_UNMEASURED_CHANNELS: 'kaynak bazı kanalları hiç ölçmüyor',
   QUALITY_OUT_OF_RANGE_VALUES: 'bazı ölçümler fiziksel aralığın dışında',
   QUALITY_AIR_TEMPERATURE_ORDER_VIOLATIONS: 'dönüş havası üfleme havasından soğuk görünüyor',

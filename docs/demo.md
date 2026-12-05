@@ -8,7 +8,7 @@
 > [PUBLIC_DATA_LBNL_AFDD.md](PUBLIC_DATA_LBNL_AFDD.md)). Ekrandaki olasılıklar ve model
 > hataları saha doğruluğu değildir.
 
-Aşağıdaki değerler 5 Aralık 2026'da temiz bir kurulumda, uygulama 0.21.0 / motor 0.7.0
+Aşağıdaki değerler 5 Aralık 2026'da temiz bir kurulumda, uygulama 0.22.0 / motor 0.8.0
 ile bu adımlar izlenerek ölçüldü. Aynı tohumla sayılar aynı çıkar; yalnızca saatler
 değişir.
 
@@ -18,8 +18,13 @@ Terminalde `canovatwin-x` klasöründe:
 
 ```sh
 uv sync --locked --extra dev --no-editable
+mv .local/demo .local/demo-eski   # yalnızca daha önce demo çalıştırdıysanız
 .venv/bin/canovatwin-api demo
 ```
+
+- Eski demo kayıtları korunur ve yeni örnek eklenmez; eski bir sürümün demosu ikinci
+  üniteyi boş bırakır. Bu yüzden önceki demo klasörünü kenara alın. İlk kurulumda
+  `.local/demo` yoktur; bu satırı atlayın.
 
 - `demo`, `.local/demo/` altında ayrı bir yapılandırma ve veritabanı kurar, beş örnek
   analiz kaydeder ve paneli yazma yetkili oturumla tarayıcıda açar. `synthetic-unit-01`
@@ -42,7 +47,8 @@ uv sync --locked --extra dev --no-editable
   neden yazar: Fan performans kaybı, Soğutma kaybı, Eksik sensör verisi, Arıza bulunmadı
   (iki kez). Söyleyin: "Bunlar sentetik pilot kayıtlarıdır; gerçek tesise bağlı değil."
 
-**Olay incelemeleri** listesinde de aynı bilgi "Olası neden" sütunundadır.
+**Olay incelemeleri** sayfası doğrudan inceleme kuyruğuyla açılır; aynı bilgi "Olası
+neden" sütunundadır.
 
 ### 0:30 – 1:00 · Yeni analiz
 
@@ -58,8 +64,8 @@ değiştirmeyin:
 | Örnek sayısı | 360 (6 dakikalık pencere, saniyede bir ölçüm) |
 | Rastgelelik tohumu | 42 |
 
-**Analizi başlat ve kaydet**'e tıklayın. Yaklaşık 3 saniye sonra olay ayrıntısı açılır
-(ölçülen: 2,6 s).
+**Analizi başlat ve kaydet**'e tıklayın. Olay ayrıntısı hemen açılır (ölçülen: analiz
+isteği 45 ms).
 
 ### 1:00 – 2:30 · Özet (ilk ekranda)
 
@@ -70,12 +76,11 @@ görünür:
 - **Ne oldu?** "Sıcaklık pencere boyunca yükseldi, fan geri bildirimi komutu izlemedi ve
   ölçüm örüntüsü normal çalışmadan ayrıştı." Altında tahmini başlangıç saati yazar.
 - **Olası neden:** "Fan performans kaybı · model olasılığı > %99 (simülasyonda
-  eğitildi)." Hemen altında bir not vardır: fan performans kaybı ile fan
-  komutu/geri bildirim uyumsuzluğu karışabilir; sentetik testte bu iki arıza yaklaşık %81
-  doğrulukla ayrıldı; yüksek model olasılığı kesinlik değildir. Not, ayırt edici kontrolü
-  de yazar: fan komutunu kısa süre değiştirin (örneğin %60 → %80); geri bildirim komutla
-  orantılı değişiyorsa kapasite kaybı, sabit kalıyorsa sürücü/geri bildirim uyumsuzluğu
-  daha olasıdır.
+  eğitildi)." Hemen altında iki cümlelik bir not vardır: "Fan kaybı ile fan
+  komutu/geri bildirim uyumsuzluğu karışabilir. Ayırt etmek için fan komutunu kısa süre
+  değiştirip geri bildirimi izleyin." **Ayrıntı**'ya tıklayınca açılır: sentetik testte
+  bu iki arıza yaklaşık %81 doğrulukla ayrıldı, yüksek model olasılığı kesinlik değildir
+  ve fan adım testinin tamamı.
 - **Ne kontrol edilmeli?** "Fan hızını bağımsız ölçün (takometre) ve kayış, rulman, kanat
   kirliliğini kontrol edin; hız komuta göre orantılı düşükse kapasite kaybı doğrulanır."
 
@@ -105,7 +110,7 @@ doğruluk ölçülmedi. Fan arızalarını ayırmak için ekrandaki kısa fan te
 - **Telemetri** sekmesi: son ölçüme dayalı sanal tesis şeması ve ölçüm grafikleri. Fan
   komutu ile geri bildiriminin ayrıştığını burada gösterin. Özet kartı bu sekmede de üstte
   kalır.
-- **Kanıtlar** sekmesi (44): her adayın dayandığı, ham ölçümden yeniden hesaplanan
+- **Kanıtlar** sekmesi (45): her adayın dayandığı, ham ölçümden yeniden hesaplanan
   değerler.
 - **Ajan izi** sekmesi: hangi uzmanın hangi adımı çalıştırdığı.
 
@@ -113,8 +118,9 @@ doğruluk ölçülmedi. Fan arızalarını ayırmak için ekrandaki kısa fan te
 
 Özet kartında **PDF olarak kaydet**'e tıklayın. Başka bir sekmedeyseniz önce Rapor
 sekmesine geçer. Tarayıcının yazdırma penceresinde hedef olarak "PDF olarak kaydet"i
-seçin. A4 ve varsayılan kenar boşluklarıyla çıktı 4 sayfadır. Özet (fan notu dahil) ve
-sıcaklık grafiği ilk sayfadadır; katlanmış bütün bölümler ve sınırlar notu açık basılır.
+seçin. A4 ve varsayılan kenar boşluklarıyla çıktı 4 sayfadır. Özet (fan notu ve açılmış
+ayrıntısı dahil) ve sıcaklık grafiği ilk sayfadadır; katlanmış bütün bölümler ve sınırlar
+notu açık basılır.
 
 ## Yazma yetkisi yoksa
 

@@ -25,11 +25,14 @@ class Policy(Contract):
     fan_variation_pct: float = Field(default=25.0, gt=0, le=100)
     nominal_airflow_m3s: float = Field(default=2.5, gt=0)
     nominal_cooling_kw: float = Field(default=10.0, gt=0)
-    # Rules added in engine 0.7.0. None switches a rule off: that is how records from
-    # engine 0.6.1 replay exactly (see replay_policy). Thresholds and how they were
+    # Rules added in engines 0.7.0 and 0.8.0. None switches a rule off: that is how
+    # records from older engines replay exactly (see replay_policy). Thresholds and how they were
     # measured: docs/THESIS_CONCLUSION.md.
     max_unchanged_s: float | None = Field(default=60.0, gt=0)
     unchanged_companion_c: float = Field(default=0.25, gt=0)
+    # The companion must also move this many of the data's smallest observed steps, so
+    # coarse (0.5 or 1 °C) sensors in a steady room are not called frozen.
+    unchanged_step_factor: float | None = Field(default=3.0, gt=0)
     capacity_use_ratio: float | None = Field(default=0.7, gt=0, le=1)
 
     @model_validator(mode="after")
@@ -41,9 +44,14 @@ class Policy(Contract):
 
 # Fields the incident identity leaves out, so an incident keeps its identifier across
 # engine versions and records written before these fields existed still validate.
-IDENTITY_EXCLUDED = frozenset({"max_unchanged_s", "unchanged_companion_c", "capacity_use_ratio"})
+IDENTITY_EXCLUDED = frozenset(
+    {"max_unchanged_s", "unchanged_companion_c", "unchanged_step_factor", "capacity_use_ratio"}
+)
 # Rules each older engine did not have; replaying its records switches them off.
-_RULES_OFF = {"0.6.1": {"max_unchanged_s": None, "capacity_use_ratio": None}}
+_RULES_OFF = {
+    "0.7.0": {"unchanged_step_factor": None},
+    "0.6.1": {"max_unchanged_s": None, "unchanged_step_factor": None, "capacity_use_ratio": None},
+}
 REPLAYABLE_ENGINE_VERSIONS = frozenset({ENGINE_VERSION, *_RULES_OFF})
 
 

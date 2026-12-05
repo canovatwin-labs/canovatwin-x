@@ -9,7 +9,7 @@ import { TelemetryChart } from './Telemetry';
 import { AssetSelector } from './Assets';
 
 const deliveries = {
-  ordered: ['Düzenli aktarım', 'Her ölçüm 200 ms gecikmeyle ulaşır; aktarım kaybı eklenmez.'],
+  ordered: ['Kayıpsız aktarım', 'Her ölçüm 200 ms gecikmeyle ulaşır; aktarım kaybı eklenmez.'],
   jitter: [
     'Gecikme ve tekrar',
     '0,1–6 sn gecikme ve her 17 ölçümde bir tekrar. Geç kayıtlar reddedilebilir.',
@@ -41,7 +41,8 @@ export function StreamLab({ session, initialAsset }: { session: Session; initial
   const [assetId, setAssetId] = useState(initialAsset ?? 'synthetic-unit-01');
   const [assetReady, setAssetReady] = useState(false);
   const [scenario, setScenario] = useState<Schema['StreamBody']['scenario']>('normal');
-  const [delivery, setDelivery] = useState<keyof typeof deliveries>('jitter');
+  // Lossless by default: with delays a normal run already reads as "insufficient data".
+  const [delivery, setDelivery] = useState<keyof typeof deliveries>('ordered');
   const [count, setCount] = useState('120');
   const [seed, setSeed] = useState('42');
   const [conditions, setConditions] = useState(defaultConditions);
