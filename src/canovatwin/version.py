@@ -1,3 +1,3 @@
 """Engine version used to guard historical replay compatibility."""
 
-ENGINE_VERSION = "0.7.0"
+ENGINE_VERSION = "0.8.0"

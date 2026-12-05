@@ -78,7 +78,7 @@ Durum değişim gövdesi:
 
 Son revizyon GET özetinden alınır. Yeni analiz veya başka karar revizyonu değiştirmişse 409 döner; güncel özet yeniden okunmalıdır. `open → investigating → closed`, `investigating → open` ve `closed → open` geçişleri desteklenir.
 
-Replay boş gövde veya `{}` kabul eder. Kaydedilmiş girdi/politika kullanılır; eski kayıt korunur. Motor 0.7.0, kendi kayıtlarını ve motor 0.6.1 kayıtlarını yeniden oynatır; 0.6.1 kayıtlarında 0.7.0'da eklenen kurallar kapalı çalışır, sonuç birebir aynıdır. Daha eski motor kayıtları için replay 409 verir; kaydı okumak mümkündür.
+Replay boş gövde veya `{}` kabul eder. Kaydedilmiş girdi/politika kullanılır; eski kayıt korunur. Motor 0.8.0, kendi kayıtlarını ve motor 0.7.0 ile 0.6.1 kayıtlarını yeniden oynatır; eski kayıtlarda sonradan eklenen kurallar kapalı çalışır (0.7.0 kayıtlarında ölçüm adımına bağlı donma şartı, 0.6.1 kayıtlarında ayrıca donmuş sensör ve kapasite kuralları), sonuç birebir aynıdır. Daha eski motor kayıtları için replay 409 verir; kaydı okumak mümkündür.
 
 ## Sonuç ve hata anlamı
 

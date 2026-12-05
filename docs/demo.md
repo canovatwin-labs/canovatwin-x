@@ -18,8 +18,13 @@ Terminalde `canovatwin-x` klasöründe:
 
 ```sh
 uv sync --locked --extra dev --no-editable
+mv .local/demo .local/demo-eski   # yalnızca daha önce demo çalıştırdıysanız
 .venv/bin/canovatwin-api demo
 ```
+
+- Eski demo kayıtları korunur ve yeni örnek eklenmez; eski bir sürümün demosu ikinci
+  üniteyi boş bırakır. Bu yüzden önceki demo klasörünü kenara alın. İlk kurulumda
+  `.local/demo` yoktur; bu satırı atlayın.
 
 - `demo`, `.local/demo/` altında ayrı bir yapılandırma ve veritabanı kurar, beş örnek
   analiz kaydeder ve paneli yazma yetkili oturumla tarayıcıda açar. `synthetic-unit-01`

@@ -11,6 +11,7 @@ import {
   groupMatches,
   probabilityText,
   ReportView,
+  ResultBrief,
   TraceView,
   whatHappened,
 } from '../src/Report';
@@ -203,7 +204,9 @@ describe('what happened, in one sentence', () => {
       whatHappened(
         withObservations('insufficient_data', ['QUALITY_MISSING_VALUES', 'QUALITY_LATEST_AGE_S']),
       ),
-    ).toBe('Teşhis için veri yeterli değil: bazı ölçümler eksik ve son ölçüm güncel değil.');
+    ).toBe(
+      'Teşhis için veri yeterli değil: bazı sensör ölçümleri eksik ve son ölçüm güncel değil.',
+    );
     expect(whatHappened(withObservations('insufficient_data', []))).toBe(
       'Teşhis için veri yeterli değil.',
     );
@@ -387,22 +390,36 @@ describe('probability text', () => {
 });
 
 describe('engine 0.7.0 findings in the summary', () => {
-  it('warns that the two fan faults look alike and gives the distinguishing check once', () => {
+  it('warns in two short sentences and folds the detail', async () => {
     const record = reviewed();
     record.result.report!.next_checks = [FAN_PAIR_TEST, 'Sürücü kablajını kontrol edin.'];
     render(<ReportView record={record} />);
     const brief = screen.getByRole('region', { name: 'Özet' });
     const note = within(brief).getByRole('note');
-    expect(note).toHaveTextContent(/fan komutu\/geri bildirim uyumsuzluğu karışabilir/);
-    expect(note).toHaveTextContent('yaklaşık %81');
-    expect(note).toHaveTextContent('yüksek model olasılığı kesinlik değildir');
-    expect(note).toHaveTextContent(FAN_PAIR_TEST);
+    expect(note.querySelector('p')).toHaveTextContent(
+      /^Fan kaybı ile fan komutu\/geri bildirim uyumsuzluğu karışabilir\. Ayırt etmek için fan komutunu kısa süre değiştirip geri bildirimi izleyin\.$/,
+    );
+    const detail = within(note).getByText(/yaklaşık %81/);
+    expect(detail).not.toBeVisible();
+    await userEvent.click(within(note).getByText('Ayrıntı'));
+    expect(detail).toBeVisible();
+    expect(detail).toHaveTextContent('yüksek model olasılığı kesinlik değildir');
+    expect(detail).toHaveTextContent(FAN_PAIR_TEST);
     // The pair test is in the note, so the check list does not repeat it.
     expect(
       within(brief)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['Sürücü kablajını kontrol edin.']);
+  });
+  it('prints the folded fan detail even when the summary sits outside the report', () => {
+    render(<ResultBrief record={reviewed()} />);
+    const details = screen.getByRole('note').querySelector('details')!;
+    expect(details.open).toBe(false);
+    window.dispatchEvent(new Event('beforeprint'));
+    expect(details.open).toBe(true);
+    window.dispatchEvent(new Event('afterprint'));
+    expect(details.open).toBe(false);
   });
   it('gives the note when only one fan candidate is listed', () => {
     const record = reviewed();
@@ -476,5 +493,20 @@ describe('engine 0.7.0 findings in the summary', () => {
       'Belirti benzerliği: %100 · Geçmiş adaylar: Fan komutu / geri bildirim uyumsuzluğu, Fan performans kaybı · 2 kayıt',
       'Belirti benzerliği: %50 · Geçmiş adaylar: Fan komutu / geri bildirim uyumsuzluğu, Fan performans kaybı',
     ]);
+  });
+});
+
+describe('plain summary wording', () => {
+  it('names missing measurements once, not as two findings', () => {
+    const record = structuredClone(data.record);
+    const report = record.result.report!;
+    report.status = 'insufficient_data';
+    report.observations = [
+      { code: 'QUALITY_MISSING_VALUES', message: 'Eksik sensör ölçümü var.', evidence_ids: [] },
+      { code: 'MISSING_SENSOR_VALUES', message: 'Eksik değer var.', evidence_ids: [] },
+    ];
+    expect(whatHappened(record)).toBe(
+      'Teşhis için veri yeterli değil: bazı sensör ölçümleri eksik.',
+    );
   });
 });

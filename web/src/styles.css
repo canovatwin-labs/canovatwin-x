@@ -1272,25 +1272,6 @@ details > summary {
 }
 
 /* Operations workspace: dense evidence and measured plant state. */
-.queue-stats .stat {
-  border-left: 3px solid var(--accent);
-  padding: 12px 16px;
-  gap: 6px;
-}
-.queue-stats .stat:nth-child(2) {
-  border-left-color: #4777a0;
-}
-.queue-stats .stat:nth-child(3) {
-  border-left-color: #a46a18;
-}
-.operations-overview {
-  margin-bottom: 20px;
-  box-shadow: 0 3px 14px #17353d08;
-}
-.operations-overview > .section-heading {
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--line);
-}
 .snapshot-heading {
   display: flex;
   justify-content: space-between;
@@ -1393,19 +1374,6 @@ details > summary {
   color: var(--muted);
   font-size: 11px;
 }
-.overview-charts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px;
-  padding-top: 10px;
-}
-.overview-charts .chart {
-  margin: 0;
-  min-width: 0;
-}
-.overview-charts .chart h3 {
-  font-size: 15px;
-}
 .chart .section-heading {
   flex-wrap: wrap;
   gap: 6px;
@@ -1441,25 +1409,6 @@ details > summary {
 }
 .chart-fan .legend .reference:before {
   border-color: #167d78;
-}
-.result-ribbon {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-  border-top: 1px solid var(--line);
-  margin-top: 18px;
-  padding-top: 16px;
-}
-.result-ribbon p {
-  flex: 1;
-  min-width: 180px;
-  font-size: 13px;
-  margin: 0;
-}
-.result-ribbon > span:last-child {
-  color: var(--muted);
-  font-size: 12px;
 }
 .detail-snapshot {
   margin-bottom: 20px;
@@ -1578,7 +1527,6 @@ details > summary {
     align-items: start;
     flex-direction: column;
   }
-  .overview-charts,
   .telemetry-charts {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1597,9 +1545,6 @@ details > summary {
   }
   .snapshot-meta {
     gap: 5px;
-  }
-  .result-ribbon {
-    align-items: start;
   }
 }
 

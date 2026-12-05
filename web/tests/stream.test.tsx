@@ -130,8 +130,30 @@ describe('stream workspace', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Aktarım deneyini çalıştır ve kaydet' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Bağlantı kesildi');
-    expect(screen.getByLabelText('Aktarım profili')).toHaveValue('jitter');
+    expect(screen.getByLabelText('Aktarım profili')).toHaveValue('ordered');
     expect(run).toHaveBeenCalledOnce();
+  });
+  it('opens with lossless delivery and keeps the delayed profile as a choice', async () => {
+    // With 0.1–6 s delays a normal run reported "insufficient data" in 19 of 20 seeds.
+    const current = session();
+    const run = vi.spyOn(current.api, 'streamExperiment').mockResolvedValue(streamRecord());
+    const user = userEvent.setup();
+    render(<StreamLab session={current} />);
+    await screen.findByLabelText('Ekipman');
+    const profile = screen.getByLabelText('Aktarım profili');
+    expect(profile).toHaveValue('ordered');
+    expect(screen.getByRole('option', { name: 'Kayıpsız aktarım' })).toHaveProperty(
+      'selected',
+      true,
+    );
+    expect(screen.getByRole('option', { name: 'Gecikme ve tekrar' })).toBeInTheDocument();
+    expect(screen.getByText(/aktarım kaybı eklenmez/, { selector: 'p.hint' })).toBeVisible();
+    const submit = screen.getByRole('button', { name: 'Aktarım deneyini çalıştır ve kaydet' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    await user.click(submit);
+    expect(run).toHaveBeenCalledWith(
+      expect.objectContaining({ scenario: 'normal', delivery: 'ordered' }),
+    );
   });
   it('rejects unsafe seeds before sending the experiment', async () => {
     const current = session();

@@ -24,7 +24,7 @@ Testler doğrudan `src` içindeki güncel kodu kullanır. `uv` yerine `python3 -
 
 ## Güncel durum
 
-Uygulama sürümü **0.21.0**, analiz motoru **0.7.0**. 12 uzmanlı çekirdek, öğrenilmiş arıza imzası sınıflandırıcısı (`fault-signature-v2`), yerel API ve React inceleme paneli çalışır durumda. Katmanlar ve rollerin durumu [PROJECT_STATUS.md](PROJECT_STATUS.md), değişiklikler [CHANGELOG.md](../CHANGELOG.md) içinde. Eski sprint raporları [archive/](archive/README.md) altındadır.
+Uygulama sürümü **0.22.0**, analiz motoru **0.8.0**. 12 uzmanlı çekirdek, öğrenilmiş arıza imzası sınıflandırıcısı (`fault-signature-v2`), yerel API ve React inceleme paneli çalışır durumda. Katmanlar ve rollerin durumu [PROJECT_STATUS.md](PROJECT_STATUS.md), değişiklikler [CHANGELOG.md](../CHANGELOG.md) içinde. Eski sprint raporları [archive/](archive/README.md) altındadır.
 
 ## Tek tıkla demo
 

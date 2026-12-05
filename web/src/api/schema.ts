@@ -674,7 +674,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.21.0
+       * @default 0.22.0
        */
       application_version: string;
       /**
@@ -1039,6 +1039,11 @@ export interface components {
        * @default 0.25
        */
       unchanged_companion_c: number;
+      /**
+       * Unchanged Step Factor
+       * @default 3
+       */
+      unchanged_step_factor: number | null;
     };
     /** Principal */
     Principal: {
@@ -1079,7 +1084,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.21.0
+       * @default 0.22.0
        */
       application_version: string;
       /**

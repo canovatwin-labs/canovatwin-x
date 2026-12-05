@@ -1,8 +1,9 @@
 """Re-measure the external review's conditions on the current engine.
 
 Prints the numbers quoted in docs/THESIS_CONCLUSION.md: frozen temperature sensors,
-normal operation near cooling capacity, fan loss under hard conditions, and small
-inlet sensor offsets. Synthetic data only; nothing here is a field result.
+coarse sensor resolution, normal operation near cooling capacity, fan loss under hard
+conditions, and small inlet sensor offsets. Synthetic data only; nothing here is a
+field result.
 
     .venv/bin/python scripts/experiments/review_conditions.py
 """
@@ -12,7 +13,7 @@ from datetime import UTC, datetime
 from itertools import product
 from statistics import fmean
 
-from canovatwin.analysis.quality import unchanged_s
+from canovatwin.analysis.quality import unchanged_metrics, unchanged_s
 from canovatwin.contracts import AnalysisRequest, ResearchInputs, TelemetryWindow
 from canovatwin.knowledge import demo_documents
 from canovatwin.operating import (
@@ -66,7 +67,7 @@ def rounded(samples, resolution):
 
 
 def normal_windows():
-    """668 normal 600-sample windows: reference generator and both dynamic generators."""
+    """884 normal 600-sample windows: reference generator and both dynamic generators."""
     for seed in range(20):
         yield generate_case(Scenario.NORMAL, count=600, seed=seed, start=START).window
     grid = product(("steady", "cyclic", "batch"), (2.0, 4.2, 6.0, 8.0), (18.0, 30.0, 40.0), (1.0, 6.0, 20.0))
@@ -109,6 +110,54 @@ def frozen():
             )
             statuses[report(window, c.observation_time).status] += 1
         print(f"{field} frozen after sample 30, seeds 0-19: {dict(statuses)}")
+
+
+def frozen_after(samples, field, index=30):
+    value = getattr(samples[index], field)
+    return tuple(s.model_copy(update={field: value}) if i > index else s for i, s in enumerate(samples))
+
+
+def alarms(samples, policy):
+    metrics = unchanged_metrics(samples, policy)
+    return any(metrics[f"{f.removesuffix('_c')}_unchanged_s"][0] >= policy.max_unchanged_s for f, _ in PAIRS)
+
+
+def resolution():
+    print("## Sensor resolution: false alarms and real freezes (inlet and reference rounded)")
+    grid = [
+        case(Scenario.NORMAL, seed, OperatingConditions(workload=workload, baseline_load_kw=load)).window
+        for workload, load, seed in product(("steady", "cyclic", "batch"), (4.2, 7.0), range(20))
+    ]
+    normal = [w.samples for w in normal_windows()]
+    rules = (
+        ("0.7.0 fixed 0.25 C", Policy(unchanged_step_factor=None)),
+        ("2 steps (rejected)", Policy(unchanged_step_factor=2.0)),
+        ("0.8.0 3 steps", Policy()),
+    )
+    for res in (None, 0.1, 0.5, 1.0):
+        for name, policy in rules:
+            false_grid = sum(alarms(rounded(w.samples, res), policy) for w in grid)
+            false_normal = sum(alarms(rounded(samples, res), policy) for samples in normal)
+            caught = [
+                sum(alarms(frozen_after(rounded(w.samples, res), field), policy) for w in grid)
+                for field, _ in PAIRS
+            ]
+            print(
+                f"resolution {res} C, {name}: false alarms {false_grid}/{len(grid)} review grid, "
+                f"{false_normal}/{len(normal)} normal set; freeze after sample 30 caught "
+                f"inlet {caught[0]}/{len(grid)}, reference {caught[1]}/{len(grid)}"
+            )
+    print("Review grid as reports (engine default policy): 'insufficient data' / 'needs review'")
+    for res in (None, 0.5, 1.0):
+        counts = []
+        for workload, load in product(("steady", "cyclic", "batch"), (4.2, 7.0)):
+            statuses = Counter()
+            for seed in range(20):
+                c = case(Scenario.NORMAL, seed, OperatingConditions(workload=workload, baseline_load_kw=load))
+                window = TelemetryWindow(asset_id=c.window.asset_id, samples=rounded(c.window.samples, res))
+                statuses[report(window, c.observation_time).status] += 1
+            counts.append(f"{workload} {load} kW {statuses['insufficient_data']}/{statuses['needs_review']}")
+        print(f"resolution {res} C: " + ", ".join(counts))
 
 
 def capacity():
@@ -174,6 +223,7 @@ def bias():
 if __name__ == "__main__":
     print(f"Engine {ENGINE_VERSION}")
     frozen()
+    resolution()
     capacity()
     fan()
     bias()

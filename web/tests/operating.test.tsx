@@ -1,4 +1,4 @@
-import { waitFor, fireEvent, render, screen, within } from '@testing-library/react';
+import { waitFor, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { NewAnalysis, IncidentList } from '../src/pages';
@@ -109,20 +109,28 @@ it('gives each chart a unique accessible title and preserves missing power readi
   expect(power.getAttribute('aria-labelledby')).not.toEqual(fan.getAttribute('aria-labelledby'));
 });
 
-it('renders actual latest run data while queue counters remain page scoped', async () => {
+it('opens on the review queue, with no plant view or charts above it', async () => {
   const current = session();
   vi.spyOn(current.api, 'incidents').mockResolvedValue({
     items: [data.incident],
     limit: 10,
     offset: 0,
   });
-  const run = vi.spyOn(current.api, 'run').mockResolvedValue(data.record);
-  render(<IncidentList api={current.api} />);
-  expect(await screen.findByRole('img', { name: /Kayıtlı IT yükü/ })).toBeVisible();
-  expect(run).toHaveBeenCalledWith(data.incident.latest_run_id);
-  const label = screen.getByText('Görüntülenen kayıt');
-  expect(within(label.parentElement!).getByText('1')).toBeVisible();
-  expect(screen.getByText('Sayfa 1 · Seçili filtre')).toBeVisible();
+  const run = vi.spyOn(current.api, 'run');
+  const { container } = render(<IncidentList api={current.api} />);
+  expect(await screen.findByRole('table')).toBeVisible();
+  // The external review measured the table about 1,400 px down the page.
+  expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual([
+    'Olay incelemeleri',
+    'İnceleme kuyruğu',
+  ]);
+  expect(screen.queryByText('Kaydedilmiş tesis görünümü')).toBeNull();
+  expect(screen.queryByRole('img')).toBeNull();
+  expect(container.querySelector('.stats')).toBeNull();
+  expect(run).not.toHaveBeenCalled();
+  expect(
+    screen.getByText(/^Bu sayfada 1 olay · 1 inceleme bekliyor · 1 dikkat gerektiriyor$/),
+  ).toBeVisible();
 });
 
 it('leaves the time and sample count to the incident header in the detail view', () => {
