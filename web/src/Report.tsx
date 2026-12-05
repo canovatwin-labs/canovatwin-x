@@ -7,6 +7,7 @@ import {
   date,
   joinClauses,
   label,
+  likelyCause,
   number,
   observationClauses,
   observationTitle,
@@ -153,6 +154,32 @@ export function candidateStanding(
   return { text: 'Aday neden', tone: 'neutral' };
 }
 
+type HistoricalMatch = NonNullable<
+  NonNullable<RecordAnalysis['result']['report']>['research']
+>['historical_matches'][number];
+
+/** Matches that read the same on screen become one row with a count, in first-seen order. */
+export function groupMatches(matches: HistoricalMatch[]) {
+  const groups = new Map<string, { similarity: string; candidates: string; runIds: string[] }>();
+  for (const match of matches) {
+    const similarity = `%${number(match.score * 100, 0)}`;
+    const candidates = match.candidate_faults.map(label).join(', ') || 'Yok';
+    const key = `${similarity}|${candidates}`;
+    const group = groups.get(key) ?? { similarity, candidates, runIds: [] };
+    group.runIds.push(match.run_id);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
+/** Fan loss and fan command/feedback mismatch look alike in passive measurements. */
+const FAN_PAIR = new Set(['FAULT_F01', 'FAULT_F07']);
+/** Same text as the engine's fan pair test (analysis/checks.py, FAN_PAIR_TEST). */
+export const FAN_PAIR_TEST =
+  'Fan arızalarını ayırmak için fan komutunu kısa süre değiştirin (örneğin %60 → %80): geri ' +
+  'bildirim komutla orantılı değişiyorsa fan kapasite kaybı, sabit kalıyorsa sürücü/geri ' +
+  'bildirim uyumsuzluğu daha olasıdır.';
+
 export function ResultBrief({
   record,
   onPrint = () => window.print(),
@@ -165,7 +192,10 @@ export function ResultBrief({
   const probability = top ? candidateProbability(record, top) : undefined;
   const onset = chartMarkers(record).find((marker) => marker.kind === 'detected');
   const first = record.request.window.samples[0];
-  const checks = report.next_checks ?? [];
+  const fanPair = report.hypotheses.some((item) => FAN_PAIR.has(item.fault_code));
+  // The pair test is shown in the fan note; the check list keeps the other checks.
+  const checks = (report.next_checks ?? []).filter((check) => !fanPair || check !== FAN_PAIR_TEST);
+  const capacity = report.observations.find((item) => item.code === 'COOLING_CAPACITY_LIMIT');
   return (
     <section className={`result-brief ${report.status}`} aria-labelledby="brief-title">
       <div className="section-heading">
@@ -206,11 +236,29 @@ export function ResultBrief({
                 </small>
               )}
             </>
+          ) : report.status === 'needs_review' && capacity ? (
+            <>
+              <p>
+                <strong>{likelyCause(report.status, null, true)}</strong> · arıza adayı değil
+              </p>
+              <small>{capacity.message.replace(/^[^:]*:\s*/, '')}</small>
+            </>
           ) : (
             <p>
               {report.status === 'clear'
                 ? 'Arıza adayı yok.'
-                : 'Kanıtla desteklenen bir aday üretilemedi.'}
+                : report.status === 'insufficient_data'
+                  ? 'Veri yetersiz: ölçümler fiziksel bir neden çıkarmaya yetmiyor.'
+                  : 'Kanıtla desteklenen bir aday üretilemedi.'}
+            </p>
+          )}
+          {fanPair && (
+            <p className="pair-note" role="note">
+              <strong>
+                Fan performans kaybı ile fan komutu/geri bildirim uyumsuzluğu karışabilir.
+              </strong>{' '}
+              Sentetik testte bu iki arıza yaklaşık %81 doğrulukla ayrıldı; yüksek model olasılığı
+              kesinlik değildir. Ayırt edici kontrol: {FAN_PAIR_TEST}
             </p>
           )}
         </div>
@@ -556,15 +604,19 @@ export function ReportView({
           {research.historical_matches && research.historical_matches.length > 0 && (
             <Fold title="Geçmiş eşleşmeleri" count={research.historical_matches.length}>
               <p className="muted">Belirti benzerliği, doğrulanmış teşhis değildir.</p>
-              {research.historical_matches.map((match) => (
-                <article className="review" key={match.run_id}>
+              {groupMatches(research.historical_matches).map((group) => (
+                <article className="review" key={group.runIds[0]}>
                   <p>
-                    Belirti benzerliği: %{number(match.score * 100, 0)} · Geçmiş adaylar:{' '}
-                    {match.candidate_faults.map(label).join(', ') || 'Yok'}
+                    Belirti benzerliği: {group.similarity} · Geçmiş adaylar: {group.candidates}
+                    {group.runIds.length > 1 && <> · {group.runIds.length} kayıt</>}
                   </p>
                   <details className="tech">
                     <summary>Teknik ayrıntı</summary>
-                    <small className="mono">{match.run_id}</small>
+                    {group.runIds.map((id) => (
+                      <small className="mono" key={id}>
+                        {id}
+                      </small>
+                    ))}
                   </details>
                 </article>
               ))}

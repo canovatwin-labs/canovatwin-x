@@ -3,6 +3,7 @@
 from pydantic import Field, model_validator
 
 from .contracts import AnalysisRequest, Contract
+from .version import ENGINE_VERSION
 
 
 class Policy(Contract):
@@ -24,12 +25,33 @@ class Policy(Contract):
     fan_variation_pct: float = Field(default=25.0, gt=0, le=100)
     nominal_airflow_m3s: float = Field(default=2.5, gt=0)
     nominal_cooling_kw: float = Field(default=10.0, gt=0)
+    # Rules added in engine 0.7.0. None switches a rule off: that is how records from
+    # engine 0.6.1 replay exactly (see replay_policy). Thresholds and how they were
+    # measured: docs/THESIS_CONCLUSION.md.
+    max_unchanged_s: float | None = Field(default=60.0, gt=0)
+    unchanged_companion_c: float = Field(default=0.25, gt=0)
+    capacity_use_ratio: float | None = Field(default=0.7, gt=0, le=1)
 
     @model_validator(mode="after")
     def sane_window(self):
         if self.max_gap_s > self.max_window_s:
             raise ValueError("max_gap_s cannot exceed max_window_s")
         return self
+
+
+# Fields the incident identity leaves out, so an incident keeps its identifier across
+# engine versions and records written before these fields existed still validate.
+IDENTITY_EXCLUDED = frozenset({"max_unchanged_s", "unchanged_companion_c", "capacity_use_ratio"})
+# Rules each older engine did not have; replaying its records switches them off.
+_RULES_OFF = {"0.6.1": {"max_unchanged_s": None, "capacity_use_ratio": None}}
+REPLAYABLE_ENGINE_VERSIONS = frozenset({ENGINE_VERSION, *_RULES_OFF})
+
+
+def replay_policy(policy: Policy, engine_version: str) -> Policy:
+    """The recorded policy, with rules newer than the recording engine switched off."""
+    if engine_version not in REPLAYABLE_ENGINE_VERSIONS:
+        raise ValueError(f"Engine {engine_version} records cannot be replayed by engine {ENGINE_VERSION}")
+    return Policy.model_validate(policy.model_dump() | _RULES_OFF.get(engine_version, {}))
 
 
 def default_policy(request: AnalysisRequest) -> Policy:

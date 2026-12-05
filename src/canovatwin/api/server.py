@@ -12,11 +12,11 @@ from time import monotonic, sleep
 import uvicorn
 from pydantic import ValidationError
 
-from ..assets import DEFAULT_ASSET
+from ..assets import DEFAULT_ASSET, DEFAULT_ASSETS
 from ..contracts import AnalysisRequest, ResearchInputs
 from ..history import HistoryService
 from ..knowledge import demo_documents
-from ..operating import GenerationMetadata, OperatingConditions, generate_operating_case
+from ..operating import GenerationMetadata, generate_operating_case
 from ..persistence.errors import StorageError
 from ..persistence.sqlite import SQLiteRepository
 from ..telemetry import Scenario, start_observed_at
@@ -24,7 +24,15 @@ from .app import create_app
 from .settings import APISettings, initialize_config, load_settings
 
 DEMO_CONFIG = Path(".local/demo/api-config.json")
-DEMO_SCENARIOS = (Scenario.NORMAL, Scenario.SENSOR_MISSING, Scenario.COOLING_LOSS, Scenario.FAN_LOSS)
+# (asset, scenario, seed). Each catalog asset gets a record; the fan loss stays last so it
+# leads the lists, and the seeds of the first asset's records are unchanged.
+DEMO_RECORDS = (
+    (DEFAULT_ASSET, Scenario.NORMAL, 42),
+    ("synthetic-unit-02", Scenario.NORMAL, 46),
+    (DEFAULT_ASSET, Scenario.SENSOR_MISSING, 43),
+    (DEFAULT_ASSET, Scenario.COOLING_LOSS, 44),
+    (DEFAULT_ASSET, Scenario.FAN_LOSS, 45),
+)
 
 
 def seed_demo(settings: APISettings) -> int:
@@ -33,16 +41,17 @@ def seed_demo(settings: APISettings) -> int:
         if repo.list_incidents(limit=1):
             return 0
         history = HistoryService(repo)
-        for index, scenario in enumerate(DEMO_SCENARIOS):
+        conditions = {asset.asset_id: asset.default_conditions for asset in DEFAULT_ASSETS}
+        for asset_id, scenario, seed in DEMO_RECORDS:
 
-            def metadata(start: datetime, scenario: Scenario = scenario, seed: int = 42 + index):
+            def metadata(start: datetime, asset_id=asset_id, scenario=scenario, seed=seed):
                 return GenerationMetadata(
                     scenario=scenario,
                     count=360,
                     seed=seed,
                     start=start,
-                    conditions=OperatingConditions(),
-                    asset_id=DEFAULT_ASSET,
+                    conditions=conditions[asset_id],
+                    asset_id=asset_id,
                 )
 
             generation = metadata(
@@ -57,7 +66,7 @@ def seed_demo(settings: APISettings) -> int:
                 research=ResearchInputs(documents=demo_documents()),
             )
             history.analyze(request, actor="demo-seed", generation=generation)
-        return len(DEMO_SCENARIOS)
+        return len(DEMO_RECORDS)
 
 
 def demo_link(settings: APISettings) -> str:

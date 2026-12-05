@@ -19966,7 +19966,9 @@
     "run_count": 1,
     "latest_run_id": "RUN-46abbe0642fc476f96a83d2a617ab97f",
     "latest_analysis_status": "completed",
-    "latest_report_status": "needs_review"
+    "latest_report_status": "needs_review",
+    "latest_fault_code": "FAULT_F07",
+    "latest_capacity_limit": false
   },
   "runs": {
     "items": [

@@ -80,6 +80,9 @@ export const observationTitles: Record<string, string> = {
   QUALITY_MAX_GAP_S: 'Ölçüm boşluğu',
   QUALITY_WINDOW_SPAN_S: 'Pencere çok uzun',
   QUALITY_LATEST_AGE_S: 'Son ölçüm eski',
+  QUALITY_INLET_UNCHANGED_S: 'Giriş sensörü değişmiyor',
+  QUALITY_REFERENCE_INLET_UNCHANGED_S: 'Referans sensör değişmiyor',
+  COOLING_CAPACITY_LIMIT: 'Soğutma kapasitesi sınırda',
 };
 export const observationTitle = (code: string) => observationTitles[code] ?? 'Gözlem';
 
@@ -111,7 +114,28 @@ export const observationClauses: Record<string, string> = {
   QUALITY_MAX_GAP_S: 'ölçümler arasında boşluk var',
   QUALITY_WINDOW_SPAN_S: 'inceleme penceresi çok uzun',
   QUALITY_LATEST_AGE_S: 'son ölçüm güncel değil',
+  QUALITY_INLET_UNCHANGED_S: 'giriş sıcaklık sensörü uzun süre aynı değeri gösteriyor',
+  QUALITY_REFERENCE_INLET_UNCHANGED_S: 'referans sıcaklık sensörü uzun süre aynı değeri gösteriyor',
+  COOLING_CAPACITY_LIMIT: 'BT yükü soğutma kapasitesinin sınırına yaklaştı',
 };
+
+/**
+ * What a list row or the summary card names as the likely cause: the leading candidate,
+ * otherwise what the report status means. Never only an identifier.
+ */
+export function likelyCause(
+  status: string | null | undefined,
+  faultCode?: string | null,
+  capacityLimit = false,
+) {
+  if (faultCode) return label(faultCode);
+  if (status === 'insufficient_data') return 'Veri yetersiz';
+  if (status === 'blocked') return 'Analiz tamamlanmadı';
+  if (capacityLimit) return 'Soğutma kapasitesi sınırda';
+  if (status === 'needs_review') return 'Destekli aday yok';
+  if (status === 'clear') return 'Arıza bulunmadı';
+  return '—';
+}
 
 /** "a", "a ve b", "a, b ve c". */
 export function joinClauses(items: string[]) {

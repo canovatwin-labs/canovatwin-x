@@ -22,6 +22,33 @@ BOUNDS = {
 }
 
 
+# Same-zone temperature sensors checked against each other: (sensor, companion, label).
+UNCHANGED_SENSORS = (
+    ("inlet_c", "reference_inlet_c", "Giriş sıcaklık sensörü", "referans sensör"),
+    ("reference_inlet_c", "inlet_c", "Referans sıcaklık sensörü", "giriş sensörü"),
+)
+
+
+def unchanged_s(samples, field: str, companion: str, min_change_c: float) -> float:
+    """Longest span in seconds over which ``field`` repeats one value while ``companion`` moves.
+
+    A frozen sensor keeps reporting its last value. A sensor with 0.1 °C resolution in a
+    steady room also repeats for minutes, so a span only counts when the same-zone
+    companion sensor changed by at least ``min_change_c`` during it.
+    """
+    longest, run = 0.0, []
+    for sample in (*samples, None):
+        value = None if sample is None else getattr(sample, field)
+        if run and (value is None or value != getattr(run[0], field)):
+            moved = [v for s in run if (v := getattr(s, companion)) is not None]
+            if moved and max(moved) - min(moved) >= min_change_c:
+                longest = max(longest, (run[-1].timestamp - run[0].timestamp).total_seconds())
+            run = []
+        if value is not None:
+            run.append(sample)
+    return longest
+
+
 def measured_channels(ctx: AnalysisContext) -> tuple[str, ...]:
     """Channels the source claims to measure; declared-unmeasured ones are not sensor loss."""
     unmeasured = set(ctx.request.window.unmeasured)
@@ -42,6 +69,15 @@ def quality_metrics(ctx: AnalysisContext) -> dict[str, tuple[float, str]]:
         for value in (getattr(s, field),)
     )
     declared = {"unmeasured_channels": (float(len(window.unmeasured)), "count")} if window.unmeasured else {}
+    p = ctx.policy
+    unchanged = {
+        f"{field.removesuffix('_c')}_unchanged_s": (
+            unchanged_s(samples, field, companion, p.unchanged_companion_c),
+            "s",
+        )
+        for field, companion, *_ in UNCHANGED_SENSORS
+        if p.max_unchanged_s is not None and field in measured and companion in measured
+    }
     return {
         "missing_values": (float(missing), "count"),
         "out_of_range_values": (float(invalid), "count"),
@@ -60,6 +96,7 @@ def quality_metrics(ctx: AnalysisContext) -> dict[str, tuple[float, str]]:
         "window_span_s": ((max(timestamps) - min(timestamps)).total_seconds(), "s"),
         "latest_age_s": ((ctx.request.as_of - max(timestamps)).total_seconds(), "s"),
         **declared,
+        **unchanged,
     }
 
 
@@ -101,6 +138,19 @@ def check_quality(ctx: AnalysisContext) -> QualityResult:
                 "bu bir sensör kaybı değil, teşhis kapsamı dışında.",
             ),
         )
+    for field, _, sensor, companion in UNCHANGED_SENSORS:
+        metric = f"{field.removesuffix('_c')}_unchanged_s"
+        if metric in metrics:
+            seconds = metrics[metric][0]
+            change = f"{p.unchanged_companion_c:g}".replace(".", ",")
+            checks += (
+                (
+                    metric,
+                    seconds >= p.max_unchanged_s,
+                    f"{sensor} {seconds:.0f} s boyunca hiç değişmedi; aynı sürede {companion} en az "
+                    f"{change} °C değişti. Sensör donmuş olabilir.",
+                ),
+            )
     issues = tuple(
         Observation(code=f"QUALITY_{metric.upper()}", message=message, evidence_ids=(by_metric[metric],))
         for metric, failed, message in checks

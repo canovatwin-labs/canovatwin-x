@@ -7,6 +7,8 @@ import {
   candidateStanding,
   chartMarkers,
   explanationText,
+  FAN_PAIR_TEST,
+  groupMatches,
   probabilityText,
   ReportView,
   TraceView,
@@ -381,5 +383,98 @@ describe('probability text', () => {
     expect(probabilityText(0.997)).toBe('> %99');
     expect(probabilityText(0.42)).toBe('%42');
     expect(probabilityText(0.001)).toBe('< %1');
+  });
+});
+
+describe('engine 0.7.0 findings in the summary', () => {
+  it('warns that the two fan faults look alike and gives the distinguishing check once', () => {
+    const record = reviewed();
+    record.result.report!.next_checks = [FAN_PAIR_TEST, 'Sürücü kablajını kontrol edin.'];
+    render(<ReportView record={record} />);
+    const brief = screen.getByRole('region', { name: 'Özet' });
+    const note = within(brief).getByRole('note');
+    expect(note).toHaveTextContent(/fan komutu\/geri bildirim uyumsuzluğu karışabilir/);
+    expect(note).toHaveTextContent('yaklaşık %81');
+    expect(note).toHaveTextContent('yüksek model olasılığı kesinlik değildir');
+    expect(note).toHaveTextContent(FAN_PAIR_TEST);
+    // The pair test is in the note, so the check list does not repeat it.
+    expect(
+      within(brief)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Sürücü kablajını kontrol edin.']);
+  });
+  it('gives the note when only one fan candidate is listed', () => {
+    const record = reviewed();
+    const report = record.result.report!;
+    report.hypotheses = report.hypotheses.filter((item) => item.fault_code === 'FAULT_F07');
+    report.next_checks = ['Sürücü kablajını kontrol edin.'];
+    render(<ReportView record={record} />);
+    expect(screen.getByRole('note')).toHaveTextContent(FAN_PAIR_TEST);
+  });
+  it('shows no fan note for other causes', () => {
+    const record = reviewed();
+    const report = record.result.report!;
+    report.hypotheses = report.hypotheses.map((item) => ({ ...item, fault_code: 'FAULT_F02' }));
+    report.hypotheses.length = 1;
+    render(<ReportView record={record} />);
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+  it('names a cooling unit near its capacity instead of "no candidate"', () => {
+    const record = reviewed();
+    const report = record.result.report!;
+    report.hypotheses = [];
+    report.observations = [
+      { ...report.observations[0]!, code: 'TEMPERATURE_RISE' },
+      {
+        ...report.observations[0]!,
+        code: 'COOLING_CAPACITY_LIMIT',
+        message:
+          'Soğutma kapasitesi sınırda: son bölümde BT yükünün anma soğutma kapasitesine oranı %78. Isınma, yükün kapasiteye yaklaşmasından kaynaklanabilir.',
+      },
+    ];
+    report.next_checks = ['BT yükünü soğutma ünitesinin anma kapasitesiyle karşılaştırın.'];
+    render(<ReportView record={record} />);
+    const brief = screen.getByRole('region', { name: 'Özet' });
+    expect(within(brief).getByText('Soğutma kapasitesi sınırda')).toBeVisible();
+    expect(within(brief).getByText(/arıza adayı değil/)).toBeVisible();
+    expect(within(brief).getByText(/^son bölümde BT yükünün .* oranı %78\./)).toBeVisible();
+    expect(within(brief).queryByText('Kanıtla desteklenen bir aday üretilemedi.')).toBeNull();
+    expect(whatHappened(record)).toBe(
+      'Sıcaklık pencere boyunca yükseldi ve BT yükü soğutma kapasitesinin sınırına yaklaştı.',
+    );
+  });
+  it('says the data are insufficient when a sensor stopped changing', () => {
+    const record = structuredClone(data.insufficient);
+    const report = record.result.report!;
+    report.hypotheses = [];
+    report.observations = [{ ...report.observations[0]!, code: 'QUALITY_INLET_UNCHANGED_S' }];
+    render(<ReportView record={record} />);
+    const brief = screen.getByRole('region', { name: 'Özet' });
+    expect(within(brief).getByText(/^Veri yetersiz: /)).toBeVisible();
+    expect(whatHappened(record)).toBe(
+      'Teşhis için veri yeterli değil: giriş sıcaklık sensörü uzun süre aynı değeri gösteriyor.',
+    );
+  });
+  it('merges historical matches that read the same and counts them', async () => {
+    const record = reviewed();
+    const research = record.result.report!.research!;
+    const [match] = research.historical_matches;
+    research.historical_matches = [
+      match!,
+      { ...match!, run_id: 'RUN-second' },
+      { ...match!, run_id: 'RUN-third', score: 0.5 },
+    ];
+    expect(groupMatches(research.historical_matches).map((group) => group.runIds)).toEqual([
+      [match!.run_id, 'RUN-second'],
+      ['RUN-third'],
+    ]);
+    render(<ReportView record={record} />);
+    await openFold('Geçmiş eşleşmeleri');
+    const rows = screen.getAllByText(/^Belirti benzerliği:/);
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'Belirti benzerliği: %100 · Geçmiş adaylar: Fan komutu / geri bildirim uyumsuzluğu, Fan performans kaybı · 2 kayıt',
+      'Belirti benzerliği: %50 · Geçmiş adaylar: Fan komutu / geri bildirim uyumsuzluğu, Fan performans kaybı',
+    ]);
   });
 });

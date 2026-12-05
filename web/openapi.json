@@ -1491,7 +1491,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.20.2",
+            "default": "0.21.0",
             "title": "Application Version",
             "type": "string"
           },
@@ -1824,6 +1824,21 @@
             "title": "Latest Analysis Status",
             "type": "string"
           },
+          "latest_capacity_limit": {
+            "default": false,
+            "title": "Latest Capacity Limit",
+            "type": "boolean"
+          },
+          "latest_fault_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaultCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "latest_report_status": {
             "anyOf": [
               {
@@ -2145,6 +2160,20 @@
       "Policy": {
         "additionalProperties": false,
         "properties": {
+          "capacity_use_ratio": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 1,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0.7,
+            "title": "Capacity Use Ratio"
+          },
           "fan_error_pct": {
             "default": 10.0,
             "exclusiveMinimum": 0,
@@ -2216,6 +2245,19 @@
             "title": "Max Tools Per Agent",
             "type": "integer"
           },
+          "max_unchanged_s": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 60.0,
+            "title": "Max Unchanged S"
+          },
           "max_window_s": {
             "default": 3600.0,
             "exclusiveMinimum": 0,
@@ -2258,6 +2300,12 @@
             "default": 1.0,
             "exclusiveMinimum": 0,
             "title": "Temperature Rise C",
+            "type": "number"
+          },
+          "unchanged_companion_c": {
+            "default": 0.25,
+            "exclusiveMinimum": 0,
+            "title": "Unchanged Companion C",
             "type": "number"
           }
         },
@@ -2340,7 +2388,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.20.2",
+            "default": "0.21.0",
             "title": "Application Version",
             "type": "string"
           },
@@ -3937,7 +3985,7 @@
   },
   "info": {
     "title": "CanovaTwin X",
-    "version": "0.20.2"
+    "version": "0.21.0"
   },
   "openapi": "3.1.0",
   "paths": {

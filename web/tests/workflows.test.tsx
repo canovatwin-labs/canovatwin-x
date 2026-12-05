@@ -219,6 +219,29 @@ describe('operator workflows', () => {
     await waitFor(() => expect(list).toHaveBeenLastCalledWith('closed', 0));
     expect(screen.getByText('Sayfa 1 · Bu sayfada 10 kayıt')).toBeVisible();
   });
+  it('names the likely cause in the incident list', async () => {
+    const current = session();
+    vi.spyOn(current.api, 'run').mockResolvedValue(data.record);
+    vi.spyOn(current.api, 'incidents').mockResolvedValue({
+      items: [
+        data.incident,
+        {
+          ...data.incident,
+          incident_id: 'INC-0000000000000002',
+          latest_report_status: 'insufficient_data',
+          latest_fault_code: null,
+        },
+      ],
+      limit: 10,
+      offset: 0,
+    });
+    render(<IncidentList api={current.api} />);
+    const table = await screen.findByRole('table');
+    expect(within(table).getByRole('columnheader', { name: 'Olası neden' })).toBeVisible();
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(within(rows[0]!).getByText('Fan komutu / geri bildirim uyumsuzluğu')).toBeVisible();
+    expect(within(rows[1]!).getAllByText('Veri yetersiz')).toHaveLength(2);
+  });
   it('lists only the 12 working experts and summarises the roadmap in one line', async () => {
     const current = session();
     vi.spyOn(current.api, 'agents').mockResolvedValue(data.agents);

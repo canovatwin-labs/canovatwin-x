@@ -1,0 +1,179 @@
+"""Re-measure the external review's conditions on the current engine.
+
+Prints the numbers quoted in docs/THESIS_CONCLUSION.md: frozen temperature sensors,
+normal operation near cooling capacity, fan loss under hard conditions, and small
+inlet sensor offsets. Synthetic data only; nothing here is a field result.
+
+    .venv/bin/python scripts/experiments/review_conditions.py
+"""
+
+from collections import Counter
+from datetime import UTC, datetime
+from itertools import product
+from statistics import fmean
+
+from canovatwin.analysis.quality import unchanged_s
+from canovatwin.contracts import AnalysisRequest, ResearchInputs, TelemetryWindow
+from canovatwin.knowledge import demo_documents
+from canovatwin.operating import (
+    ExperimentVariation,
+    GenerationMetadata,
+    OperatingConditions,
+    generate_experiment_case,
+    generate_operating_case,
+)
+from canovatwin.policy import Policy
+from canovatwin.supervisor import Supervisor
+from canovatwin.telemetry import Scenario, generate_case
+from canovatwin.version import ENGINE_VERSION
+
+START = datetime(2026, 1, 1, tzinfo=UTC)
+DOCUMENTS = demo_documents()
+HARSH = OperatingConditions(workload="batch", baseline_load_kw=7.5, ambient_c=39, fan_response_s=18)
+PAIRS = (("inlet_c", "reference_inlet_c"), ("reference_inlet_c", "inlet_c"))
+
+
+def case(scenario, seed, conditions=None, variation=None):
+    metadata = GenerationMetadata(
+        scenario=scenario, count=360, seed=seed, start=START, conditions=conditions or OperatingConditions()
+    )
+    return generate_experiment_case(metadata, variation) if variation else generate_operating_case(metadata)
+
+
+def report(window, as_of):
+    request = AnalysisRequest(window=window, as_of=as_of, research=ResearchInputs(documents=DOCUMENTS))
+    return Supervisor().run(request).report
+
+
+def changed(window, update):
+    return TelemetryWindow(
+        asset_id=window.asset_id, samples=tuple(update(i, s) for i, s in enumerate(window.samples))
+    )
+
+
+def rounded(samples, resolution):
+    if resolution is None:
+        return samples
+    return tuple(
+        s.model_copy(
+            update={
+                field: round(getattr(s, field) / resolution) * resolution
+                for field in ("inlet_c", "reference_inlet_c")
+            }
+        )
+        for s in samples
+    )
+
+
+def normal_windows():
+    """668 normal 600-sample windows: reference generator and both dynamic generators."""
+    for seed in range(20):
+        yield generate_case(Scenario.NORMAL, count=600, seed=seed, start=START).window
+    grid = product(("steady", "cyclic", "batch"), (2.0, 4.2, 6.0, 8.0), (18.0, 30.0, 40.0), (1.0, 6.0, 20.0))
+    for (workload, load, ambient, fan), version, noise, seed in product(
+        grid, ("dynamic-1.0", "dynamic-1.1"), (0.0, 0.04), range(2)
+    ):
+        metadata = GenerationMetadata(
+            generator_version=version,
+            scenario=Scenario.NORMAL,
+            count=600,
+            seed=seed,
+            start=START,
+            conditions=OperatingConditions(
+                workload=workload, baseline_load_kw=load, ambient_c=ambient, fan_response_s=fan
+            ),
+        )
+        yield generate_experiment_case(metadata, ExperimentVariation(sensor_noise_c=noise)).window
+
+
+def frozen():
+    print("## Frozen temperature sensor")
+    policy = Policy()
+    windows = list(normal_windows())
+    for resolution, companion in product((None, 0.1), (0.0, 0.2, policy.unchanged_companion_c)):
+        longest = max(
+            unchanged_s(rounded(w.samples, resolution), field, other, companion)
+            for w in windows
+            for field, other in PAIRS
+        )
+        print(
+            f"normal windows {len(windows)}, resolution {resolution} C, companion >= {companion} C: longest {longest:.0f} s"
+        )
+    for field in ("inlet_c", "reference_inlet_c"):
+        statuses = Counter()
+        for seed in range(20):
+            c = case(Scenario.NORMAL, seed)
+            value = getattr(c.window.samples[30], field)
+            window = changed(
+                c.window, lambda i, s, f=field, v=value: s.model_copy(update={f: v}) if i > 30 else s
+            )
+            statuses[report(window, c.observation_time).status] += 1
+        print(f"{field} frozen after sample 30, seeds 0-19: {dict(statuses)}")
+
+
+def capacity():
+    print("## Normal operation near cooling capacity")
+    causeless, explained, ratios = 0, 0, []
+    for workload, load, seed in product(
+        ("steady", "cyclic", "batch"), (5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0), range(20)
+    ):
+        c = case(Scenario.NORMAL, seed, OperatingConditions(workload=workload, baseline_load_kw=load))
+        r = report(c.window, c.observation_time)
+        if r.status == "needs_review" and not r.hypotheses:
+            causeless += 1
+            ratios.append(fmean(s.it_load_kw for s in c.window.samples[-120:]) / 10)
+            explained += any(o.code == "COOLING_CAPACITY_LIMIT" for o in r.observations)
+    print(
+        f"420 normal windows: {causeless} 'needs review' without a candidate; lowest load/capacity {min(ratios):.3f}"
+    )
+    print(f"of those, named 'Soğutma kapasitesi sınırda': {explained}/{causeless}")
+
+
+def fan():
+    print("## Fan loss under hard conditions (top candidate)")
+    rows = (
+        ("default", range(30), {}),
+        ("batch 7.5 kW 39 C fan 18 s", range(30), {"conditions": HARSH}),
+        ("batch 7.5 kW 39 C fan 18 s", range(42, 72), {"conditions": HARSH}),
+        ("onset 80%", range(30), {"variation": ExperimentVariation(onset_fraction=0.8)}),
+        (
+            "hard + onset 80%",
+            range(30),
+            {"conditions": HARSH, "variation": ExperimentVariation(onset_fraction=0.8)},
+        ),
+    )
+    for scenario in (Scenario.FAN_LOSS, Scenario.FAN_MISMATCH):
+        for label, seeds, options in rows:
+            top, absent = Counter(), 0
+            for seed in seeds:
+                c = case(scenario, seed, **options)
+                codes = [h.fault_code.value for h in report(c.window, c.observation_time).hypotheses]
+                top[codes[0] if codes else "-"] += 1
+                absent += "FAULT_F01" not in codes
+            print(
+                f"{scenario.value}, {label}, seeds {seeds.start}-{seeds.stop - 1}: {dict(top)}; fan loss not listed {absent}"
+            )
+
+
+def bias():
+    print("## Inlet sensor offset added after sample 120 (normal, default conditions)")
+    for offset in (0.3, 0.5, 1.0, 2.0):
+        statuses, top = Counter(), Counter()
+        for seed in range(20):
+            c = case(Scenario.NORMAL, seed)
+            window = changed(
+                c.window,
+                lambda i, s, o=offset: s.model_copy(update={"inlet_c": s.inlet_c + o}) if i >= 120 else s,
+            )
+            r = report(window, c.observation_time)
+            statuses[r.status] += 1
+            top[r.hypotheses[0].fault_code.value if r.hypotheses else "-"] += 1
+        print(f"+{offset} C, seeds 0-19: {dict(statuses)}; top {dict(top)}")
+
+
+if __name__ == "__main__":
+    print(f"Engine {ENGINE_VERSION}")
+    frozen()
+    capacity()
+    fan()
+    bias()
