@@ -20,8 +20,8 @@
   sonuçları ve fan, sapma, kapasite ölçümleri değişmedi.
 - **Eksik veri cümlesi tek kez.** "Bazı ölçümler eksik ve bazı sensör değerleri eksik"
   yerine "bazı sensör ölçümleri eksik".
-- **Olay incelemeleri kuyrukla açılır.** Tablo yaklaşık 1.470 pikselden sayfanın başına
-  çıktı: üstteki tesis görünümü, iki grafik ve üç sayaç kartı kaldırıldı; sayılar kuyruk
+- **Olay incelemeleri kuyrukla açılır.** Tablo 1.471. pikselden 352. piksele çıktı
+  (1366 px genişlik, temiz demo): üstteki tesis görünümü, iki grafik ve üç sayaç kartı kaldırıldı; sayılar kuyruk
   başlığında tek satırdır. Tesis görünümü ve grafikler olay ayrıntısında kalır.
 - **Fan uyarısı iki kısa cümle.** "İkisi karışabilir" ve ayırt edici kontrol; %81 ve
   fan adım testinin tamamı "Ayrıntı" altında kapalı, PDF'te açık.
