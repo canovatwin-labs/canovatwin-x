@@ -461,9 +461,112 @@
         "title": "AnomalyResult",
         "type": "object"
       },
+      "AssetAnalysis": {
+        "additionalProperties": false,
+        "description": "Per-site analysis constants, read from the asset configuration.\n\nEvery field left empty keeps the engine default (10 kW cooling, 2,5 m³/s airflow,\n27 °C inlet, …), so a configuration without this block analyses exactly as before.\nThe synthetic twin is a 10 kW unit: changing capacity or airflow on a synthetic\nasset makes its own scenarios disagree with the analysis. The values are for site\ndata sent through the API or uploaded as CSV.",
+        "properties": {
+          "capacity_use_ratio": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Use Ratio"
+          },
+          "high_inlet_c": {
+            "anyOf": [
+              {
+                "maximum": 45.0,
+                "minimum": 15.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Inlet C"
+          },
+          "nominal_airflow_m3s": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nominal Airflow M3S"
+          },
+          "nominal_cooling_kw": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nominal Cooling Kw"
+          },
+          "sensor_disagreement_c": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensor Disagreement C"
+          },
+          "temperature_resolution_c": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 5.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature Resolution C"
+          },
+          "temperature_rise_c": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature Rise C"
+          }
+        },
+        "title": "AssetAnalysis",
+        "type": "object"
+      },
       "AssetDefinition": {
         "additionalProperties": false,
         "properties": {
+          "analysis": {
+            "$ref": "#/components/schemas/AssetAnalysis",
+            "default": {}
+          },
           "asset_id": {
             "pattern": "^[A-Za-z0-9_-]{1,100}$",
             "title": "Asset Id",
@@ -742,6 +845,23 @@
               }
             ]
           },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "confirmed",
+                  "false_alarm",
+                  "other_cause",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -783,6 +903,98 @@
           "revision"
         ],
         "title": "AuditEvent",
+        "type": "object"
+      },
+      "CSVBody": {
+        "additionalProperties": false,
+        "description": "A site CSV from the panel. The text is checked by the dataset intake validator.",
+        "properties": {
+          "asset_id": {
+            "default": "synthetic-unit-01",
+            "pattern": "^[A-Za-z0-9_-]{1,100}$",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "channels": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Channel"
+            },
+            "maxProperties": 11,
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "inlet_c",
+                "reference_inlet_c",
+                "return_c",
+                "supply_c",
+                "ambient_c",
+                "humidity_pct",
+                "fan_command_pct",
+                "fan_feedback_pct",
+                "airflow_m3s",
+                "it_load_kw",
+                "cooling_kw"
+              ]
+            },
+            "title": "Channels",
+            "type": "object"
+          },
+          "count": {
+            "default": 600,
+            "maximum": 600,
+            "minimum": 3,
+            "title": "Count",
+            "type": "integer"
+          },
+          "csv": {
+            "maxLength": 1000000,
+            "minLength": 1,
+            "title": "Csv",
+            "type": "string"
+          },
+          "expected_interval_s": {
+            "default": 1.0,
+            "exclusiveMinimum": 0,
+            "maximum": 3600,
+            "title": "Expected Interval S",
+            "type": "number"
+          },
+          "timestamp_column": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Timestamp Column",
+            "type": "string"
+          }
+        },
+        "required": [
+          "csv",
+          "timestamp_column",
+          "channels"
+        ],
+        "title": "CSVBody",
+        "type": "object"
+      },
+      "Channel": {
+        "additionalProperties": false,
+        "properties": {
+          "column": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Column",
+            "type": "string"
+          },
+          "unit": {
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "column",
+          "unit"
+        ],
+        "title": "Channel",
         "type": "object"
       },
       "ChannelComparison": {
@@ -839,6 +1051,58 @@
           "final_delta"
         ],
         "title": "ChannelComparison",
+        "type": "object"
+      },
+      "ChannelCoverage": {
+        "additionalProperties": false,
+        "properties": {
+          "classes": {
+            "items": {
+              "$ref": "#/components/schemas/ClassCoverage"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "declared_unmeasured": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Declared Unmeasured",
+            "type": "array"
+          },
+          "measured": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Measured",
+            "type": "array"
+          },
+          "physical_diagnosis": {
+            "title": "Physical Diagnosis",
+            "type": "boolean"
+          },
+          "schema_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "without_values": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Without Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "measured",
+          "declared_unmeasured",
+          "without_values",
+          "physical_diagnosis",
+          "classes"
+        ],
+        "title": "ChannelCoverage",
         "type": "object"
       },
       "ChannelDefinition": {
@@ -944,6 +1208,50 @@
           "final"
         ],
         "title": "ChannelStatistics",
+        "type": "object"
+      },
+      "ClassCoverage": {
+        "additionalProperties": false,
+        "properties": {
+          "diagnosable": {
+            "title": "Diagnosable",
+            "type": "boolean"
+          },
+          "fault_code": {
+            "$ref": "#/components/schemas/FaultCode"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "required": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fault_code",
+          "label",
+          "diagnosable",
+          "required",
+          "missing",
+          "reason"
+        ],
+        "title": "ClassCoverage",
         "type": "object"
       },
       "ComparedRun": {
@@ -1396,6 +1704,52 @@
         "title": "FaultCode",
         "type": "string"
       },
+      "FeedbackSummary": {
+        "additionalProperties": false,
+        "description": "Latest technician outcome of each currently closed incident.",
+        "properties": {
+          "closed": {
+            "minimum": 0.0,
+            "title": "Closed",
+            "type": "integer"
+          },
+          "confirmed": {
+            "minimum": 0.0,
+            "title": "Confirmed",
+            "type": "integer"
+          },
+          "false_alarm": {
+            "minimum": 0.0,
+            "title": "False Alarm",
+            "type": "integer"
+          },
+          "other_cause": {
+            "minimum": 0.0,
+            "title": "Other Cause",
+            "type": "integer"
+          },
+          "unknown": {
+            "minimum": 0.0,
+            "title": "Unknown",
+            "type": "integer"
+          },
+          "without_feedback": {
+            "minimum": 0.0,
+            "title": "Without Feedback",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "closed",
+          "confirmed",
+          "false_alarm",
+          "other_cause",
+          "unknown",
+          "without_feedback"
+        ],
+        "title": "FeedbackSummary",
+        "type": "object"
+      },
       "FieldIssue": {
         "additionalProperties": false,
         "properties": {
@@ -1491,7 +1845,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.22.0",
+            "default": "0.23.0",
             "title": "Application Version",
             "type": "string"
           },
@@ -2296,6 +2650,20 @@
             "title": "Sensor Disagreement C",
             "type": "number"
           },
+          "temperature_resolution_c": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 5,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Temperature Resolution C"
+          },
           "temperature_rise_c": {
             "default": 1.0,
             "exclusiveMinimum": 0,
@@ -2401,7 +2769,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.22.0",
+            "default": "0.23.0",
             "title": "Application Version",
             "type": "string"
           },
@@ -3424,6 +3792,24 @@
             "title": "Expected Revision",
             "type": "integer"
           },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "confirmed",
+                  "false_alarm",
+                  "other_cause",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Outcome"
+          },
           "reason": {
             "maxLength": 2000,
             "minLength": 1,
@@ -3998,7 +4384,7 @@
   },
   "info": {
     "title": "CanovaTwin X",
-    "version": "0.22.0"
+    "version": "0.23.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4280,6 +4666,150 @@
           }
         ],
         "summary": "Analyze"
+      }
+    },
+    "/api/v1/analyses/csv": {
+      "post": {
+        "description": "Analyse an uploaded site CSV; rejections carry a Turkish message for the panel.",
+        "operationId": "analyze_csv_api_v1_analyses_csv_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CSVBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordedAnalysis"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "LocalBearer": []
+          }
+        ],
+        "summary": "Analyze Csv"
       }
     },
     "/api/v1/analyses/scenario": {
@@ -5208,6 +5738,140 @@
           }
         ],
         "summary": "Comparison"
+      }
+    },
+    "/api/v1/feedback": {
+      "get": {
+        "description": "Technician outcomes of closed incidents, counted from the audit trail.",
+        "operationId": "feedback_api_v1_feedback_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "LocalBearer": []
+          }
+        ],
+        "summary": "Feedback"
       }
     },
     "/api/v1/health": {
@@ -6324,6 +6988,154 @@
           }
         ],
         "summary": "Analysis Run"
+      }
+    },
+    "/api/v1/runs/{run_id}/coverage": {
+      "get": {
+        "description": "Fault classes the run's measured channels can and cannot diagnose.",
+        "operationId": "run_coverage_api_v1_runs__run_id__coverage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelCoverage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "LocalBearer": []
+          }
+        ],
+        "summary": "Run Coverage"
       }
     },
     "/api/v1/runs/{run_id}/replay": {

@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.23.0 — Alıcı turu: güven düzeyi, tesis ayarları, kanal kapsamı, geri bildirim, CSV yükleme (motor 0.9.0)
+
+Her madde önce eski davranışla yeniden üretildi. Sınıflandırıcı yeniden eğitilmedi.
+Ölçümler [THESIS_CONCLUSION.md](docs/THESIS_CONCLUSION.md) bölüm 2, 3, 4 ve 8'de.
+
+- **Güven düzeyi.** Panel "> %99" yerine Yüksek (≥ 0,80), Orta (0,50–0,80) veya Düşük
+  (< 0,50) güven yazar. Sayı "Sayısal değer" açılır ayrıntısında, "kalibre edilmedi"
+  notuyla durur; PDF'te açılır. Kayıtlı motor metni değişmedi. Fan demosunun PDF'i 4
+  sayfadan 5 sayfaya çıktı; sıcaklık grafiği uzayan özet yüzünden ikinci sayfaya geçti
+  ([demo.md](docs/demo.md), başsız Chrome ile ölçüldü).
+- **Motor 0.9.0 — tesis başına ayar.** Ekipman yapılandırmasındaki isteğe bağlı
+  `analysis` bloğu soğutma kapasitesini (varsayılan 10 kW), hava debisini, sensör
+  çözünürlüğünü ve temel eşikleri okur. Blok yoksa analiz aynıdır. Giriş 1 °C, referans
+  0,1 °C çözünürlükte 120 normal pencerede veriden çıkan ölçüm adımı 26 yanlış donma
+  alarmı verdi; bildirilen 1 °C çözünürlükle 0. Bedeli: o çözünürlükte gerçek donma bu
+  pencerelerde yakalanmadı. Motor 0.8.0 kayıtları çözünürlük ayarı kapalı birebir
+  yeniden oynatılır (gerçek bir 0.8.0 kaydıyla test edildi); 22 vakalık değerlendirmenin
+  66 satırı 0.8.0 ile aynı.
+- **Kanal kapsama raporu.** Penceredeki ölçülen kanallara göre teşhis edilebilen ve
+  edilemeyen arıza sınıfları, gerekçesiyle: panelde raporda, komut satırı metin
+  çıktısında, `GET /api/v1/runs/{id}/coverage` ve LBNL deneyinin `report.json`
+  dosyasında. LBNL'de 3–5/11 kanal ölçülüyor; yalnız F03 ve F08 teşhis edilebilir.
+- **Teknisyen geri bildirimi.** Olay kapatılırken doğru teşhis / yanlış alarm / başka
+  neden / bilinmiyor seçimi zorunlu (panel, API `outcome`, CLI `--outcome`). Denetim
+  izine yazılır; olay listesinde sayım kartı; `GET /api/v1/feedback`. Analiz sonucu,
+  politika ve replay değişmez. SQLite şeması 2: şema 1 dosyası ilk yazma açılışında
+  yerinde yükseltilir, salt okunur açılış yükseltmez.
+- **Panelden CSV yükleme.** Yeni analiz sayfasında kart; `canovatwin-dataset`
+  doğrulayıcısı, Türkçe hata ve dosya satır numarası, sınırlar ekranda, kanal ve birim
+  eşlemesi seçim listesiyle. En fazla 1 MB, son 3–600 satır. `POST /api/v1/analyses/csv`.
+- **Fan adım testi ölçüldü.** Dijital ikizde komut 60 s boyunca 30 puan düşürüldü; 20
+  tohum, normal ve zor koşul, şiddet 1,0 ve 0,5. Orantılı okuma 160/160 ayırdı; yalnız
+  "izliyor mu" okuması yarı şiddette 40/80 yanıldı. Gürültüsüz ikizde, sahada değil.
+  Panel raporundaki fan notu bu ölçümü yazar. `scripts/experiments/fan_step_test.py`.
+- **Ajan kataloğu menüde en sonda**, "TEKNİK" başlığı altında.
+- **Tez: "Ürünleşme için gerekenler"** (8 madde): canlı BMS bağlantısı, kurumsal giriş
+  ve roller, bildirim, çoklu ünite ve veritabanı, kalibrasyon, saha verisi, pilot kabul
+  ölçütleri (alıcının önerisi, ölçülmedi), kurulum ve işletim.
+
 ## 0.22.0 — Kapanış turu: kaba sensörde donma kuralı, sade olay listesi (motor 0.8.0)
 
 İkinci dış incelemenin bütün maddeleri önce yeniden üretildi; sayılar

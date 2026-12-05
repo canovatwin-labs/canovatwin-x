@@ -78,9 +78,20 @@ def unchanged_s(samples, field: str, companion: str, min_change_c: float) -> flo
     return longest
 
 
+def measurement_step_c(samples, policy) -> float | None:
+    """The step the frozen rule uses: the data's own, never finer than the declared resolution.
+
+    A steady short window may never show the sensor's full step; the asset configuration
+    (``temperature_resolution_c``) then sets the floor. None when the step rule is off.
+    """
+    if policy.unchanged_step_factor is None:
+        return None
+    return max(temperature_step_c(samples), policy.temperature_resolution_c or 0.0)
+
+
 def unchanged_metrics(samples, policy) -> dict[str, tuple[float, str]]:
     """Frozen-sensor metrics: each sensor's longest unchanged span and the data's step."""
-    step = None if policy.unchanged_step_factor is None else temperature_step_c(samples)
+    step = measurement_step_c(samples, policy)
     # Engine 0.7.0 compared against the fixed change exactly; its replays keep that.
     limit = companion_change_c(policy, step) - (0.0 if step is None else STEP_TOLERANCE_C)
     metrics = {

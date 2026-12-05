@@ -6,10 +6,10 @@
 > verisinde yöntem 44 arızalı günün 0'ında teşhis üretebildi, çünkü bu tesisler gereken
 > kanalları ölçmüyor ([THESIS_CONCLUSION.md](THESIS_CONCLUSION.md),
 > [PUBLIC_DATA_LBNL_AFDD.md](PUBLIC_DATA_LBNL_AFDD.md)). Ekrandaki olasılıklar ve model
-> hataları saha doğruluğu değildir.
+> hataları saha doğruluğu değildir; güven düzeyleri kalibre edilmedi.
 
-Aşağıdaki değerler 5 Aralık 2026'da temiz bir kurulumda, uygulama 0.22.0 / motor 0.8.0
-ile bu adımlar izlenerek ölçüldü. Aynı tohumla sayılar aynı çıkar; yalnızca saatler
+Aşağıdaki değerler 5 Aralık 2026'da temiz bir kurulumda, uygulama 0.23.0 / motor 0.9.0
+ile bu adımlar izlenerek ölçüldü (1366×800 ekran, başsız Chrome). Aynı tohumla sayılar aynı çıkar; yalnızca saatler
 değişir.
 
 ## Hazırlık (bir kez, yaklaşık 1 dakika)
@@ -48,7 +48,10 @@ mv .local/demo .local/demo-eski   # yalnızca daha önce demo çalıştırdıysa
   (iki kez). Söyleyin: "Bunlar sentetik pilot kayıtlarıdır; gerçek tesise bağlı değil."
 
 **Olay incelemeleri** sayfası doğrudan inceleme kuyruğuyla açılır; aynı bilgi "Olası
-neden" sütunundadır.
+neden" sütunundadır. Kuyruğun altındaki **Teknisyen geri bildirimi** kartında demoda
+bütün sayılar 0'dır, çünkü kapatılmış olay yoktur. Söyleyin: "Teknisyen olayı kapatırken
+doğru teşhis, yanlış alarm, başka neden veya bilinmiyor seçer; burada sayılır, analizi
+değiştirmez." **Ajan kataloğu** sol menünün en altında, "TEKNİK" başlığı altındadır.
 
 ### 0:30 – 1:00 · Yeni analiz
 
@@ -64,8 +67,11 @@ değiştirmeyin:
 | Örnek sayısı | 360 (6 dakikalık pencere, saniyede bir ölçüm) |
 | Rastgelelik tohumu | 42 |
 
+Aynı sayfanın altında **CSV dosyasından analiz** kartı vardır; sınırlar kartta yazar.
+Demoda kullanmayın, yalnız gösterin.
+
 **Analizi başlat ve kaydet**'e tıklayın. Olay ayrıntısı hemen açılır (ölçülen: analiz
-isteği 45 ms).
+isteği 54 ms).
 
 ### 1:00 – 2:30 · Özet (ilk ekranda)
 
@@ -75,23 +81,29 @@ görünür:
 
 - **Ne oldu?** "Sıcaklık pencere boyunca yükseldi, fan geri bildirimi komutu izlemedi ve
   ölçüm örüntüsü normal çalışmadan ayrıştı." Altında tahmini başlangıç saati yazar.
-- **Olası neden:** "Fan performans kaybı · model olasılığı > %99 (simülasyonda
-  eğitildi)." Hemen altında iki cümlelik bir not vardır: "Fan kaybı ile fan
-  komutu/geri bildirim uyumsuzluğu karışabilir. Ayırt etmek için fan komutunu kısa süre
-  değiştirip geri bildirimi izleyin." **Ayrıntı**'ya tıklayınca açılır: sentetik testte
-  bu iki arıza yaklaşık %81 doğrulukla ayrıldı, yüksek model olasılığı kesinlik değildir
-  ve fan adım testinin tamamı.
+- **Olası neden:** "Fan performans kaybı · Yüksek güven (simülasyonda eğitildi)."
+  **Sayısal değer** açılınca: "Model olasılığı > %99 · kalibre edilmedi: yalnız
+  simülasyonla eğitildi, sahadaki gerçek olasılık değildir." Altında iki cümlelik bir not
+  vardır: "Fan kaybı ile fan komutu/geri bildirim uyumsuzluğu karışabilir. Ayırt etmek
+  için fan komutunu kısa süre değiştirip geri bildirimi izleyin." **Ayrıntı**'ya
+  tıklayınca açılır: pasif ölçümle bu iki arıza yaklaşık %81 doğrulukla ayrıldı, yüksek
+  güven kesinlik değildir, fan adım testinin tamamı ve dijital ikizdeki ölçümü (komutu 60
+  sn boyunca 30 puan düşürmek tam şiddette 80/80 ayırdı; yarı şiddette yalnız "değişti
+  mi" diye bakmak 80 denemenin 40'ında yanıldı, orantılı okuma 80/80 ayırdı; sahada
+  doğrulanmadı).
 - **Ne kontrol edilmeli?** "Fan hızını bağımsız ölçün (takometre) ve kayış, rulman, kanat
   kirliliğini kontrol edin; hız komuta göre orantılı düşükse kapasite kaybı doğrulanır."
 
 Aşağı kaydırın, **Neden adayları**:
 
-- "1. Fan performans kaybı", etiketi **Desteklenen aday**, olasılık çubuğu "> %99".
+- "1. Fan performans kaybı", etiketi **Desteklenen aday**, "Güven: Yüksek"; sayı yine
+  **Sayısal değer** altında, "kalibre edilmedi" notuyla.
 - Eleştiri satırı: "Mevcut ölçümler adayı destekliyor; kesin fiziksel arıza doğrulaması
   yok."
 
-Söyleyin: "> %99, simülasyonda eğitilmiş modelin olasılığıdır; gerçek tesiste bu
-doğruluk ölçülmedi. Fan arızalarını ayırmak için ekrandaki kısa fan testi gerekir."
+Söyleyin: "Yüksek güven, simülasyonda eğitilmiş modelin kalibre edilmemiş
+olasılığıdır; gerçek tesiste bu doğruluk ölçülmedi. Fan arızalarını ayırmak için
+ekrandaki kısa fan testi gerekir; ikizde işe yaradı, sahada denenmedi."
 
 ### 2:30 – 3:30 · Grafik ve hesaplar
 
@@ -101,6 +113,9 @@ doğruluk ölçülmedi. Fan arızalarını ayırmak için ekrandaki kısa fan te
 - **Model değerlendirmesi** bölümünü açın. MAE 0,378 °C, RMSE 0,464 °C, kıyas ("sıcaklık
   ilk değerinde kalsaydı") 1,745 °C, yeterlilik "Uygun". Sentetik tesisin parametreleri
   modelden farklıdır, ama bu yine de saha doğruluğu değildir; kart da bunu yazar.
+- **Kanal kapsamı** bölümünü açın: "Bu pencerede 11/11 kanal ölçülüyor." Bütün arıza
+  sınıfları teşhis edilebilir; teşhis edilemeyen sınıf yok. Gerçek bina verisinde bu
+  liste 3–5/11 kanalla yalnız iki veri kalitesi sınıfına iner.
 - **What-if hesapları** bölümünü açın. "Fan komutu yeniden izlenirse" son sıcaklık
   23,74 °C, temele göre 2,46 °C azalma. Bu varsayımsal bir hesaptır ve ekipmana
   uygulanmaz.
@@ -118,15 +133,16 @@ doğruluk ölçülmedi. Fan arızalarını ayırmak için ekrandaki kısa fan te
 
 Özet kartında **PDF olarak kaydet**'e tıklayın. Başka bir sekmedeyseniz önce Rapor
 sekmesine geçer. Tarayıcının yazdırma penceresinde hedef olarak "PDF olarak kaydet"i
-seçin. A4 ve varsayılan kenar boşluklarıyla çıktı 4 sayfadır. Özet (fan notu ve açılmış
-ayrıntısı dahil) ve sıcaklık grafiği ilk sayfadadır; katlanmış bütün bölümler ve sınırlar
-notu açık basılır.
+seçin. A4 ve varsayılan kenar boşluklarıyla çıktı 5 sayfadır. İlk sayfada özet vardır (sayısal
+değer, fan notu ve açılmış ayrıntısı dahil). Sıcaklık grafiği ve neden adayları ikinci
+sayfadadır; 0.22.0'da grafik ilk sayfadaydı, bu sürümde uzayan özet onu ikinci sayfaya
+itti. Katlanmış bütün bölümler (kanal kapsamı dahil) ve sınırlar notu açık basılır.
 
 ## Yazma yetkisi yoksa
 
 Panel salt okunur anahtarla açıldıysa yeni analiz başlatılamaz. **Olay incelemeleri**
 listesinden demonun kaydettiği fan performans kaybı olayını açın (tohum 45). Aynı
-ekranlar ve aynı fan notu görünür; sayılar biraz farklıdır: MAE 0,402 °C, RMSE 0,485 °C,
+ekranlar, aynı güven düzeyi ve aynı fan notu görünür; sayılar biraz farklıdır: MAE 0,402 °C, RMSE 0,485 °C,
 kıyas 1,709 °C, what-if 23,69 °C ve 2,44 °C azalma.
 
 ## Söylenebilir ve söylenemez
@@ -138,7 +154,8 @@ Söylenebilir:
 
 Söylenemez:
 
-- "Sistem gerçek tesiste fan arızasını %99 doğrulukla bulur." Saha doğruluğu ölçülmedi.
+- "Sistem gerçek tesiste fan arızasını %99 doğrulukla bulur." Saha doğruluğu ölçülmedi;
+  olasılıklar kalibre edilmedi.
 - "Fan kaybı ile fan uyumsuzluğu güvenilir biçimde ayrılır." Sentetik testte bu iki
   sınıfın isabeti yaklaşık %81'dir.
 

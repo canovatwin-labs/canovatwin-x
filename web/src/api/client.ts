@@ -13,14 +13,19 @@ const messages: Record<string, string> = {
   NOT_FOUND: 'İstenen kayıt bulunamadı.',
 };
 
+/** Codes whose server message is already written for the panel reader (in Turkish). */
+const serverWorded = new Set(['CSV_REJECTED']);
+
 export class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
     public requestId = '',
+    detail = '',
   ) {
     super(
-      messages[code] ??
+      (serverWorded.has(code) && detail ? detail : undefined) ??
+        messages[code] ??
         (status === 409
           ? 'Kayıt değişmiş veya işlem bu kayıtla uyumlu değil. Güncel durumu inceleyin.'
           : status === 404
@@ -81,6 +86,7 @@ export class ApiClient {
           response.status,
           envelope.error?.code ?? 'HTTP_ERROR',
           envelope.request_id ?? '',
+          envelope.error?.message ?? '',
         );
         if (response.status === 401) this.onUnauthorized();
         throw error;
@@ -137,8 +143,14 @@ export class ApiClient {
   ) => this.request<RecordAnalysis>('/analyses/scenario', body);
   streamExperiment = (body: Schema['StreamBody']) =>
     this.request<RecordAnalysis>('/analyses/stream', body);
-  transition = (id: string, body: Schema['StatusBody']) =>
-    this.request<Incident>(`/incidents/${encodeURIComponent(id)}/status`, body);
+  feedback = () => this.request<Schema['FeedbackSummary']>('/feedback');
+  coverage = (runId: string) =>
+    this.request<Schema['ChannelCoverage']>(`/runs/${encodeURIComponent(runId)}/coverage`);
+  analyzeCsv = (body: Schema['CSVBody']) => this.request<RecordAnalysis>('/analyses/csv', body);
+  transition = (
+    id: string,
+    body: Omit<Schema['StatusBody'], 'outcome'> & Partial<Pick<Schema['StatusBody'], 'outcome'>>,
+  ) => this.request<Incident>(`/incidents/${encodeURIComponent(id)}/status`, body);
   replay = (id: string) =>
     this.request<Schema['ReplayOutcome']>(`/runs/${encodeURIComponent(id)}/replay`, {});
 }

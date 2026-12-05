@@ -26,7 +26,10 @@ def test_missing_or_invalid_auth_is_rejected(api, path, authorization):
     [
         ("/api/v1/analyses/scenario", {}),
         ("/api/v1/analyses", {}),
-        ("/api/v1/incidents/INC-missing/status", {"target": "closed", "expected_revision": 1, "reason": "x"}),
+        (
+            "/api/v1/incidents/INC-missing/status",
+            {"target": "closed", "expected_revision": 1, "reason": "x", "outcome": "unknown"},
+        ),
         ("/api/v1/runs/RUN-missing/replay", {}),
     ],
 )
@@ -119,7 +122,12 @@ def test_stale_revision_and_illegal_transition_are_conflicts(api, writer):
         api.post(
             base + "/status",
             headers=writer,
-            json={"target": "closed", "expected_revision": 1, "reason": "Skip review"},
+            json={
+                "target": "closed",
+                "expected_revision": 1,
+                "reason": "Skip review",
+                "outcome": "confirmed",
+            },
         ).status_code
         == 409
     )

@@ -858,25 +858,21 @@ details.report-fold > summary h3 {
   margin-top: 4px;
   color: var(--muted);
 }
-.probability {
-  position: relative;
-  height: 22px;
-  border-radius: 6px;
-  background: #152238;
-  overflow: hidden;
+.confidence {
   margin: 6px 0 10px;
 }
-.probability span {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: linear-gradient(90deg, #1e6fd9, var(--cyan));
+.confidence p {
+  margin: 0;
 }
-.probability b {
-  position: relative;
-  padding-left: 8px;
+.confidence-detail summary {
+  cursor: pointer;
   font-size: 12px;
-  line-height: 22px;
-  color: #ffffff;
+  color: var(--muted);
+}
+.confidence-detail small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
 }
 details.tech {
   margin-top: 8px;
@@ -987,9 +983,6 @@ details.limitations > summary {
   h3,
   h4 {
     color: #111827 !important;
-  }
-  .probability {
-    background: #e5e7eb;
   }
   .chart text {
     fill: #374151;
@@ -1138,7 +1131,7 @@ details.tech > summary {
 }
 
 /* Paper is white whether or not "Background graphics" is ticked: dark panels lose their
-   fill, faint secondary text turns dark, and only the probability bar keeps its colour. */
+   fill and faint secondary text turns dark. */
 @media print {
   :root {
     color-scheme: light;
@@ -1165,19 +1158,5 @@ details.tech > summary {
   }
   .chart-marker.injected text {
     fill: #5b21b6;
-  }
-  .probability {
-    background: #e5e7eb !important;
-    border: 1px solid #c7ced9;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-  .probability span {
-    background: #93c5fd !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-  .probability b {
-    color: #111827 !important;
   }
 }

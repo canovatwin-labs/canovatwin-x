@@ -14,6 +14,9 @@ from starlette.exceptions import HTTPException
 from ..assets import AssetDefinition, AssetDetail, AssetSummary
 from ..comparison import ComparisonConflict, RunComparison, compare_runs
 from ..contracts import AnalysisRequest, ResearchInputs
+from ..coverage import ChannelCoverage, channel_coverage
+from ..dataset_intake.models import IntakeError
+from ..dataset_intake.upload import intake_limits, upload_window
 from ..history import HistoryService
 from ..knowledge import demo_documents
 from ..operating import GenerationMetadata, OperatingConditions, generate_operating_case
@@ -27,6 +30,7 @@ from ..persistence.errors import (
 )
 from ..persistence.models import (
     AuditEvent,
+    FeedbackSummary,
     IncidentStatus,
     IncidentSummary,
     RecordedAnalysis,
@@ -45,6 +49,7 @@ from .boundary import APIProblem, RequestBoundaryMiddleware, decode_body, error_
 from .models import (
     APPLICATION_VERSION,
     AnalyzeBody,
+    CSVBody,
     ErrorEnvelope,
     Health,
     Page,
@@ -144,6 +149,9 @@ def create_app(settings: APISettings) -> FastAPI:
     async def status_body(request: Request, user: Annotated[Principal, Depends(writer)]) -> StatusBody:
         return await decode_body(request, StatusBody)
 
+    async def csv_body(request: Request, user: Annotated[Principal, Depends(writer)]) -> CSVBody:
+        return await decode_body(request, CSVBody)
+
     async def stream_body(request: Request, user: Annotated[Principal, Depends(writer)]) -> StreamBody:
         return await decode_body(request, StreamBody)
 
@@ -219,6 +227,22 @@ def create_app(settings: APISettings) -> FastAPI:
             if asset.asset_id == asset_id:
                 return asset
         raise APIProblem(422, "INVALID_REQUEST", "Synthetic experiments require a configured asset")
+
+    def analysis_policy(request: AnalysisRequest, override: Policy | None = None) -> Policy | None:
+        """Engine defaults, then the asset's configured constants, then an explicit override.
+
+        None when nothing differs from the defaults, so unconfigured assets keep exactly
+        the policy (and incident identity) they had before per-asset settings existed.
+        """
+        asset = next((a for a in settings.assets if a.asset_id == request.window.asset_id), None)
+        changes = asset.analysis.policy_overrides() if asset else {}
+        if override is not None:
+            # A small override must not silently replace mvp12's budgets with
+            # the standalone Policy model's core6 defaults.
+            changes |= override.model_dump(exclude_unset=True)
+        if not changes:
+            return None
+        return Policy.model_validate(default_policy(request).model_dump() | changes)
 
     def summarize_asset(rollup):
         definition = next((asset for asset in settings.assets if asset.asset_id == rollup.asset_id), None)
@@ -320,6 +344,12 @@ def create_app(settings: APISettings) -> FastAPI:
         with SQLiteRepository(settings.database, read_only=True) as repo:
             return repo.get_run(run_id)
 
+    @app.get("/api/v1/runs/{run_id}/coverage", response_model=ChannelCoverage)
+    def run_coverage(run_id: ResourceId, user: Annotated[Principal, Depends(reader)]):
+        """Fault classes the run's measured channels can and cannot diagnose."""
+        with SQLiteRepository(settings.database, read_only=True) as repo:
+            return channel_coverage(repo.get_run(run_id).request.window)
+
     @app.get("/api/v1/comparisons", response_model=RunComparison)
     def comparison(
         baseline: ResourceId,
@@ -342,13 +372,7 @@ def create_app(settings: APISettings) -> FastAPI:
     def analyze(
         body: Annotated[AnalyzeBody, Depends(analysis_body)], user: Annotated[Principal, Depends(writer)]
     ):
-        policy = None
-        if body.policy is not None:
-            # A small override must not silently replace mvp12's budgets with
-            # the standalone Policy model's core6 defaults.
-            policy = Policy.model_validate(
-                default_policy(body.request).model_dump() | body.policy.model_dump(exclude_unset=True)
-            )
+        policy = analysis_policy(body.request, body.policy)
         with SQLiteRepository(settings.database) as repo:
             return HistoryService(repo).analyze(body.request, policy=policy, actor=user.actor)
 
@@ -403,7 +427,9 @@ def create_app(settings: APISettings) -> FastAPI:
         with SQLiteRepository(settings.database) as repo:
             if body.capture_history:
                 request = capture_history(repo, request)
-            return HistoryService(repo).analyze(request, actor=user.actor, generation=generation)
+            return HistoryService(repo).analyze(
+                request, policy=analysis_policy(request), actor=user.actor, generation=generation
+            )
 
     @app.post(
         "/api/v1/analyses/stream",
@@ -445,7 +471,34 @@ def create_app(settings: APISettings) -> FastAPI:
         research = ResearchInputs(documents=demo_documents()) if body.profile == "mvp12" else None
         request = AnalysisRequest(window=experiment.window, as_of=experiment.as_of, research=research)
         with SQLiteRepository(settings.database) as repo:
-            return HistoryService(repo).analyze(request, actor=user.actor, stream_experiment=experiment)
+            return HistoryService(repo).analyze(
+                request, policy=analysis_policy(request), actor=user.actor, stream_experiment=experiment
+            )
+
+    @app.post(
+        "/api/v1/analyses/csv",
+        response_model=RecordedAnalysis,
+        status_code=201,
+        openapi_extra=_body_schema("CSVBody"),
+    )
+    def analyze_csv(body: Annotated[CSVBody, Depends(csv_body)], user: Annotated[Principal, Depends(writer)]):
+        """Analyse an uploaded site CSV; rejections carry a Turkish message for the panel."""
+        configured_asset(body.asset_id)
+        try:
+            window = upload_window(
+                body.csv.encode("utf-8"),
+                timestamp_column=body.timestamp_column,
+                channels=body.channels,
+                asset_id=body.asset_id,
+                count=body.count,
+            )
+        except IntakeError as error:
+            raise APIProblem(422, "CSV_REJECTED", error.turkish) from None
+        request = AnalysisRequest(window=window, as_of=window.samples[-1].timestamp)
+        base = analysis_policy(request) or default_policy(request)
+        policy = Policy.model_validate(base.model_dump() | intake_limits(body.expected_interval_s, window))
+        with SQLiteRepository(settings.database) as repo:
+            return HistoryService(repo).analyze(request, policy=policy, actor=user.actor)
 
     @app.post(
         "/api/v1/incidents/{incident_id}/status",
@@ -463,9 +516,16 @@ def create_app(settings: APISettings) -> FastAPI:
             expected_revision=body.expected_revision,
             reason=body.reason,
             actor=user.actor,
+            outcome=body.outcome,
         )
         with SQLiteRepository(settings.database) as repo:
             return repo.transition(change)
+
+    @app.get("/api/v1/feedback", response_model=FeedbackSummary)
+    def feedback(user: Annotated[Principal, Depends(reader)]):
+        """Technician outcomes of closed incidents, counted from the audit trail."""
+        with SQLiteRepository(settings.database, read_only=True) as repo:
+            return repo.feedback_summary()
 
     @app.post(
         "/api/v1/runs/{run_id}/replay",
@@ -488,7 +548,7 @@ def create_app(settings: APISettings) -> FastAPI:
     def openapi():
         schema = original_openapi()
         definitions = schema.setdefault("components", {}).setdefault("schemas", {})
-        for model in (AnalyzeBody, ScenarioBody, StatusBody, ReplayBody, StreamBody):
+        for model in (AnalyzeBody, ScenarioBody, StatusBody, ReplayBody, StreamBody, CSVBody):
             generated = model.model_json_schema(ref_template="#/components/schemas/{model}")
             definitions.update(generated.pop("$defs", {}))
             definitions[model.__name__] = generated

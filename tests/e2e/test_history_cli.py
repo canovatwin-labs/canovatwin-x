@@ -159,3 +159,20 @@ def test_separate_processes_preserve_history_and_replay(tmp_path):
         "history", "runs", original["result"]["incident_id"], "--db", str(database), "--format", "json"
     )
     assert len(runs) == 2
+
+
+def test_cli_close_requires_a_technician_outcome(saved, monkeypatch, capsys):
+    path, record = saved
+    base = ["history", "transition", record.result.incident_id, "--db", str(path), "--reason", "Saha"]
+    code, _ = invoke(monkeypatch, capsys, [*base, "--to", "investigating", "--revision", "1"])
+    assert code == 0
+    code, output = invoke(monkeypatch, capsys, [*base, "--to", "closed", "--revision", "2"])
+    assert code == 2 and "Invalid input" in output.err
+    code, output = invoke(
+        monkeypatch, capsys, [*base, "--to", "closed", "--revision", "2", "--outcome", "false_alarm"]
+    )
+    assert code == 0
+    code, output = invoke(
+        monkeypatch, capsys, ["history", "audit", record.result.incident_id, "--db", str(path)]
+    )
+    assert code == 0 and "outcome=false_alarm" in output.out.splitlines()[0]

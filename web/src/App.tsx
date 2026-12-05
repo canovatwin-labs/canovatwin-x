@@ -187,10 +187,6 @@ export function App() {
             <NavIcon name="new" />
             Yeni analiz
           </a>
-          <a href="#/agents" aria-current={route === '/agents' ? 'page' : undefined}>
-            <NavIcon name="agents" />
-            Ajan kataloğu
-          </a>
           <a href="#/stream" aria-current={route.startsWith('/stream') ? 'page' : undefined}>
             <NavIcon name="stream" />
             Akış laboratuvarı
@@ -198,6 +194,17 @@ export function App() {
           <a href="#/compare" aria-current={routePath === '/compare' ? 'page' : undefined}>
             <NavIcon name="compare" />
             Koşum karşılaştırması
+          </a>
+          <p className="sidebar-caption nav-group" id="nav-technical">
+            TEKNİK
+          </p>
+          <a
+            href="#/agents"
+            aria-current={route === '/agents' ? 'page' : undefined}
+            aria-describedby="nav-technical"
+          >
+            <NavIcon name="agents" />
+            Ajan kataloğu
           </a>
         </nav>
         <div className="sidebar-bottom">

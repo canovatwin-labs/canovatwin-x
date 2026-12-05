@@ -4,9 +4,10 @@ import type { Schema } from './api/types';
 import type { Session } from './App';
 import { Badge, Empty, ErrorNotice, Loading, PageHeading, Pager } from './components';
 import { useLoad } from './hooks';
-import { agentName, date, groups, likelyCause, scenarios } from './labels';
+import { agentName, date, groups, likelyCause, outcomes, scenarios } from './labels';
 import { ConditionsForm, ExperimentGuide, defaultConditions } from './Experiment';
 import { AssetSelector } from './Assets';
+import { CsvUpload } from './CsvUpload';
 
 export function IncidentList({ api }: { api: ApiClient }) {
   const [status, setStatus] = useState('');
@@ -156,7 +157,44 @@ export function IncidentList({ api }: { api: ApiClient }) {
           )
         )}
       </section>
+      <FeedbackCounts api={api} refresh={refresh} />
     </>
+  );
+}
+
+/** Technician outcomes of closed incidents, counted from the audit trail. */
+function FeedbackCounts({ api, refresh }: { api: ApiClient; refresh: number }) {
+  const { data, error } = useLoad(() => api.feedback(), [api, refresh]);
+  return (
+    <section className="card feedback-counts" aria-labelledby="feedback-title">
+      <h2 id="feedback-title">Teknisyen geri bildirimi</h2>
+      <p className="muted">
+        Kapalı olaylarda kapanışta seçilen sonuç sayılır; yeniden açılan olay sayımdan çıkar. Bu
+        sayım analiz sonucunu değiştirmez.
+      </p>
+      {error !== undefined ? (
+        <ErrorNotice error={error} />
+      ) : data ? (
+        <dl className="feedback-grid">
+          <div>
+            <dt>Kapalı olay</dt>
+            <dd>{data.closed}</dd>
+          </div>
+          {outcomes.map(([id, name]) => (
+            <div key={id}>
+              <dt>{name}</dt>
+              <dd>{data[id]}</dd>
+            </div>
+          ))}
+          <div>
+            <dt>Geri bildirimsiz</dt>
+            <dd>{data.without_feedback}</dd>
+          </div>
+        </dl>
+      ) : (
+        <Loading />
+      )}
+    </section>
   );
 }
 
@@ -340,6 +378,7 @@ export function NewAnalysis({
           conditions={conditions}
         />
       </div>
+      <CsvUpload session={session} assetId={assetId} assetReady={assetReady} />
     </>
   );
 }

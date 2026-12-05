@@ -1,4 +1,4 @@
-import { waitFor, fireEvent, render, screen } from '@testing-library/react';
+import { waitFor, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { NewAnalysis, IncidentList } from '../src/pages';
@@ -119,10 +119,12 @@ it('opens on the review queue, with no plant view or charts above it', async () 
   const run = vi.spyOn(current.api, 'run');
   const { container } = render(<IncidentList api={current.api} />);
   expect(await screen.findByRole('table')).toBeVisible();
-  // The external review measured the table about 1,400 px down the page.
+  // The external review measured the table about 1,400 px down the page. Technician
+  // feedback counts come after the queue, never above it.
   expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual([
     'Olay incelemeleri',
     'İnceleme kuyruğu',
+    'Teknisyen geri bildirimi',
   ]);
   expect(screen.queryByText('Kaydedilmiş tesis görünümü')).toBeNull();
   expect(screen.queryByRole('img')).toBeNull();
@@ -143,4 +145,35 @@ it('leaves the time and sample count to the incident header in the detail view',
   expect(screen.getByText('Penceredeki son ölçüm')).toBeVisible();
   expect(screen.queryByText(/Son kaydedilen ölçüm · /)).toBeNull();
   expect(screen.queryByText(/kayıtlı örnek/)).toBeNull();
+});
+
+it('counts technician feedback of closed incidents below the queue', async () => {
+  const current = session();
+  vi.spyOn(current.api, 'incidents').mockResolvedValue({ items: [], limit: 10, offset: 0 });
+  vi.spyOn(current.api, 'feedback').mockResolvedValue({
+    closed: 7,
+    confirmed: 3,
+    false_alarm: 2,
+    other_cause: 1,
+    unknown: 0,
+    without_feedback: 1,
+  });
+  render(<IncidentList api={current.api} />);
+  const section = await screen.findByRole('region', { name: 'Teknisyen geri bildirimi' });
+  await waitFor(() => expect(within(section).getByText('Yanlış alarm')).toBeVisible());
+  const counts = Object.fromEntries(
+    [...section.querySelectorAll('dl > div')].map((item) => [
+      item.querySelector('dt')!.textContent,
+      item.querySelector('dd')!.textContent,
+    ]),
+  );
+  expect(counts).toEqual({
+    'Kapalı olay': '7',
+    'Doğru teşhis': '3',
+    'Yanlış alarm': '2',
+    'Başka neden': '1',
+    Bilinmiyor: '0',
+    'Geri bildirimsiz': '1',
+  });
+  expect(section).toHaveTextContent('analiz sonucunu değiştirmez');
 });

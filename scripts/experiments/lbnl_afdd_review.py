@@ -21,6 +21,9 @@ quality gate abstains instead of reporting them as lost sensors. --no-declare-un
 reproduces the first run, before that declaration existed.
 
 Ground truth is never given to the methods; it is joined only when scoring.
+
+The report also lists, per file and mapping, which fault classes the measured channels
+can and cannot diagnose (canovatwin.coverage), and prints that list.
 """
 
 import argparse
@@ -35,6 +38,7 @@ from zoneinfo import ZoneInfo
 
 from canovatwin.analysis.quality import BOUNDS
 from canovatwin.contracts import AnalysisRequest, ResearchInputs, SensorSample, TelemetryWindow
+from canovatwin.coverage import channel_coverage, coverage_text
 from canovatwin.evaluation.baseline import predict_threshold
 from canovatwin.knowledge import demo_documents
 from canovatwin.policy import Policy
@@ -282,6 +286,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.output_dir.exists():
         parser.error("output directory exists; choose a new one")
     sources, results = {}, []
+    coverage: dict[str, dict] = {}
     for name, (facility, zone_name, kind) in FILES.items():
         path = args.raw_dir / f"{name}.csv"
         sources[name] = {
@@ -305,6 +310,22 @@ def main(argv: list[str] | None = None) -> int:
                     samples=samples,
                     unmeasured=unmeasured(kind, mapping) if args.declare_unmeasured else (),
                 )
+                found = channel_coverage(window)
+                entry = coverage.setdefault(
+                    f"{name}/{mapping}",
+                    {
+                        "measured": list(found.measured),
+                        "diagnosable": [c.fault_code.value for c in found.diagnosable],
+                        "not_diagnosable": {c.fault_code.value: c.reason for c in found.not_diagnosable},
+                        "text": coverage_text(found),
+                        "days": 0,
+                        "days_with_other_coverage": 0,
+                    },
+                )
+                entry["days"] += 1
+                entry["days_with_other_coverage"] += entry["diagnosable"] != [
+                    c.fault_code.value for c in found.diagnosable
+                ]
                 for method in ("threshold", "core6", "mvp12"):
                     outcome = run_method(method, window)
                     results.append(
@@ -340,6 +361,7 @@ def main(argv: list[str] | None = None) -> int:
         "sources": sources,
         "skipped": [r for r in results if "skipped" in r],
         "summary": summary,
+        "channel_coverage": coverage,
         "setpoint_band_check": setpoint_band_check(args.raw_dir),
     }
     (args.output_dir / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False))
@@ -350,6 +372,9 @@ def main(argv: list[str] | None = None) -> int:
         for row in scored:
             writer.writerow({**row, "candidates": " ".join(row["candidates"])})
     print(json.dumps({k: v["all"] for k, v in summary.items()}, indent=1))
+    for key, entry in coverage.items():
+        print(f"\n## {key} ({entry['days']} gün, farklı kapsamlı gün {entry['days_with_other_coverage']})")
+        print(entry["text"])
     return 0
 
 

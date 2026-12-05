@@ -1,6 +1,6 @@
 # CanovaTwin X — Güncel yetenek ve tamamlanma durumu
 
-**5 Aralık 2026 · Uygulama 0.22.0 / Motor 0.8.0 · Öğrenilmiş arıza imzası ve dış inceleme düzeltmeleri geliştirme dalı**
+**5 Aralık 2026 · Uygulama 0.23.0 / Motor 0.9.0 · Öğrenilmiş arıza imzası ve dış inceleme düzeltmeleri geliştirme dalı**
 
 Dış inceleme düzeltmeleri: model hatası artık analiz modelinin bilmediği tesise
 karşı ölçülür (`dynamic-1.1`); komut satırının referans üreteci ve `dynamic-1.0` modelle aynı denklemi kullandığından bu kayıtlar "öz-tutarlılık, doğrulama değil" olarak etiketlenir; üretilen veriler
@@ -108,7 +108,7 @@ Global Supervisor, ortak fabrika, izinli araçlar, görev/araç/süre bütçeler
 
 ### L7 — Kullanıcı erişimi: CLI, API ve operasyon/deney paneli çalışıyor
 
-Analiz, katalog, geçmiş, ayrıntı, durum değişikliği, denetim ve replay komutları var. FastAPI ile 18 HTTP yolu, okuma/yazma anahtarları ve yerel OpenAPI çalışır. Aynı servisten açılan React paneli, 11 senaryo, iki profil, olay filtresi/sayfalama, rapor, telemetri grafiği/tablosu, kanıtlar, ajan izi, durum yönetimi ve yeniden analizi sunar. Operasyon görünümünde gerçek kayıtla doldurulan tesis şeması, sayfaya ait sayaçlar ve sıcaklık/güç eğrileri vardır. Deney formu çalışma koşullarını düzenler; telemetri ekranı ayrıca fan grafiğini sunar. Çevrimdışı deney CLI'si üç yöntemi karşılaştırıp raporlar; veri seti CLI'si dış CSV dosyalarını doğrular ve isteğe bağlı sınırlı keşif incelemesi yapar. Panelde aynı ekipmanın iki kayıtlı koşumu karşılaştırılabilir; dış veri ekranı yok. Eski ölçümler canlı olarak sunulmaz. Ayrı kapsamlı Agent Workbench, çoklu deney karşılaştırmalı Digital Twin Lab ve kişisel kullanıcı yönetimi henüz yoktur.
+Analiz, katalog, geçmiş, ayrıntı, durum değişikliği, denetim ve replay komutları var. FastAPI ile 21 HTTP yolu, okuma/yazma anahtarları ve yerel OpenAPI çalışır. Aynı servisten açılan React paneli, 11 senaryo, iki profil, olay filtresi/sayfalama, rapor, telemetri grafiği/tablosu, kanıtlar, ajan izi, durum yönetimi ve yeniden analizi sunar. Operasyon görünümünde gerçek kayıtla doldurulan tesis şeması, sayfaya ait sayaçlar ve sıcaklık/güç eğrileri vardır. Deney formu çalışma koşullarını düzenler; telemetri ekranı ayrıca fan grafiğini sunar. Çevrimdışı deney CLI'si üç yöntemi karşılaştırıp raporlar; veri seti CLI'si dış CSV dosyalarını doğrular ve isteğe bağlı sınırlı keşif incelemesi yapar. Panelde aynı ekipmanın iki kayıtlı koşumu karşılaştırılabilir. Yeni analiz sayfasındaki CSV kartı tek bir dosyayı (en fazla 1 MB, son 3–600 satır) aynı doğrulayıcıdan geçirip analiz eder; ayrı bir dış veri ekranı yoktur. Olay kapatılırken teknisyen geri bildirimi seçilir ve sayımı olay listesinde görünür; raporda kanal kapsamı listelenir. Eski ölçümler canlı olarak sunulmaz. Ayrı kapsamlı Agent Workbench, çoklu deney karşılaştırmalı Digital Twin Lab ve kişisel kullanıcı yönetimi henüz yoktur.
 
 Akış laboratuvarı, L3'ün çevrimdışı aktarım deneyini L4'te kayıtlı reçete ve
 L7'de operatör akışına bağlar. Toplam 18 HTTP yolu vardır. Varlık kataloğu ve ekipman bazlı geçmiş/deney akışı vardır. Gerçek gateway

@@ -24,6 +24,33 @@ Mevcut anahtarları değiştirmeden yalnızca `assets` alanı eklenebilir:
 }
 ```
 
+### Tesis başına analiz ayarları (motor 0.9.0)
+
+Her tanım isteğe bağlı bir `analysis` bloğu taşıyabilir. Verilen değer o ekipmanın
+analizlerinde motor varsayılanının yerine geçer; verilmeyen değer varsayılanda kalır.
+Blok yoksa analiz önceki sürümle birebir aynıdır.
+
+| Alan | Varsayılan | Anlamı |
+|---|---|---|
+| `nominal_cooling_kw` | 10 | Anma soğutma kapasitesi (kW); kapasite notu ve soğutma kuralları |
+| `nominal_airflow_m3s` | 2,5 | Anma hava debisi (m³/s) |
+| `temperature_resolution_c` | yok | Sıcaklık sensörlerinin çözünürlüğü (°C); donma kuralı bunu en küçük ölçüm adımı sayar |
+| `high_inlet_c` | 27 | Yüksek giriş sıcaklığı eşiği (°C) |
+| `temperature_rise_c` | 1 | Pencere içinde anlamlı sıcaklık artışı (°C) |
+| `sensor_disagreement_c` | 2 | Giriş ve referans sensörü arasındaki izinli fark (°C) |
+| `capacity_use_ratio` | 0,7 | BT yükü / kapasite oranı; bunun üstünde "kapasite sınırda" notu |
+
+```json
+{"asset_id":"site-crac-03","name":"CRAC 3","location":"Salon B","analysis":{"nominal_cooling_kw":40,"temperature_resolution_c":0.5,"high_inlet_c":25}}
+```
+
+Kullanılan politika her kayıtta saklanır; replay ayarlar sonradan değişse de kayıttaki
+politikayı kullanır. Sentetik ikiz 10 kW'lık tek bölgedir: sentetik bir ünitede
+kapasiteyi veya debiyi değiştirmek o ünitenin kendi senaryolarını analizle uyumsuz
+yapar. Bu ayarlar API ile gönderilen ya da panelden CSV olarak yüklenen saha verisi
+içindir. Ölçüm: çözünürlük ayarının etkisi
+[THESIS_CONCLUSION.md](THESIS_CONCLUSION.md) bölüm 3'te.
+
 Bu örnek tek başına tam API yapılandırması değildir; mevcut `database`,
 `read_token` ve `write_token` korunmalıdır. Tanım değişiklikleri sunucu yeniden
 başlatılınca yüklenir. Kimlikler benzersiz ve URL güvenli olmalıdır; eski
@@ -63,7 +90,8 @@ değerle doldurulmaz. Üretici emniyet sınırı veya PUE iddiası yapılmaz.
 
 ## Uyumluluk
 
-SQLite şeması değiştirilmedi. Eski ayarlar varsayılan katalogla açılır; eski
+Bu belgedeki katalog SQLite şemasını değiştirmedi (şema 2'deki tek değişiklik teknisyen
+geri bildirimi sütunudur; [HISTORY.md](HISTORY.md)). Eski ayarlar varsayılan katalogla açılır; eski
 üretim metadatasında olmayan ekipman kimliği varsayılan kimlikle yüklenir.
 `transport-1.0` parmak izi, eski varsayılan ekipman anahtarını normalleştirerek
 korunur. Yeni ekipmanın üretim metadatası, penceresi ve akış yapılandırması aynı

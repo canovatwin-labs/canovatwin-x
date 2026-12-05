@@ -24,7 +24,7 @@ Testler doğrudan `src` içindeki güncel kodu kullanır. `uv` yerine `python3 -
 
 ## Güncel durum
 
-Uygulama sürümü **0.22.0**, analiz motoru **0.8.0**. 12 uzmanlı çekirdek, öğrenilmiş arıza imzası sınıflandırıcısı (`fault-signature-v2`), yerel API ve React inceleme paneli çalışır durumda. Katmanlar ve rollerin durumu [PROJECT_STATUS.md](PROJECT_STATUS.md), değişiklikler [CHANGELOG.md](../CHANGELOG.md) içinde. Eski sprint raporları [archive/](archive/README.md) altındadır.
+Uygulama sürümü **0.23.0**, analiz motoru **0.9.0**. 12 uzmanlı çekirdek, öğrenilmiş arıza imzası sınıflandırıcısı (`fault-signature-v2`), yerel API ve React inceleme paneli çalışır durumda. Katmanlar ve rollerin durumu [PROJECT_STATUS.md](PROJECT_STATUS.md), değişiklikler [CHANGELOG.md](../CHANGELOG.md) içinde. Eski sprint raporları [archive/](archive/README.md) altındadır.
 
 ## Tek tıkla demo
 
@@ -55,6 +55,11 @@ Organizasyon deposuna geçiş adımları [GITHUB_SETUP.md](GITHUB_SETUP.md) içi
 - Kanıt değerleri kaynak ölçümlerden tekrar hesaplanır. Doğrulanmamış bulgu veya değiştirilmiş rapor yayımlanmaz.
 - İstatistik, hipotez, karşı kanıt, kaynak ölçüm kimlikleri ve ajan çalışma izleri JSON çıktısında bulunur.
 - İsteğe bağlı SQLite kaydı: girdi, politika, sonuç, kanıt, ajan izi ve denetim geçmişi birlikte saklanır.
+- Soğutma kapasitesi, sensör çözünürlüğü ve temel eşikler ekipman yapılandırmasının `analysis` bloğundan okunur ([ASSETS.md](ASSETS.md)); blok yoksa varsayılanlar aynıdır.
+- Kanal kapsama raporu: penceredeki ölçülen kanallara göre teşhis edilebilen ve edilemeyen arıza sınıfları. Metin çıktısının sonunda, panelde raporda ve `GET /api/v1/runs/{id}/coverage` ile görünür.
+- Olay kapatılırken teknisyen geri bildirimi seçilir (doğru teşhis, yanlış alarm, başka neden, bilinmiyor); denetim izine yazılır, olay listesinde sayımı görünür, analiz sonucunu değiştirmez.
+- Panelden CSV yükleme: Yeni analiz sayfasındaki kart, dosyayı `canovatwin-dataset` doğrulayıcısından geçirir; sınırlar ekranda yazar, hata mesajları Türkçedir.
+- Model olasılığı panelde Yüksek / Orta / Düşük güven olarak gösterilir; sayı açılır ayrıntıda "kalibre edilmedi" notuyla durur.
 - Sıfır LLM çağrısı. Aktüatör komutu sözleşmede ifade edilemez; gerçek PLC adaptörü yoktur.
 
 ## Yerel API
@@ -146,7 +151,7 @@ Temel web paneli tamamlandı. Geniş Digital Twin Lab/Agent Workbench, PostgreSQ
 
 Aday nedenler kurallar ve dijital ikiz verisiyle eğitilmiş küçük bir sınıflandırıcıyla üretilir; LLM kullanılmaz. Sınıflandırıcı yalnızca sentetik veriyle eğitilmiştir, gerçek tesiste doğrulanmamıştır ([LEARNING.md](LEARNING.md)). Fan kaybı ile fan uyumsuzluğu pasif ölçümle tam ayrılamaz; rapor bu durumda fan komutuna adım testi önerir. Birleşik senaryo için tek bir kesin etiket yerine bileşen adayları gösterilir.
 
-Kanıt doğrulaması hesapların ve bağlantıların tutarlılığını denetler; fiziksel nedenin doğrulandığı anlamına gelmez. Tesisle kalibrasyon henüz yapılmadı; sentetik karşılaştırma ve gerçek veri doğrulamasının sınırları [EVALUATION.md](EVALUATION.md) içinde. Simülatörün nominal kapasite/debi değerleri değiştirilirse analiz politikasındaki nominal değerler de ilgili ekipman profiline göre ayarlanmalıdır.
+Kanıt doğrulaması hesapların ve bağlantıların tutarlılığını denetler; fiziksel nedenin doğrulandığı anlamına gelmez. Tesisle kalibrasyon henüz yapılmadı; sentetik karşılaştırma ve gerçek veri doğrulamasının sınırları [EVALUATION.md](EVALUATION.md) içinde. Gerçek bir tesisin anma kapasitesi, hava debisi ve sensör çözünürlüğü ekipman tanımının `analysis` bloğuna yazılmalıdır ([ASSETS.md](ASSETS.md)); sentetik ikiz 10 kW'tır ve onun ünitelerinde bu değerler değiştirilmemelidir.
 
 Süre bütçesi araç çağrılarından önce/sonra denetlenir; çalışan bir Python fonksiyonunu zorla sonlandırmaz. Bu runtime yalnızca paket içindeki güvenilir araçları yürütür. Harici LLM veya eklenti eklenmeden önce iptal, süreç izolasyonu ve sağlayıcı zaman aşımı tasarlanmalıdır.
 
