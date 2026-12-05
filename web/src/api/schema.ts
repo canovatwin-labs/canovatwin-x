@@ -674,7 +674,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.20.2
+       * @default 0.21.0
        */
       application_version: string;
       /**
@@ -812,6 +812,12 @@ export interface components {
        * @enum {string}
        */
       latest_analysis_status: "completed" | "blocked";
+      /**
+       * Latest Capacity Limit
+       * @default false
+       */
+      latest_capacity_limit: boolean;
+      latest_fault_code?: components["schemas"]["FaultCode"] | null;
       /** Latest Report Status */
       latest_report_status: ("clear" | "needs_review" | "insufficient_data") | null;
       /** Latest Run Id */
@@ -929,6 +935,11 @@ export interface components {
     /** Policy */
     Policy: {
       /**
+       * Capacity Use Ratio
+       * @default 0.7
+       */
+      capacity_use_ratio: number | null;
+      /**
        * Fan Error Pct
        * @default 10
        */
@@ -984,6 +995,11 @@ export interface components {
        */
       max_tools_per_agent: number;
       /**
+       * Max Unchanged S
+       * @default 60
+       */
+      max_unchanged_s: number | null;
+      /**
        * Max Window S
        * @default 3600
        */
@@ -1018,6 +1034,11 @@ export interface components {
        * @default 1
        */
       temperature_rise_c: number;
+      /**
+       * Unchanged Companion C
+       * @default 0.25
+       */
+      unchanged_companion_c: number;
     };
     /** Principal */
     Principal: {
@@ -1058,7 +1079,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.20.2
+       * @default 0.21.0
        */
       application_version: string;
       /**

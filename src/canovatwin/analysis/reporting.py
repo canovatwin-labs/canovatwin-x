@@ -53,7 +53,13 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
             "Hipotezler deterministik adaylardır; doğrulanmış arıza veya olasılık tahmini değildir.",
         )
     if status == "needs_review" and not hypotheses:
-        limitations += ("Mevcut kurallar bu belirti için destekli bir kök neden adayı üretemedi.",)
+        if any(o.code == "COOLING_CAPACITY_LIMIT" for o in observations):
+            limitations += (
+                "Arıza adayı yok; ısınma, BT yükünün soğutma kapasitesine yaklaşmasıyla açıklanabilir. "
+                "Bu bir arıza teşhisi değildir.",
+            )
+        else:
+            limitations += ("Mevcut kurallar bu belirti için destekli bir kök neden adayı üretemedi.",)
     research = None
     if ctx.request.research is not None:
         research = ResearchSummary(
@@ -92,5 +98,5 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
         limitations=limitations,
         human_review_required=external or status != "clear",
         research=research,
-        next_checks=next_checks(hypotheses),
+        next_checks=next_checks(hypotheses, observations),
     )

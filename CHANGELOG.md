@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.21.0 — Donmuş sensör, kapasite sınırı ve dürüst fan uyarısı (motor 0.7.0)
+
+Dış incelemenin bütün bulguları önce yeniden üretildi; sayılar ve yöntem
+[THESIS_CONCLUSION.md](docs/THESIS_CONCLUSION.md) bölüm 2–3 içinde,
+`scripts/experiments/review_conditions.py` ile yeniden üretilir.
+
+- **Motor 0.7.0 — donmuş sensör.** Giriş veya referans sıcaklık sensörü en az 60 s
+  aynı değeri gösterirken aynı bölgedeki diğer sensör en az 0,25 °C değiştiyse veri
+  kalitesi hatası verilir ("veri yetersiz") ve kontrol adımı önerilir. İncelemenin
+  denemesi (30. örnekten sonra sabit sensör) 0.6.1'de 20/20 "belirti yok" verirdi,
+  şimdi 20/20 "veri yetersiz". Eşik 884 normal pencerede seçildi: 0,1 °C'ye
+  yuvarlanmış veride yanlış alarm 0/884; yalnız süreye bakan kural 599 s'lik sabit
+  kalmalara alarm verirdi.
+- **Motor 0.7.0 — kapasite sınırı.** "İnceleme gerekli" bir raporda son üçte birdeki BT
+  yükü anma soğutma kapasitesinin en az %70'iyse "Soğutma kapasitesi sınırda" gözlemi
+  ve kapasite kontrol adımı eklenir. 420 normal pencerede nedensiz çıkan 108
+  incelemenin hepsi artık bu açıklamayı taşır. Gözlem kendi başına alarm üretmez;
+  hiçbir pencerenin durumu değişmedi.
+- **Eski kayıtlar yeniden oynatılır.** Yeni kurallar politikada kapatılabilir alanlardır;
+  motor 0.6.1 kayıtları bu kurallar kapalıyken yeniden oynatılır ve birebir aynı
+  sonucu verir (iki gerçek 0.6.1 kaydıyla test edildi). Yeni alanlar olay kimliğine
+  katılmaz. Daha eski motor kayıtları yine açıkça reddedilir. 22 vakalık
+  değerlendirmenin bütün vaka sonuçları 0.6.1 ile aynıdır.
+- **Fan uyarısı.** Fan performans kaybı veya fan uyumsuzluğu adaylardan biri olduğunda
+  özet kartı ikisinin karışabildiğini, sentetik isabetin yaklaşık %81 olduğunu, yüksek
+  olasılığın kesinlik olmadığını ve ayırt edici fan adım testini yazar. Zor koşulda fan
+  kaybı 30 çalışmanın 14'ünde aday listesinde hiç yoktu; bu yüzden uyarı tek aday
+  için de gösterilir.
+- **Listelerde neden.** Olay incelemeleri tablosu ve "Son olaylar" kartı her olayın
+  olası nedenini gösterir (öncü aday, "Veri yetersiz", "Soğutma kapasitesi sınırda",
+  "Arıza bulunmadı"). Olay özeti API'de `latest_fault_code` ve
+  `latest_capacity_limit` alanlarını taşır.
+- **Operasyon merkezi** yalnızca ekipman filosu ve son olaylardan oluşur. Başka ekranları
+  tekrar eden sanal tesis görünümü, uzman katmanları ve açık/kapalı halka kaldırıldı;
+  açık/kapalı sayısı "Son olaylar" başlığında tek satırdır.
+- **Demo** ikinci sanal üniteye (`synthetic-unit-02`, toplu iş yükü) bir normal çalışma
+  kaydı ekler; demo artık beş analiz kaydeder. Fan kaybı kaydı listelerin başında kalır.
+- **Geçmiş eşleşmeleri** aynı benzerlik ve adayları taşıyan satırları birleştirip kayıt
+  sayısını yazar.
+- README amaç, kurulum, demo, sonuçlar ve sınırlara indirildi. `docs/demo.md` değerleri
+  temiz bir kurulumda yeniden ölçüldü.
+- Değişmeyen sınırlar tezde yazıldı: sınıflandırıcı yalnız simülasyonla eğitildi (gerçek
+  bina verisinde 0/44), 1 °C altı sensör sapması yakalanmıyor (0,5 °C: 0/20).
+
 ## 0.20.2 — Özet ilk ekranda ve basılabilir rapor (motor 0.6.1)
 
 - Uygulama sürümü 0.20.2: panel değiştiği halde sürüm 0.20.1 kaldığı için mevcut

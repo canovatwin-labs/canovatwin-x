@@ -4,7 +4,7 @@ import type { Schema } from './api/types';
 import type { Session } from './App';
 import { Badge, Empty, ErrorNotice, Loading, PageHeading, Pager, Stat } from './components';
 import { useLoad } from './hooks';
-import { agentName, date, groups, scenarios } from './labels';
+import { agentName, date, groups, likelyCause, scenarios } from './labels';
 import { ConditionsForm, ExperimentGuide, defaultConditions } from './Experiment';
 import { LatestRunPreview } from './Overview';
 import { AssetSelector } from './Assets';
@@ -110,6 +110,7 @@ export function IncidentList({ api }: { api: ApiClient }) {
                         <th>Olay / ekipman</th>
                         <th>İnceleme</th>
                         <th>Son rapor</th>
+                        <th>Olası neden</th>
                         <th>Çalışma</th>
                         <th>Son güncelleme</th>
                         <th>
@@ -137,6 +138,15 @@ export function IncidentList({ api }: { api: ApiClient }) {
                                   : item.latest_report_status
                               }
                             />
+                          </td>
+                          <td>
+                            {likelyCause(
+                              item.latest_analysis_status === 'blocked'
+                                ? 'blocked'
+                                : item.latest_report_status,
+                              item.latest_fault_code,
+                              item.latest_capacity_limit,
+                            )}
                           </td>
                           <td>{item.run_count}</td>
                           <td>{date(item.updated_at)}</td>

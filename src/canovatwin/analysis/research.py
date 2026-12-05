@@ -131,6 +131,7 @@ _TERMS = {
     "CONTROL_OSCILLATION": "control oscillation fan kontrol salınım",
     "HUMIDITY_LOW": "humidity nem",
     "HUMIDITY_HIGH": "humidity nem",
+    "COOLING_CAPACITY_LIMIT": "cooling capacity load soğutma kapasite yük",
 }
 
 

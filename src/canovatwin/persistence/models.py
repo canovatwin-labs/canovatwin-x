@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, Field, StringConstraints, field_validator, model_validator
 
-from ..contracts import AnalysisRequest, AnalysisRun, Contract, Identifier, VerificationResult
+from ..contracts import AnalysisRequest, AnalysisRun, Contract, FaultCode, Identifier, VerificationResult
 from ..identity import incident_identifier
 from ..operating import GenerationMetadata
 from ..policy import Policy
@@ -105,6 +105,9 @@ class IncidentSummary(Contract):
     latest_run_id: Identifier
     latest_analysis_status: Literal["completed", "blocked"]
     latest_report_status: Literal["clear", "needs_review", "insufficient_data"] | None
+    # The latest report's leading candidate and capacity note, so lists can name a cause.
+    latest_fault_code: FaultCode | None = None
+    latest_capacity_limit: bool = False
 
 
 class RunSummary(Contract):

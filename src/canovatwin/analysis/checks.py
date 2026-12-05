@@ -4,7 +4,7 @@ The checks are advice for people. They never command equipment, and the report k
 them separate from evidence.
 """
 
-from ..contracts import FaultCode, Hypothesis
+from ..contracts import FaultCode, Hypothesis, Observation
 
 FAN_PAIR_TEST = (
     "Fan arızalarını ayırmak için fan komutunu kısa süre değiştirin (örneğin %60 → %80): geri "
@@ -49,14 +49,33 @@ CHECKS: dict[FaultCode, str] = {
     FaultCode.COMBINED: "Hem fan/hava tarafını hem soğutma tarafını ayrı ayrı kontrol edin.",
 }
 
+UNCHANGED_SENSOR_CHECK = (
+    "Değişmeyen sıcaklık sensörünü yerinde kontrol edin: referans termometreyle karşılaştırın ve "
+    "veri toplayıcının sensörden yeni değer alıp almadığına, son değeri tekrar edip etmediğine bakın."
+)
+CAPACITY_CHECK = (
+    "BT yükünü soğutma ünitesinin anma kapasitesiyle karşılaştırın ve fan komutunun üst sınıra "
+    "yaklaşıp yaklaşmadığına bakın; yük kalıcı olarak yüksekse yükü dağıtmayı veya ek soğutma "
+    "kapasitesini değerlendirin."
+)
+# Observations that call for a check of their own, after the candidates' checks.
+OBSERVATION_CHECKS = {
+    "QUALITY_INLET_UNCHANGED_S": UNCHANGED_SENSOR_CHECK,
+    "QUALITY_REFERENCE_INLET_UNCHANGED_S": UNCHANGED_SENSOR_CHECK,
+    "COOLING_CAPACITY_LIMIT": CAPACITY_CHECK,
+}
+
 MAX_CHECKS = 4
 
 
-def next_checks(hypotheses: tuple[Hypothesis, ...]) -> tuple[str, ...]:
+def next_checks(
+    hypotheses: tuple[Hypothesis, ...], observations: tuple[Observation, ...] = ()
+) -> tuple[str, ...]:
     """Checks in candidate order; the fan discrimination test leads when both fan faults remain."""
     codes = [hypothesis.fault_code for hypothesis in hypotheses]
     checks = []
     if FaultCode.FAN_LOSS in codes and FaultCode.FAN_MISMATCH in codes:
         checks.append(FAN_PAIR_TEST)
     checks.extend(CHECKS[code] for code in dict.fromkeys(codes))
-    return tuple(checks[:MAX_CHECKS])
+    checks.extend(OBSERVATION_CHECKS[o.code] for o in observations if o.code in OBSERVATION_CHECKS)
+    return tuple(dict.fromkeys(checks))[:MAX_CHECKS]

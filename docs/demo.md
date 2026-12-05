@@ -8,8 +8,9 @@
 > [PUBLIC_DATA_LBNL_AFDD.md](PUBLIC_DATA_LBNL_AFDD.md)). Ekrandaki olasılıklar ve model
 > hataları saha doğruluğu değildir.
 
-Aşağıdaki değerler 4 Aralık 2026'da uygulama 0.20.2 / motor 0.6.1 ile bu adımlar
-izlenerek ölçüldü. Aynı tohumla sayılar aynı çıkar; yalnızca saatler değişir.
+Aşağıdaki değerler 5 Aralık 2026'da temiz bir kurulumda, uygulama 0.21.0 / motor 0.7.0
+ile bu adımlar izlenerek ölçüldü. Aynı tohumla sayılar aynı çıkar; yalnızca saatler
+değişir.
 
 ## Hazırlık (bir kez, yaklaşık 1 dakika)
 
@@ -20,9 +21,10 @@ uv sync --locked --extra dev --no-editable
 .venv/bin/canovatwin-api demo
 ```
 
-- `demo`, `.local/demo/` altında ayrı bir yapılandırma ve veritabanı kurar, dört örnek
-  analiz kaydeder (normal, sensör kaybı, soğutma kaybı, fan performans kaybı) ve paneli
-  yazma yetkili oturumla tarayıcıda açar.
+- `demo`, `.local/demo/` altında ayrı bir yapılandırma ve veritabanı kurar, beş örnek
+  analiz kaydeder ve paneli yazma yetkili oturumla tarayıcıda açar. `synthetic-unit-01`
+  için normal, sensör kaybı, soğutma kaybı ve fan performans kaybı; `synthetic-unit-02`
+  için kesikli yükte (6 kW) bir normal çalışma kaydı.
 - Terminalde yazan bağlantı demo anahtarını içerir. Yalnızca kendi bilgisayarınızda
   kullanın; sunuma, ekran görüntüsüne veya belgeye koymayın. Panel anahtarı açılır açılmaz
   adres çubuğundan siler.
@@ -32,12 +34,15 @@ uv sync --locked --extra dev --no-editable
 
 ### 0:00 – 0:30 · Operasyon merkezi
 
-İlk açılan ekran budur. Gösterin:
+İlk açılan ekran budur; yalnızca iki blok vardır. Gösterin:
 
-- **Ekipman filosu:** `synthetic-unit-01` ve `synthetic-unit-02`, sanal ünitelerdir.
-- **Operasyon kuyruğu:** Demonun kaydettiği 4 olay.
-- **Kaydedilmiş tesis görünümü:** Son çalışmanın sanal tesis şeması ve "Canlı bağlantı
-  yok" etiketi. Söyleyin: "Bu bir sentetik pilot; gerçek tesise bağlı değil."
+- **Ekipman filosu:** "2 ekipman · 5 kayıtlı analiz". `synthetic-unit-01` ve
+  `synthetic-unit-02` sanal ünitelerdir; ikisinin de kaydı vardır.
+- **Son olaylar:** "Son 5 olay · 5 açık veya inceleniyor · 0 kapalı". Her satırda olası
+  neden yazar: Fan performans kaybı, Soğutma kaybı, Eksik sensör verisi, Arıza bulunmadı
+  (iki kez). Söyleyin: "Bunlar sentetik pilot kayıtlarıdır; gerçek tesise bağlı değil."
+
+**Olay incelemeleri** listesinde de aynı bilgi "Olası neden" sütunundadır.
 
 ### 0:30 – 1:00 · Yeni analiz
 
@@ -53,7 +58,8 @@ değiştirmeyin:
 | Örnek sayısı | 360 (6 dakikalık pencere, saniyede bir ölçüm) |
 | Rastgelelik tohumu | 42 |
 
-**Analizi başlat ve kaydet**'e tıklayın. Yaklaşık 3 saniye sonra olay ayrıntısı açılır.
+**Analizi başlat ve kaydet**'e tıklayın. Yaklaşık 3 saniye sonra olay ayrıntısı açılır
+(ölçülen: 2,6 s).
 
 ### 1:00 – 2:30 · Özet (ilk ekranda)
 
@@ -64,7 +70,12 @@ görünür:
 - **Ne oldu?** "Sıcaklık pencere boyunca yükseldi, fan geri bildirimi komutu izlemedi ve
   ölçüm örüntüsü normal çalışmadan ayrıştı." Altında tahmini başlangıç saati yazar.
 - **Olası neden:** "Fan performans kaybı · model olasılığı > %99 (simülasyonda
-  eğitildi)."
+  eğitildi)." Hemen altında bir not vardır: fan performans kaybı ile fan
+  komutu/geri bildirim uyumsuzluğu karışabilir; sentetik testte bu iki arıza yaklaşık %81
+  doğrulukla ayrıldı; yüksek model olasılığı kesinlik değildir. Not, ayırt edici kontrolü
+  de yazar: fan komutunu kısa süre değiştirin (örneğin %60 → %80); geri bildirim komutla
+  orantılı değişiyorsa kapasite kaybı, sabit kalıyorsa sürücü/geri bildirim uyumsuzluğu
+  daha olasıdır.
 - **Ne kontrol edilmeli?** "Fan hızını bağımsız ölçün (takometre) ve kayış, rulman, kanat
   kirliliğini kontrol edin; hız komuta göre orantılı düşükse kapasite kaybı doğrulanır."
 
@@ -75,7 +86,7 @@ Aşağı kaydırın, **Neden adayları**:
   yok."
 
 Söyleyin: "> %99, simülasyonda eğitilmiş modelin olasılığıdır; gerçek tesiste bu
-doğruluk ölçülmedi."
+doğruluk ölçülmedi. Fan arızalarını ayırmak için ekrandaki kısa fan testi gerekir."
 
 ### 2:30 – 3:30 · Grafik ve hesaplar
 
@@ -94,7 +105,7 @@ doğruluk ölçülmedi."
 - **Telemetri** sekmesi: son ölçüme dayalı sanal tesis şeması ve ölçüm grafikleri. Fan
   komutu ile geri bildiriminin ayrıştığını burada gösterin. Özet kartı bu sekmede de üstte
   kalır.
-- **Kanıtlar** sekmesi (41): her adayın dayandığı, ham ölçümden yeniden hesaplanan
+- **Kanıtlar** sekmesi (44): her adayın dayandığı, ham ölçümden yeniden hesaplanan
   değerler.
 - **Ajan izi** sekmesi: hangi uzmanın hangi adımı çalıştırdığı.
 
@@ -102,15 +113,15 @@ doğruluk ölçülmedi."
 
 Özet kartında **PDF olarak kaydet**'e tıklayın. Başka bir sekmedeyseniz önce Rapor
 sekmesine geçer. Tarayıcının yazdırma penceresinde hedef olarak "PDF olarak kaydet"i
-seçin. A4 ve varsayılan kenar boşluklarıyla çıktı 4 sayfadır. Özet ve sıcaklık grafiği
-ilk sayfadadır; katlanmış bütün bölümler ve sınırlar notu açık basılır.
+seçin. A4 ve varsayılan kenar boşluklarıyla çıktı 4 sayfadır. Özet (fan notu dahil) ve
+sıcaklık grafiği ilk sayfadadır; katlanmış bütün bölümler ve sınırlar notu açık basılır.
 
 ## Yazma yetkisi yoksa
 
 Panel salt okunur anahtarla açıldıysa yeni analiz başlatılamaz. **Olay incelemeleri**
 listesinden demonun kaydettiği fan performans kaybı olayını açın (tohum 45). Aynı
-ekranlar görünür; sayılar biraz farklıdır: MAE 0,402 °C, RMSE 0,485 °C, kıyas 1,709 °C,
-what-if 23,69 °C ve 2,44 °C azalma.
+ekranlar ve aynı fan notu görünür; sayılar biraz farklıdır: MAE 0,402 °C, RMSE 0,485 °C,
+kıyas 1,709 °C, what-if 23,69 °C ve 2,44 °C azalma.
 
 ## Söylenebilir ve söylenemez
 

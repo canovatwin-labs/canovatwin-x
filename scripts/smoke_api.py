@@ -102,8 +102,8 @@ def verify() -> dict:
                         assert private["write_token"].encode() not in asset
                 call("POST", "/api/v1/analyses/scenario", {}, role="read", expected=403)
                 ready = call("GET", "/api/v1/health", role="read")
-                assert ready["application_version"] == version("canovatwin-x") == "0.20.2"
-                assert ready["engine_version"] == "0.6.1"
+                assert ready["application_version"] == version("canovatwin-x") == "0.21.0"
+                assert ready["engine_version"] == "0.7.0"
                 assert len(call("GET", "/api/v1/agents", role="read")) == 36
                 first = last = None
                 for profile in ("core6", "mvp12"):
@@ -235,11 +235,11 @@ def verify() -> dict:
                     == 1
                 )
                 schema = call("GET", "/openapi.json", role=None)
-                assert schema["info"]["version"] == "0.20.2"
+                assert schema["info"]["version"] == "0.21.0"
                 assert len(schema["paths"]) == 18
                 return {
-                    "application_version": "0.20.2",
-                    "engine_version": "0.6.1",
+                    "application_version": "0.21.0",
+                    "engine_version": "0.7.0",
                     "scenario_profile_checks": 22,
                     "dynamic_scenario_workload_checks": 33,
                     "concurrent_writes": 4,

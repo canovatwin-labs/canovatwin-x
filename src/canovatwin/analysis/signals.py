@@ -61,6 +61,9 @@ def signal_metrics(ctx: AnalysisContext) -> dict[str, tuple[float, str]]:
         "humidity_min_pct": (min(humidity), "pct"),
         "humidity_max_pct": (max(humidity), "pct"),
     }
+    if ctx.policy.capacity_use_ratio is not None:
+        # IT load in the last third over the unit's nominal cooling capacity.
+        metrics["cooling_capacity_use"] = (fmean(load[-n:]) / ctx.policy.nominal_cooling_kw, "ratio")
     centered_temperature = [v - mean_temp for v in inlet]
     mean_feedback = fmean(feedback)
     centered_feedback = [v - mean_feedback for v in feedback]

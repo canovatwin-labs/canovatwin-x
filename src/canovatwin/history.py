@@ -9,7 +9,7 @@ from .operating import GenerationMetadata
 from .persistence.errors import ReplayIncompatible
 from .persistence.models import RecordedAnalysis, ReplayOutcome
 from .persistence.repository import AnalysisRepository
-from .policy import Policy, default_policy
+from .policy import REPLAYABLE_ENGINE_VERSIONS, Policy, default_policy, replay_policy
 from .stream_experiment import StreamExperiment
 from .supervisor import Supervisor
 from .version import ENGINE_VERSION
@@ -55,11 +55,14 @@ class HistoryService:
 
     def replay(self, run_id: str, *, actor: str = "local-user") -> ReplayOutcome:
         original = self.repository.get_run(run_id)
-        if original.engine_version != ENGINE_VERSION:
-            raise ReplayIncompatible("Replay requires the same engine version as the recorded analysis")
+        if original.engine_version not in REPLAYABLE_ENGINE_VERSIONS:
+            raise ReplayIncompatible(
+                f"Engine {ENGINE_VERSION} replays records of engines {', '.join(sorted(REPLAYABLE_ENGINE_VERSIONS))}"
+            )
+        # Older records replay with the rules their engine did not have switched off.
         record = self.analyze(
             original.request,
-            policy=original.policy,
+            policy=replay_policy(original.policy, original.engine_version),
             actor=actor,
             replay_of=run_id,
             generation=original.generation,

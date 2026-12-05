@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from ..assets import AssetRollup
 from ..contracts import Contract
+from ..policy import replay_policy
 from .errors import (
     Conflict,
     CorruptRecord,
@@ -32,7 +33,10 @@ _TRANSITIONS = {
     IncidentStatus.CLOSED: frozenset({IncidentStatus.OPEN}),
 }
 _SUMMARY_SQL = """SELECT i.*, (SELECT COUNT(*) FROM analysis_runs a WHERE a.incident_id=i.incident_id) AS run_count,
-    r.run_id AS latest_run_id, r.status AS latest_analysis_status, r.report_status AS latest_report_status
+    r.run_id AS latest_run_id, r.status AS latest_analysis_status, r.report_status AS latest_report_status,
+    json_extract(r.payload, '$.result.report.hypotheses[0].fault_code') AS latest_fault_code,
+    EXISTS (SELECT 1 FROM json_each(r.payload, '$.result.report.observations') o
+        WHERE json_extract(o.value, '$.code') = 'COOLING_CAPACITY_LIMIT') AS latest_capacity_limit
     FROM incidents i JOIN analysis_runs r ON r.sequence =
     (SELECT MAX(a.sequence) FROM analysis_runs a WHERE a.incident_id=i.incident_id)"""
 
@@ -58,6 +62,15 @@ def _decode_row[Model: Contract](model: type[Model], row: sqlite3.Row) -> Model:
     except (TypeError, ValueError):
         raise CorruptRecord("Stored metadata contains an unsupported value type") from None
     return _decode(model, payload)
+
+
+def _decode_summary(row: sqlite3.Row) -> IncidentSummary:
+    values = dict(row)
+    values["latest_capacity_limit"] = bool(values["latest_capacity_limit"])
+    try:
+        return IncidentSummary.model_validate_json(json.dumps(values))
+    except (ValidationError, ValueError, TypeError):
+        raise CorruptRecord("Stored data does not match its declared schema") from None
 
 
 def _page(limit: int, offset: int) -> None:
@@ -178,7 +191,14 @@ class SQLiteRepository:
                 return stored
             if record.replay_of:
                 source = self.get_run(record.replay_of)
-                if source.request != record.request or source.policy != record.policy:
+                policy = source.policy
+                if record.engine_version != source.engine_version:
+                    # A newer engine replays an older record with the newer rules switched off.
+                    try:
+                        policy = replay_policy(source.policy, source.engine_version)
+                    except ValueError as error:
+                        raise Conflict(str(error)) from error
+                if source.request != record.request or policy != record.policy:
                     raise Conflict("Replay must retain its original request and policy")
             incident = self._execute("SELECT * FROM incidents WHERE incident_id=?", (incident_id,)).fetchone()
             if incident is None:
@@ -302,7 +322,7 @@ class SQLiteRepository:
         row = self._execute(_SUMMARY_SQL + " WHERE i.incident_id=?", (incident_id,)).fetchone()
         if row is None:
             raise NotFound("Incident was not found")
-        return _decode_row(IncidentSummary, row)
+        return _decode_summary(row)
 
     def list_incidents(
         self,
@@ -330,7 +350,7 @@ class SQLiteRepository:
             _SUMMARY_SQL + where + " ORDER BY r.sequence DESC LIMIT ? OFFSET ?",
             tuple(parameters + [limit, offset]),
         ).fetchall()
-        return tuple(_decode_row(IncidentSummary, row) for row in rows)
+        return tuple(_decode_summary(row) for row in rows)
 
     def asset_inventory(
         self,

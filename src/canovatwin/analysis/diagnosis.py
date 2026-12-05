@@ -119,7 +119,23 @@ def investigate(ctx: AnalysisContext) -> AnomalyResult:
                     evidence_ids=(evidence["normal"].evidence_id,),
                 )
             )
-    return AnomalyResult(detected=bool(observations), observations=tuple(observations))
+    detected = bool(observations)
+    capacity = signals.get("cooling_capacity_use")
+    # Context for an anomaly already found, not an alarm of its own: a normal unit near
+    # its capacity warms up, and the report should say so instead of naming no cause.
+    if detected and capacity is not None and capacity.value >= p.capacity_use_ratio:
+        observations.append(
+            Observation(
+                code="COOLING_CAPACITY_LIMIT",
+                message=(
+                    "Soğutma kapasitesi sınırda: son bölümde BT yükünün anma soğutma kapasitesine "
+                    f"oranı %{capacity.value * 100:.0f}. Isınma, yükün kapasiteye yaklaşmasından "
+                    "kaynaklanabilir."
+                ),
+                evidence_ids=(capacity.evidence_id,),
+            )
+        )
+    return AnomalyResult(detected=detected, observations=tuple(observations))
 
 
 def _data_availability(ctx: AnalysisContext) -> DiagnosisResult:

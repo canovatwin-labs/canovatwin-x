@@ -2,18 +2,13 @@ import { useState } from 'react';
 import type { ApiClient } from './api/client';
 import { Badge, Empty, ErrorNotice, Loading, PageHeading } from './components';
 import { useLoad } from './hooks';
-import { agentName, date, groups } from './labels';
-import { LatestRunPreview } from './Overview';
+import { date, likelyCause } from './labels';
 
 export function Operations({ api }: { api: ApiClient }) {
   const [refresh, setRefresh] = useState(0);
   const state = useLoad(async () => {
-    const [assets, agents, incidents] = await Promise.all([
-      api.assets(),
-      api.agents(),
-      api.incidents(''),
-    ]);
-    return { assets, agents, incidents };
+    const [assets, incidents] = await Promise.all([api.assets(), api.incidents('')]);
+    return { assets, incidents };
   }, [api, refresh]);
   const data = state.data;
   const open = data?.incidents.items.filter((incident) => incident.status !== 'closed').length ?? 0;
@@ -115,110 +110,12 @@ export function Operations({ api }: { api: ApiClient }) {
               <section className="card">
                 <div className="section-heading">
                   <div>
-                    <p className="eyebrow">İNCELEME DAĞILIMI</p>
-                    <h2>Operasyon kuyruğu</h2>
-                  </div>
-                  <Badge value="simulation" />
-                </div>
-                <div className="ops-distribution">
-                  <svg
-                    viewBox="0 0 180 180"
-                    role="img"
-                    aria-label={`Son ${data.incidents.items.length} olay: ${open} açık veya inceleniyor, ${closed} kapalı`}
-                  >
-                    <circle className="ring-track" cx="90" cy="90" r="66" />
-                    {data.incidents.items.length > 0 && (
-                      <circle
-                        className="ring-value"
-                        cx="90"
-                        cy="90"
-                        r="66"
-                        pathLength="100"
-                        strokeDasharray={`${(open / data.incidents.items.length) * 100} 100`}
-                        transform="rotate(-90 90 90)"
-                      />
-                    )}
-                    <text className="ring-count" x="90" y="88" textAnchor="middle">
-                      {data.incidents.items.length}
-                    </text>
-                    <text className="ring-label" x="90" y="111" textAnchor="middle">
-                      KAYITLI OLAY
-                    </text>
-                  </svg>
-                  <div className="distribution-key">
-                    <p>
-                      <span className="key-dot cyan" />
-                      Açık / inceleniyor <b>{open}</b>
-                    </p>
-                    <p>
-                      <span className="key-dot slate" />
-                      Kapalı <b>{closed}</b>
-                    </p>
-                    <small>Son 10 olayın açık ve incelenen kayıtları</small>
-                    <small>Arıza olasılığı veya başarı skoru değildir.</small>
-                  </div>
-                </div>
-              </section>
-            </div>
-            {data.incidents.items[0] ? (
-              <LatestRunPreview
-                api={api}
-                runId={data.incidents.items[0].latest_run_id}
-                foldCharts
-              />
-            ) : (
-              <section className="card ops-empty">
-                <p className="eyebrow">DİJİTAL İKİZ LABORATUVARI</p>
-                <h2>İlk ölçüm penceresiyle başlayın</h2>
-                <p className="muted">
-                  Grafikler kayıtlı veriden oluşturulur. Bir senaryo çalıştırdığınızda sıcaklık, fan
-                  tepkisi ve termal güç burada görünür.
-                </p>
-                <a className="button primary" href="#/stream">
-                  Akış deneyi oluştur ↗
-                </a>
-              </section>
-            )}
-            <div className="ops-grid">
-              <section className="card">
-                <div className="section-heading">
-                  <div>
-                    <p className="eyebrow">UZMAN KATMANLARI</p>
-                    <h2>Çalışan uzmanlar</h2>
-                  </div>
-                  <a href="#/agents">Kataloğu incele ↗</a>
-                </div>
-                <div className="domain-grid">
-                  {Object.entries(groups).map(([group, name]) => {
-                    const agents = data.agents.filter(
-                      (agent) => agent.group === group && agent.status === 'active',
-                    );
-                    if (!agents.length) return null;
-                    return (
-                      <div key={group} className="domain-cell">
-                        <span className="domain-code">{group}</span>
-                        <div>
-                          <strong>{name}</strong>
-                          <small>
-                            {agents
-                              .map((agent) => agentName(agent.agent_id, agent.name))
-                              .join(' · ')}
-                          </small>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                <p className="hint">
-                  {data.agents.filter((agent) => agent.status === 'planned').length} rol daha yol
-                  haritasında; henüz uygulanmadı.
-                </p>
-              </section>
-              <section className="card">
-                <div className="section-heading">
-                  <div>
                     <p className="eyebrow">KAYITLI İNCELEMELER</p>
                     <h2>Son olaylar</h2>
+                    <small className="muted">
+                      Son {data.incidents.items.length} olay · {open} açık veya inceleniyor ·{' '}
+                      {closed} kapalı
+                    </small>
                   </div>
                   <a href="#/incidents">Tümünü aç ↗</a>
                 </div>
@@ -227,8 +124,19 @@ export function Operations({ api }: { api: ApiClient }) {
                     {data.incidents.items.slice(0, 5).map((incident) => (
                       <a key={incident.incident_id} href={`#/incidents/${incident.incident_id}`}>
                         <span>
-                          <strong>{incident.asset_id}</strong>
-                          <small className="mono">{incident.incident_id}</small>
+                          <strong>
+                            {likelyCause(
+                              incident.latest_analysis_status === 'blocked'
+                                ? 'blocked'
+                                : incident.latest_report_status,
+                              incident.latest_fault_code,
+                              incident.latest_capacity_limit,
+                            )}
+                          </strong>
+                          <small>
+                            {incident.asset_id} ·{' '}
+                            <span className="mono">{incident.incident_id}</span>
+                          </small>
                         </span>
                         <Badge
                           value={incident.latest_report_status ?? incident.latest_analysis_status}
@@ -237,7 +145,9 @@ export function Operations({ api }: { api: ApiClient }) {
                     ))}
                   </div>
                 ) : (
-                  <Empty>Henüz olay kaydı yok.</Empty>
+                  <Empty>
+                    Henüz olay kaydı yok. İlk analizi “Yeni deney başlat” ile çalıştırın.
+                  </Empty>
                 )}
               </section>
             </div>
