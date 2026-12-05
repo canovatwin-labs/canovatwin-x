@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from ..contracts import AnalysisRun, Contract
+from ..coverage import CHANNEL_LABELS, ChannelCoverage
 
 Split = Literal["train", "validation", "test"]
 Isolation = Literal["asset", "time"]
@@ -25,6 +26,39 @@ CHANNEL_UNITS: dict[str, tuple[str, ...]] = {
 class Channel(Contract):
     column: str = Field(min_length=1, max_length=100)
     unit: str = Field(min_length=1, max_length=16)
+
+
+class IntakeError(ValueError):
+    """A rejected CSV. ``str()`` is the English text; ``turkish`` is shown in the panel."""
+
+    def __init__(self, message: str, turkish: str):
+        super().__init__(message)
+        self.turkish = turkish
+
+
+def check_mapping(timestamp_column: str, channels: dict[str, Channel]) -> None:
+    """One CSV column per canonical channel, in a supported unit."""
+    if not channels:
+        raise IntakeError(
+            "At least one channel must be mapped", "En az bir kanalı bir CSV sütunuyla eşleyin."
+        )
+    unknown = set(channels) - set(CHANNEL_UNITS)
+    if unknown:
+        raise IntakeError("Unknown canonical channel", f"Bilinmeyen kanal: {', '.join(sorted(unknown))}.")
+    columns = [channel.column for channel in channels.values()]
+    if len(set(columns + [timestamp_column])) != len(columns) + 1:
+        raise IntakeError(
+            "CSV columns must map to exactly one canonical field",
+            "Her CSV sütunu yalnız bir kanala (veya zaman damgasına) eşlenebilir.",
+        )
+    for name, channel in channels.items():
+        if channel.unit not in CHANNEL_UNITS[name]:
+            raise IntakeError(
+                f"Unsupported unit for {name}: {channel.unit}",
+                f"{CHANNEL_LABELS[name][0].upper()}{CHANNEL_LABELS[name][1:]} için birim desteklenmiyor: "
+                f"{channel.unit} "
+                f"(desteklenen: {', '.join(CHANNEL_UNITS[name])}).",
+            )
 
 
 class Partition(Contract):
@@ -57,14 +91,7 @@ class DatasetManifest(Contract):
 
     @model_validator(mode="after")
     def consistent_mapping(self):
-        if set(self.channels) - set(CHANNEL_UNITS):
-            raise ValueError("Unknown canonical channel")
-        columns = [channel.column for channel in self.channels.values()]
-        if len(set(columns + [self.timestamp_column])) != len(columns) + 1:
-            raise ValueError("CSV columns must map to exactly one canonical field")
-        for name, channel in self.channels.items():
-            if channel.unit not in CHANNEL_UNITS[name]:
-                raise ValueError(f"Unsupported unit for {name}: {channel.unit}")
+        check_mapping(self.timestamp_column, self.channels)
         if {part.split for part in self.partitions} != {"train", "validation", "test"}:
             raise ValueError("All three evaluation splits are required")
         if len({part.partition_id for part in self.partitions}) != len(self.partitions):
@@ -122,3 +149,4 @@ class ExternalReviewReport(Contract):
     count: int = Field(ge=3, le=600)
     input_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     run: AnalysisRun
+    coverage: ChannelCoverage | None = None

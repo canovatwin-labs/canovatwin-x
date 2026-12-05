@@ -1,7 +1,11 @@
 """Human-readable presentation, separate from analysis and persistence."""
 
-from .contracts import AnalysisRun
+import re
+
+from .contracts import AnalysisRun, Hypothesis
 from .persistence.models import RecordedAnalysis
+
+_PROBABILITY = re.compile(r"model olasılığı ([^;()]+)")
 
 SELF_CONSISTENCY_NOTE = (
     "  Not: Bu pencere referans üreticiyle (veya dynamic-1.0 ile) üretildi. Üretici, D06 modeliyle "
@@ -20,6 +24,30 @@ def model_check_is_self_consistent(record: RecordedAnalysis) -> bool:
     return generation is None or generation.generator_version == "dynamic-1.0"
 
 
+def confidence_level(probability: float) -> str:
+    """Display band for an uncalibrated classifier probability (same bands as the panel)."""
+    if probability >= 0.8:
+        return "Yüksek"
+    if probability >= 0.5:
+        return "Orta"
+    return "Düşük"
+
+
+def _explanation(run: AnalysisRun, hypothesis: Hypothesis) -> str:
+    """Lead with the confidence band; the number follows with its calibration caveat."""
+    supporting = set(hypothesis.supporting_evidence)
+    values = [
+        e.value for e in run.evidence if e.evidence_id in supporting and e.metric.startswith("signature_p_")
+    ]
+    if not values:
+        return hypothesis.explanation
+    level = confidence_level(max(values))
+    return _PROBABILITY.sub(
+        lambda match: f"{level} güven; model olasılığı {match.group(1)}, kalibre edilmedi",
+        hypothesis.explanation,
+    )
+
+
 def render_text(run: AnalysisRun, *, self_consistency: bool = False) -> str:
     """Plain text report. ``self_consistency`` marks a model error that is not an independent check."""
     lines = [
@@ -36,7 +64,7 @@ def render_text(run: AnalysisRun, *, self_consistency: bool = False) -> str:
             f"Bulgu: {o.message} [kanıt: {', '.join(o.evidence_ids)}]" for o in run.report.observations
         )
         for h in run.report.hypotheses:
-            lines.append(f"Aday {h.fault_code}: {h.explanation}")
+            lines.append(f"Aday {h.fault_code}: {_explanation(run, h)}")
             lines.append(f"  Destek: {', '.join(h.supporting_evidence)}")
             if h.contradicting_evidence:
                 lines.append(f"  Karşı kanıt: {', '.join(h.contradicting_evidence)}")

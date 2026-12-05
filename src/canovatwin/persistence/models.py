@@ -86,12 +86,25 @@ class RecordedAnalysis(Contract):
         return self
 
 
+# The technician's verdict when closing an incident. It is review metadata in the audit
+# trail; it never changes an analysis record or its result.
+Outcome = Literal["confirmed", "false_alarm", "other_cause", "unknown"]
+OUTCOMES: tuple[str, ...] = ("confirmed", "false_alarm", "other_cause", "unknown")
+
+
 class Transition(Contract):
     incident_id: Identifier
     target: IncidentStatus
     expected_revision: int = Field(ge=1)
     actor: Actor
     reason: Reason
+    outcome: Outcome | None = None
+
+    @model_validator(mode="after")
+    def outcome_only_on_close(self):
+        if self.outcome is not None and self.target != IncidentStatus.CLOSED:
+            raise ValueError("A technician outcome is recorded only when an incident is closed")
+        return self
 
 
 class IncidentSummary(Contract):
@@ -131,6 +144,19 @@ class AuditEvent(Contract):
     new_status: IncidentStatus | None
     reason: str
     revision: int = Field(ge=1)
+    # Schema 2; events written before it, and status changes other than closing, carry None.
+    outcome: Outcome | None = None
+
+
+class FeedbackSummary(Contract):
+    """Latest technician outcome of each currently closed incident."""
+
+    closed: int = Field(ge=0)
+    confirmed: int = Field(ge=0)
+    false_alarm: int = Field(ge=0)
+    other_cause: int = Field(ge=0)
+    unknown: int = Field(ge=0)
+    without_feedback: int = Field(ge=0)
 
 
 class ReplayOutcome(Contract):

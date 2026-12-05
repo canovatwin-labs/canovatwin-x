@@ -129,7 +129,7 @@ def test_unknown_database_is_preserved(path):
 
 
 def test_future_schema_version_rejected(path, record):
-    execute(path, "PRAGMA user_version=2")
+    execute(path, "PRAGMA user_version=3")
     with pytest.raises(UnsupportedSchema):
         SQLiteRepository(path)
     assert execute(path, "SELECT COUNT(*) FROM analysis_runs") == [(1,)]

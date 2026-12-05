@@ -5,9 +5,10 @@ coarse sensor resolution, normal operation near cooling capacity, fan loss under
 conditions, and small inlet sensor offsets. Synthetic data only; nothing here is a
 field result.
 
-    .venv/bin/python scripts/experiments/review_conditions.py
+    .venv/bin/python scripts/experiments/review_conditions.py [frozen|resolution|mixed|capacity|fan|bias ...]
 """
 
+import sys
 from collections import Counter
 from datetime import UTC, datetime
 from itertools import product
@@ -160,6 +161,38 @@ def resolution():
         print(f"resolution {res} C: " + ", ".join(counts))
 
 
+def mixed_resolution():
+    print("## Mixed resolution: inlet 1 C, reference 0.1 C (engine 0.9.0 asset setting)")
+    grid = [
+        case(Scenario.NORMAL, seed, OperatingConditions(workload=workload, baseline_load_kw=load)).window
+        for workload, load, seed in product(("steady", "cyclic", "batch"), (4.2, 7.0), range(20))
+    ]
+    windows = [
+        tuple(
+            s.model_copy(
+                update={
+                    "inlet_c": float(round(s.inlet_c)),
+                    "reference_inlet_c": round(s.reference_inlet_c, 1),
+                }
+            )
+            for s in w.samples
+        )
+        for w in grid
+    ]
+    for name, policy in (
+        ("step from data", Policy()),
+        ("declared 1.0 C", Policy(temperature_resolution_c=1.0)),
+    ):
+        false = sum(alarms(samples, policy) for samples in windows)
+        caught = [
+            sum(alarms(frozen_after(samples, field), policy) for samples in windows) for field, _ in PAIRS
+        ]
+        print(
+            f"{name}: false alarms {false}/{len(windows)}; freeze after sample 30 caught "
+            f"inlet {caught[0]}/{len(windows)}, reference {caught[1]}/{len(windows)}"
+        )
+
+
 def capacity():
     print("## Normal operation near cooling capacity")
     causeless, explained, ratios = 0, 0, []
@@ -220,10 +253,16 @@ def bias():
         print(f"+{offset} C, seeds 0-19: {dict(statuses)}; top {dict(top)}")
 
 
+SECTIONS = {
+    "frozen": frozen,
+    "resolution": resolution,
+    "mixed": mixed_resolution,
+    "capacity": capacity,
+    "fan": fan,
+    "bias": bias,
+}
+
 if __name__ == "__main__":
     print(f"Engine {ENGINE_VERSION}")
-    frozen()
-    resolution()
-    capacity()
-    fan()
-    bias()
+    for name in sys.argv[1:] or SECTIONS:
+        SECTIONS[name]()

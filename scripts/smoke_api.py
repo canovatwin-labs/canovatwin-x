@@ -102,8 +102,8 @@ def verify() -> dict:
                         assert private["write_token"].encode() not in asset
                 call("POST", "/api/v1/analyses/scenario", {}, role="read", expected=403)
                 ready = call("GET", "/api/v1/health", role="read")
-                assert ready["application_version"] == version("canovatwin-x") == "0.22.0"
-                assert ready["engine_version"] == "0.8.0"
+                assert ready["application_version"] == version("canovatwin-x") == "0.23.0"
+                assert ready["engine_version"] == "0.9.0"
                 assert len(call("GET", "/api/v1/agents", role="read")) == 36
                 first = last = None
                 for profile in ("core6", "mvp12"):
@@ -148,13 +148,46 @@ def verify() -> dict:
                 external_claim["window"]["source"] = "declared_external"
                 call("POST", "/api/v1/analyses", {"request": external_claim}, expected=422)
                 incident = last["result"]["incident_id"]
-                for revision, target in ((1, "investigating"), (2, "closed")):
+                for revision, target, outcome in (
+                    (1, "investigating", {}),
+                    (2, "closed", {"outcome": "unknown"}),
+                ):
                     call(
                         "POST",
                         f"/api/v1/incidents/{incident}/status",
-                        {"target": target, "expected_revision": revision, "reason": "Loopback HTTP test"},
+                        {
+                            "target": target,
+                            "expected_revision": revision,
+                            "reason": "Loopback HTTP test",
+                            **outcome,
+                        },
                         expected=200,
                     )
+                feedback = call("GET", "/api/v1/feedback", role="read")
+                assert feedback["closed"] == 1 and feedback["unknown"] == 1
+                coverage = call("GET", f"/api/v1/runs/{last['run_id']}/coverage", role="read")
+                assert len(coverage["classes"]) == 10
+                rows = "\n".join(
+                    f"2026-10-30T00:00:{second:02d}+00:00,{22 + second / 100},{22.1 + second / 100}"
+                    for second in range(10)
+                )
+                csv_body = {
+                    "csv": "zaman,giris,referans\n" + rows + "\n",
+                    "timestamp_column": "zaman",
+                    "channels": {
+                        "inlet_c": {"column": "giris", "unit": "degC"},
+                        "reference_inlet_c": {"column": "referans", "unit": "degC"},
+                    },
+                }
+                uploaded = call("POST", "/api/v1/analyses/csv", csv_body, expected=201)
+                assert uploaded["request"]["window"]["source"] == "declared_external"
+                assert len(uploaded["request"]["window"]["unmeasured"]) == 9
+                rejected = call(
+                    "POST", "/api/v1/analyses/csv", {**csv_body, "timestamp_column": "saat"}, expected=422
+                )
+                assert rejected["error"]["code"] == "CSV_REJECTED"
+                assert rejected["error"]["message"].startswith("Eşlenen sütun CSV'de yok")
+                call("POST", "/api/v1/analyses/csv", csv_body, role="read", expected=403)
                 replay = call("POST", f"/api/v1/runs/{last['run_id']}/replay", expected=201)
                 assert replay["matches"] and replay["record"]["request"] == last["request"]
                 summary = call("GET", f"/api/v1/incidents/{incident}", role="read")
@@ -235,11 +268,11 @@ def verify() -> dict:
                     == 1
                 )
                 schema = call("GET", "/openapi.json", role=None)
-                assert schema["info"]["version"] == "0.22.0"
-                assert len(schema["paths"]) == 18
+                assert schema["info"]["version"] == "0.23.0"
+                assert len(schema["paths"]) == 21
                 return {
-                    "application_version": "0.22.0",
-                    "engine_version": "0.8.0",
+                    "application_version": "0.23.0",
+                    "engine_version": "0.9.0",
                     "scenario_profile_checks": 22,
                     "dynamic_scenario_workload_checks": 33,
                     "concurrent_writes": 4,
@@ -257,6 +290,9 @@ def verify() -> dict:
                         "revision conflict",
                         "concurrent persistence",
                         "OpenAPI",
+                        "technician feedback",
+                        "channel coverage",
+                        "CSV upload",
                     ],
                     "result": "passed",
                 }

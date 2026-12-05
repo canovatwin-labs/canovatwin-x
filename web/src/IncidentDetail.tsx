@@ -6,7 +6,15 @@ import type { Incident, Status } from './api/types';
 import type { Session } from './App';
 import { Badge, Empty, ErrorNotice, Loading, PageHeading, Pager } from './components';
 import { useLoad } from './hooks';
-import { auditReason, date, label, timeRange } from './labels';
+import {
+  auditReason,
+  date,
+  label,
+  outcomeLabel,
+  outcomes,
+  timeRange,
+  type Outcome,
+} from './labels';
 import {
   EvidenceView,
   PrintHeader,
@@ -55,9 +63,16 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
       api.agents(),
     ]);
     const record = await api.run(selectedRun ?? incident.latest_run_id);
-    return { incident, runs, audit, agents, record };
+    // Coverage is a report section of its own; the page still opens without it.
+    const coverage = await api.coverage(record.run_id).catch(() => undefined);
+    return { incident, runs, audit, agents, record, coverage };
   }, [api, id, selectedRun, refresh, runsOffset, auditOffset]);
-  async function changeStatus(incident: Incident, target: Status, reason: string) {
+  async function changeStatus(
+    incident: Incident,
+    target: Status,
+    reason: string,
+    outcome?: Outcome,
+  ) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -65,7 +80,12 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
     setNotice('');
     setReplayDifferences([]);
     try {
-      await api.transition(id, { target, expected_revision: incident.revision, reason });
+      await api.transition(id, {
+        target,
+        expected_revision: incident.revision,
+        reason,
+        ...(target === 'closed' && outcome ? { outcome } : {}),
+      });
       setStatusReason('');
       setNotice('İnceleme durumu gerekçesiyle kaydedildi.');
       setRefresh((value) => value + 1);
@@ -255,6 +275,7 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
               {tab === 'report' && (
                 <ReportView
                   record={data.record}
+                  coverage={data.coverage}
                   withBrief={false}
                   onInspectEvidence={(evidenceId) => {
                     setEvidenceTarget({ run: data.record.run_id, id: evidenceId });
@@ -428,6 +449,11 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
                                 {label(event.old_status)} → {label(event.new_status)}
                               </p>
                             )}
+                            {event.outcome && (
+                              <p className="audit-outcome">
+                                Teknisyen geri bildirimi: <b>{outcomeLabel(event.outcome)}</b>
+                              </p>
+                            )}
                           </li>
                         ))}
                       </ol>
@@ -447,8 +473,8 @@ export function IncidentDetail({ session, id }: { session: Session; id: string }
             <section className="card lifecycle">
               <h2>İnceleme durumunu güncelleyin</h2>
               <p className="muted">
-                Bu işlem analiz sonucunu değiştirmez. Değişiklik gerekçesi denetim geçmişine
-                eklenir.
+                Bu işlem analiz sonucunu değiştirmez. Değişiklik gerekçesi ve kapanışta seçilen
+                teknisyen geri bildirimi denetim geçmişine eklenir.
               </p>
               {session.principal.role === 'writer' ? (
                 <StatusForm
@@ -483,14 +509,23 @@ export function StatusForm({
   busy: boolean;
   reason: string;
   onReasonChange: (reason: string) => void;
-  onSubmit: (incident: Incident, target: Status, reason: string) => Promise<void>;
+  onSubmit: (
+    incident: Incident,
+    target: Status,
+    reason: string,
+    outcome?: Outcome,
+  ) => Promise<void>;
 }) {
   const options = transitions[incident.status];
   const [chosen, setChosen] = useState<Status>(options[0]!);
+  const [outcome, setOutcome] = useState<Outcome | ''>('');
   const target = options.includes(chosen) ? chosen : options[0]!;
+  const closing = target === 'closed';
+  const ready = reason.trim() !== '' && (!closing || outcome !== '');
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!busy && reason.trim()) void onSubmit(incident, target, reason.trim());
+    if (!busy && ready)
+      void onSubmit(incident, target, reason.trim(), closing && outcome ? outcome : undefined);
   }
   return (
     <form className="status-form" onSubmit={submit}>
@@ -522,7 +557,29 @@ export function StatusForm({
             />
           </div>
         </div>
-        <button className="primary" disabled={busy || !reason.trim()}>
+        {closing && (
+          <div>
+            <label htmlFor="status-outcome">Teknisyen geri bildirimi</label>
+            <select
+              id="status-outcome"
+              required
+              value={outcome}
+              onChange={(event) => setOutcome(event.target.value as Outcome | '')}
+            >
+              <option value="">Seçin…</option>
+              {outcomes.map(([id, name]) => (
+                <option value={id} key={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <p className="hint">
+              Teşhis sahada doğrulandı mı? Seçim yalnız denetim geçmişine ve olay listesindeki
+              sayıma yazılır; analiz sonucunu değiştirmez.
+            </p>
+          </div>
+        )}
+        <button className="primary" disabled={busy || !ready}>
           {busy ? 'Kaydediliyor…' : 'Durumu kaydet'}
         </button>
         <small>Beklenen revizyon: {incident.revision}</small>

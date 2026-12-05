@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .formatting import model_check_is_self_consistent, render_text
 from .history import HistoryService
-from .persistence.models import IncidentStatus, Transition
+from .persistence.models import OUTCOMES, IncidentStatus, Transition
 from .persistence.sqlite import SQLiteRepository
 
 
@@ -36,6 +36,11 @@ def register_history(subparsers) -> None:
                 "--revision", type=int, required=True, help="Revision shown in the latest incident summary"
             )
             command.add_argument("--reason", required=True)
+            command.add_argument(
+                "--outcome",
+                choices=OUTCOMES,
+                help="Required with --to closed: confirmed, false_alarm, other_cause or unknown",
+            )
 
 
 def _emit(value, text: str, format_: str) -> None:
@@ -96,18 +101,22 @@ def run_history(args: argparse.Namespace) -> int:
                 events,
                 "\n".join(
                     f"{e.event_id} | {e.recorded_at.isoformat()} | {e.actor} | {e.action} | {e.reason} | revision={e.revision}"
+                    + (f" | outcome={e.outcome}" if e.outcome else "")
                     for e in events
                 )
                 or "Kayıt bulunamadı.",
                 args.format,
             )
         elif command == "transition":
+            if (args.to == IncidentStatus.CLOSED.value) != (args.outcome is not None):
+                raise ValueError("--outcome is required with --to closed and allowed only there")
             change = Transition(
                 incident_id=args.incident_id,
                 target=IncidentStatus(args.to),
                 expected_revision=args.revision,
                 actor=args.actor,
                 reason=args.reason,
+                outcome=args.outcome,
             )
             incident = repo.transition(change)
             _emit(incident, _incident_text(incident), args.format)

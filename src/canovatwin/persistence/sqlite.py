@@ -24,8 +24,17 @@ from .errors import (
     StorageError,
     UnsupportedSchema,
 )
-from .models import AuditEvent, IncidentStatus, IncidentSummary, RecordedAnalysis, RunSummary, Transition
-from .schema import APPLICATION_ID, SCHEMA_VERSION, STATEMENTS, TABLES
+from .models import (
+    OUTCOMES,
+    AuditEvent,
+    FeedbackSummary,
+    IncidentStatus,
+    IncidentSummary,
+    RecordedAnalysis,
+    RunSummary,
+    Transition,
+)
+from .schema import APPLICATION_ID, MIGRATIONS, READABLE_VERSIONS, SCHEMA_VERSION, STATEMENTS, TABLES
 
 _TRANSITIONS = {
     IncidentStatus.OPEN: frozenset({IncidentStatus.INVESTIGATING}),
@@ -167,13 +176,28 @@ class SQLiteRepository:
                     self._execute(f"PRAGMA application_id={APPLICATION_ID}")
                     self._execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                     version, application = SCHEMA_VERSION, APPLICATION_ID
-        if version != SCHEMA_VERSION or application != APPLICATION_ID:
+        if application == APPLICATION_ID and version in MIGRATIONS and not self._read_only:
+            version = self._upgrade()
+        supported = READABLE_VERSIONS if self._read_only else {SCHEMA_VERSION}
+        if version not in supported or application != APPLICATION_ID:
             raise UnsupportedSchema("History database version or application identifier is unsupported")
+        self._version = version
         existing = {
             row[0] for row in self._execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
         }
         if not TABLES <= existing:
             raise CorruptRecord("History schema is incomplete")
+
+    def _upgrade(self) -> int:
+        """Apply this application's own additive schema upgrades, once, under the write lock."""
+        with self._transaction():
+            version = self._execute("PRAGMA user_version").fetchone()[0]
+            while version in MIGRATIONS:
+                for statement in MIGRATIONS[version]:
+                    self._execute(statement)
+                version += 1
+            self._execute(f"PRAGMA user_version={version}")
+        return version
 
     def save(self, record: RecordedAnalysis) -> RecordedAnalysis:
         record = RecordedAnalysis.model_validate(record.model_dump())
@@ -450,9 +474,27 @@ class SQLiteRepository:
                 change.target,
                 change.reason,
                 revision,
+                change.outcome,
             )
             updated = self.get_incident(change.incident_id)
         return updated
+
+    def feedback_summary(self) -> FeedbackSummary:
+        """Technician outcomes of currently closed incidents: the latest closing event counts.
+
+        Only audit events are read; analysis records and their results are untouched.
+        """
+        closed = self._execute("SELECT COUNT(*) FROM incidents WHERE status='closed'").fetchone()[0]
+        counts = dict.fromkeys(OUTCOMES, 0)
+        if self._version >= 2:
+            rows = self._execute(
+                """SELECT e.outcome, COUNT(*) FROM incidents i JOIN audit_events e ON e.event_id =
+                (SELECT MAX(a.event_id) FROM audit_events a WHERE a.incident_id=i.incident_id
+                    AND a.action='status_changed' AND a.new_status='closed')
+                WHERE i.status='closed' AND e.outcome IS NOT NULL GROUP BY e.outcome"""
+            ).fetchall()
+            counts |= {outcome: count for outcome, count in rows}
+        return FeedbackSummary(closed=closed, without_feedback=closed - sum(counts.values()), **counts)
 
     def _audit(
         self,
@@ -465,11 +507,12 @@ class SQLiteRepository:
         new_status: IncidentStatus | None,
         reason: str,
         revision: int,
+        outcome: str | None = None,
     ) -> None:
         self._execute(
             """INSERT INTO audit_events
-            (incident_id, run_id, recorded_at, actor, action, old_status, new_status, reason, revision)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (incident_id, run_id, recorded_at, actor, action, old_status, new_status, reason, revision, outcome)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 incident_id,
                 run_id,
@@ -480,6 +523,7 @@ class SQLiteRepository:
                 new_status.value if new_status else None,
                 reason,
                 revision,
+                outcome,
             ),
         )
 

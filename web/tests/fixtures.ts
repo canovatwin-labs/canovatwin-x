@@ -20,6 +20,7 @@ export const assetPage: Page<Schema['AssetSummary']> = {
       source: 'synthetic',
       model: 'single-zone-10kW',
       expected_interval_s: 1,
+      analysis: {},
       default_conditions: {
         workload: 'cyclic',
         baseline_load_kw: 4.2,

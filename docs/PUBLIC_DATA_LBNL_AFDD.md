@@ -119,6 +119,26 @@ yanlış bir arıza da iddia etmiyor ve nedenini doğru söylüyor: "kaynak gere
 ölçmüyor". Hava sıcaklığı sırası kontrolü değiştirilmedi. Mesajı soğutma modunu ve sensör
 eşlemesini incelemeyi zaten söyler ve aday üretmez.
 
+### Kanal kapsamı (motor 0.9.0)
+
+Aynı 62 gün motor 0.9.0 ile yeniden çalıştırıldı ve her pencere için kanal kapsama
+raporu üretildi. Kapsam her dosyada günden güne değişmedi:
+
+| Dosya | Gün | Ölçülen kanal: sıkı / vekil eşleme | Teşhis edilebilen sınıf |
+|---|---|---|---|
+| SZCAV | 15 | 4/11 / 5/11 | F03, F08 |
+| SZVAV | 11 | 4/11 / 5/11 | F03, F08 |
+| MZVAV-2-1 | 15 | 4/11 / 5/11 | F03, F08 |
+| RTU | 21 | 3/11 / 4/11 | F03, F08 |
+
+Yalnız veri kalitesinden çıkarılan iki sınıf (eksik sensör verisi F03, haberleşme kaybı
+F08) teşhis edilebilir. IT yükü, fan geri bildirimi ve soğutma gücü hiçbir dosyada
+ölçülmüyor. Santrallerin vekil eşlemesinde kontrol salınımının (F09) okuduğu giriş
+sıcaklığı ve fan komutu ölçülür, ama bu motor sürümü fiziksel teşhis için 11 kanalın
+hepsini ister. Skorlar önceki çalıştırmayla aynıdır: 0/44 "inceleme gerekli", 62/62
+"veri yetersiz". Rapor dosyasında `channel_coverage` alanı her dosya ve eşleme için
+ölçülen kanalları ve her sınıfın gerekçesini verir.
+
 ## Sonuç 2: Arıza sinyali veride var mı? (betimsel kontrol)
 
 Bu kontrol CanovaTwin yöntemi değildir. FLEXLAB dosyalarındaki besleme sıcaklığı ayar
@@ -170,6 +190,6 @@ Okuma:
 ```
 
 Çıktı `report.json` (özet, aday ve kalite bulgusu gün sayıları, kaynak SHA-256'ları,
-betimsel kontrol) ve `days.csv` (gün × eşleme × yöntem) dosyalarıdır. Var olan klasörün
+kanal kapsamı, betimsel kontrol) ve `days.csv` (gün × eşleme × yöntem) dosyalarıdır. Var olan klasörün
 üzerine yazılmaz. İlk çalıştırmayı (kanal beyanı olmadan) yeniden üretmek için
 `--no-declare-unmeasured` ekleyin.

@@ -13,6 +13,13 @@ export interface paths {
     /** Analyze */
     post: operations["analyze_api_v1_analyses_post"];
   };
+  "/api/v1/analyses/csv": {
+    /**
+     * Analyze Csv
+     * @description Analyse an uploaded site CSV; rejections carry a Turkish message for the panel.
+     */
+    post: operations["analyze_csv_api_v1_analyses_csv_post"];
+  };
   "/api/v1/analyses/scenario": {
     /** Analyze Scenario */
     post: operations["analyze_scenario_api_v1_analyses_scenario_post"];
@@ -36,6 +43,13 @@ export interface paths {
   "/api/v1/comparisons": {
     /** Comparison */
     get: operations["comparison_api_v1_comparisons_get"];
+  };
+  "/api/v1/feedback": {
+    /**
+     * Feedback
+     * @description Technician outcomes of closed incidents, counted from the audit trail.
+     */
+    get: operations["feedback_api_v1_feedback_get"];
   };
   "/api/v1/health": {
     /** Readiness */
@@ -64,6 +78,13 @@ export interface paths {
   "/api/v1/runs/{run_id}": {
     /** Analysis Run */
     get: operations["analysis_run_api_v1_runs__run_id__get"];
+  };
+  "/api/v1/runs/{run_id}/coverage": {
+    /**
+     * Run Coverage
+     * @description Fault classes the run's measured channels can and cannot diagnose.
+     */
+    get: operations["run_coverage_api_v1_runs__run_id__coverage_get"];
   };
   "/api/v1/runs/{run_id}/replay": {
     /** Replay */
@@ -255,8 +276,36 @@ export interface components {
       /** Observations */
       observations: components["schemas"]["Observation"][];
     };
+    /**
+     * AssetAnalysis
+     * @description Per-site analysis constants, read from the asset configuration.
+     *
+     * Every field left empty keeps the engine default (10 kW cooling, 2,5 m³/s airflow,
+     * 27 °C inlet, …), so a configuration without this block analyses exactly as before.
+     * The synthetic twin is a 10 kW unit: changing capacity or airflow on a synthetic
+     * asset makes its own scenarios disagree with the analysis. The values are for site
+     * data sent through the API or uploaded as CSV.
+     */
+    AssetAnalysis: {
+      /** Capacity Use Ratio */
+      capacity_use_ratio?: number | null;
+      /** High Inlet C */
+      high_inlet_c?: number | null;
+      /** Nominal Airflow M3S */
+      nominal_airflow_m3s?: number | null;
+      /** Nominal Cooling Kw */
+      nominal_cooling_kw?: number | null;
+      /** Sensor Disagreement C */
+      sensor_disagreement_c?: number | null;
+      /** Temperature Resolution C */
+      temperature_resolution_c?: number | null;
+      /** Temperature Rise C */
+      temperature_rise_c?: number | null;
+    };
     /** AssetDefinition */
     AssetDefinition: {
+      /** @default {} */
+      analysis: components["schemas"]["AssetAnalysis"];
       /** Asset Id */
       asset_id: string;
       /**
@@ -415,6 +464,8 @@ export interface components {
       incident_id: string;
       new_status: components["schemas"]["IncidentStatus"] | null;
       old_status: components["schemas"]["IncidentStatus"] | null;
+      /** Outcome */
+      outcome?: ("confirmed" | "false_alarm" | "other_cause" | "unknown") | null;
       /** Reason */
       reason: string;
       /**
@@ -426,6 +477,42 @@ export interface components {
       revision: number;
       /** Run Id */
       run_id: string | null;
+    };
+    /**
+     * CSVBody
+     * @description A site CSV from the panel. The text is checked by the dataset intake validator.
+     */
+    CSVBody: {
+      /**
+       * Asset Id
+       * @default synthetic-unit-01
+       */
+      asset_id: string;
+      /** Channels */
+      channels: {
+        [key: string]: components["schemas"]["Channel"];
+      };
+      /**
+       * Count
+       * @default 600
+       */
+      count: number;
+      /** Csv */
+      csv: string;
+      /**
+       * Expected Interval S
+       * @default 1
+       */
+      expected_interval_s: number;
+      /** Timestamp Column */
+      timestamp_column: string;
+    };
+    /** Channel */
+    Channel: {
+      /** Column */
+      column: string;
+      /** Unit */
+      unit: string;
     };
     /** ChannelComparison */
     ChannelComparison: {
@@ -441,6 +528,25 @@ export interface components {
       name: string;
       /** Unit */
       unit: string;
+    };
+    /** ChannelCoverage */
+    ChannelCoverage: {
+      /** Classes */
+      classes: components["schemas"]["ClassCoverage"][];
+      /** Declared Unmeasured */
+      declared_unmeasured: string[];
+      /** Measured */
+      measured: string[];
+      /** Physical Diagnosis */
+      physical_diagnosis: boolean;
+      /**
+       * Schema Version
+       * @default 1.0
+       * @constant
+       */
+      schema_version: "1.0";
+      /** Without Values */
+      without_values: string[];
     };
     /** ChannelDefinition */
     ChannelDefinition: {
@@ -469,6 +575,20 @@ export interface components {
       missing_count: number;
       /** Valid Count */
       valid_count: number;
+    };
+    /** ClassCoverage */
+    ClassCoverage: {
+      /** Diagnosable */
+      diagnosable: boolean;
+      fault_code: components["schemas"]["FaultCode"];
+      /** Label */
+      label: string;
+      /** Missing */
+      missing: string[];
+      /** Reason */
+      reason: string;
+      /** Required */
+      required: string[];
     };
     /** ComparedRun */
     ComparedRun: {
@@ -628,6 +748,24 @@ export interface components {
      * @enum {string}
      */
     FaultCode: "FAULT_F01" | "FAULT_F02" | "FAULT_F03" | "FAULT_F04" | "FAULT_F05" | "FAULT_F06" | "FAULT_F07" | "FAULT_F08" | "FAULT_F09" | "FAULT_F10";
+    /**
+     * FeedbackSummary
+     * @description Latest technician outcome of each currently closed incident.
+     */
+    FeedbackSummary: {
+      /** Closed */
+      closed: number;
+      /** Confirmed */
+      confirmed: number;
+      /** False Alarm */
+      false_alarm: number;
+      /** Other Cause */
+      other_cause: number;
+      /** Unknown */
+      unknown: number;
+      /** Without Feedback */
+      without_feedback: number;
+    };
     /** FieldIssue */
     FieldIssue: {
       /** Code */
@@ -674,7 +812,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.22.0
+       * @default 0.23.0
        */
       application_version: string;
       /**
@@ -1030,6 +1168,11 @@ export interface components {
        */
       sensor_disagreement_c: number;
       /**
+       * Temperature Resolution C
+       * @default null
+       */
+      temperature_resolution_c: number | null;
+      /**
        * Temperature Rise C
        * @default 1
        */
@@ -1084,7 +1227,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.22.0
+       * @default 0.23.0
        */
       application_version: string;
       /**
@@ -1493,6 +1636,11 @@ export interface components {
     StatusBody: {
       /** Expected Revision */
       expected_revision: number;
+      /**
+       * Outcome
+       * @default null
+       */
+      outcome: ("confirmed" | "false_alarm" | "other_cause" | "unknown") | null;
       /** Reason */
       reason: string;
       target: components["schemas"]["IncidentStatus"];
@@ -1818,6 +1966,91 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["AnalyzeBody"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        content: {
+          "application/json": components["schemas"]["RecordedAnalysis"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Method Not Allowed */
+      405: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Content Too Large */
+      413: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unsupported Media Type */
+      415: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  /**
+   * Analyze Csv
+   * @description Analyse an uploaded site CSV; rejections carry a Turkish message for the panel.
+   */
+  analyze_csv_api_v1_analyses_csv_post: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CSVBody"];
       };
     };
     responses: {
@@ -2322,6 +2555,86 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["RunComparison"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Method Not Allowed */
+      405: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Content Too Large */
+      413: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unsupported Media Type */
+      415: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  /**
+   * Feedback
+   * @description Technician outcomes of closed incidents, counted from the audit trail.
+   */
+  feedback_api_v1_feedback_get: {
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["FeedbackSummary"];
         };
       };
       /** @description Bad Request */
@@ -2907,6 +3220,91 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["RecordedAnalysis"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Method Not Allowed */
+      405: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Content Too Large */
+      413: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unsupported Media Type */
+      415: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unprocessable Content */
+      422: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  /**
+   * Run Coverage
+   * @description Fault classes the run's measured channels can and cannot diagnose.
+   */
+  run_coverage_api_v1_runs__run_id__coverage_get: {
+    parameters: {
+      path: {
+        run_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ChannelCoverage"];
         };
       };
       /** @description Bad Request */

@@ -11,6 +11,29 @@ from .operating import OperatingConditions
 DEFAULT_ASSET = "synthetic-unit-01"
 
 
+class AssetAnalysis(Contract):
+    """Per-site analysis constants, read from the asset configuration.
+
+    Every field left empty keeps the engine default (10 kW cooling, 2,5 m³/s airflow,
+    27 °C inlet, …), so a configuration without this block analyses exactly as before.
+    The synthetic twin is a 10 kW unit: changing capacity or airflow on a synthetic
+    asset makes its own scenarios disagree with the analysis. The values are for site
+    data sent through the API or uploaded as CSV.
+    """
+
+    nominal_cooling_kw: float | None = Field(default=None, gt=0, le=10000)
+    nominal_airflow_m3s: float | None = Field(default=None, gt=0, le=100)
+    temperature_resolution_c: float | None = Field(default=None, gt=0, le=5)
+    high_inlet_c: float | None = Field(default=None, ge=15, le=45)
+    temperature_rise_c: float | None = Field(default=None, gt=0, le=10)
+    sensor_disagreement_c: float | None = Field(default=None, gt=0, le=10)
+    capacity_use_ratio: float | None = Field(default=None, gt=0, le=1)
+
+    def policy_overrides(self) -> dict[str, float]:
+        """The policy fields this site sets; empty when every value is the engine default."""
+        return self.model_dump(exclude_none=True)
+
+
 class AssetDefinition(Contract):
     asset_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,100}$")
     name: str = Field(min_length=1, max_length=100)
@@ -19,6 +42,7 @@ class AssetDefinition(Contract):
     model: Literal["single-zone-10kW"] = "single-zone-10kW"
     expected_interval_s: Literal[1] = 1
     default_conditions: OperatingConditions = OperatingConditions()
+    analysis: AssetAnalysis = AssetAnalysis()
 
 
 DEFAULT_ASSETS = (

@@ -5,15 +5,17 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, Field, model_validator
 
 from ..assets import DEFAULT_ASSET
-from ..contracts import AnalysisRequest, Contract, Identifier, TechnicalDocument
+from ..contracts import AnalysisRequest, Contract, Identifier, MeasurementChannel, TechnicalDocument
+from ..dataset_intake.models import Channel
+from ..dataset_intake.upload import MAX_UPLOAD_BYTES, MAX_WINDOW_ROWS, MIN_ROWS
 from ..operating import OperatingConditions
-from ..persistence.models import IncidentStatus, Reason
+from ..persistence.models import IncidentStatus, Outcome, Reason
 from ..policy import Policy
 from ..stream_experiment import Delivery
 from ..telemetry import Scenario
 
 API_VERSION = "1.0"
-APPLICATION_VERSION = "0.22.0"
+APPLICATION_VERSION = "0.23.0"
 
 
 class AnalyzeBody(Contract):
@@ -55,6 +57,14 @@ class StatusBody(Contract):
     target: IncidentStatus
     expected_revision: int = Field(ge=1)
     reason: Reason
+    # Required when closing: was the diagnosis right? Kept in the audit trail only.
+    outcome: Outcome | None = None
+
+    @model_validator(mode="after")
+    def outcome_when_closing(self):
+        if (self.target == IncidentStatus.CLOSED) != (self.outcome is not None):
+            raise ValueError("Closing an incident requires a technician outcome, and only closing takes one")
+        return self
 
 
 class StreamBody(Contract):
@@ -66,6 +76,17 @@ class StreamBody(Contract):
     seed: int = Field(default=42, ge=-(2**53 - 1), le=2**53 - 1)
     start: AwareDatetime | None = None
     conditions: OperatingConditions | None = None
+
+
+class CSVBody(Contract):
+    """A site CSV from the panel. The text is checked by the dataset intake validator."""
+
+    asset_id: str = Field(default=DEFAULT_ASSET, pattern=r"^[A-Za-z0-9_-]{1,100}$")
+    csv: str = Field(min_length=1, max_length=MAX_UPLOAD_BYTES)
+    timestamp_column: str = Field(min_length=1, max_length=100)
+    channels: dict[MeasurementChannel, Channel] = Field(min_length=1, max_length=11)
+    expected_interval_s: float = Field(default=1.0, gt=0, le=3600)
+    count: int = Field(default=MAX_WINDOW_ROWS, ge=MIN_ROWS, le=MAX_WINDOW_ROWS)
 
 
 class ReplayBody(Contract):

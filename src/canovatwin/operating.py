@@ -47,6 +47,12 @@ class ExperimentVariation(Contract):
     severity: float = Field(default=1.0, ge=0.25, le=1)
     sensor_noise_c: float = Field(default=0.04, ge=0, le=0.5)
     missing_fraction: float = Field(default=1.0, ge=0.2, le=1)
+    # Fan step test: a technician overrides the fan command by this many percentage
+    # points for ``command_step_s`` seconds, from ``command_step_fraction`` of the window.
+    # Zero (the default) leaves every generated window unchanged.
+    command_step_pct: float = Field(default=0.0, ge=-50, le=50)
+    command_step_fraction: float = Field(default=0.75, ge=0.1, le=0.95)
+    command_step_s: int = Field(default=60, ge=5, le=300)
 
 
 def lag(current: float, target: float, tau_s: float) -> float:
@@ -111,6 +117,10 @@ def _generate(metadata: GenerationMetadata, variation: ExperimentVariation | Non
         command = min(100.0, max(20.0, 49.0 + 15 * (temperature - config.target_inlet_c)))
         if active and scenario == Scenario.CONTROL_OSCILLATION:
             command = 60.0 + 35.0 * severity * sin(2 * pi * (i - onset) / 10)
+        if variation is not None and variation.command_step_pct:
+            step_start = int(metadata.count * variation.command_step_fraction)
+            if step_start <= i < step_start + variation.command_step_s:
+                command = min(100.0, max(0.0, command + variation.command_step_pct))
         target_fan = command
         if scenario in (Scenario.FAN_LOSS, Scenario.COMBINED):
             target_fan *= 1 - 0.55 * severity * ramp

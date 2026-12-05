@@ -25,7 +25,7 @@ class Policy(Contract):
     fan_variation_pct: float = Field(default=25.0, gt=0, le=100)
     nominal_airflow_m3s: float = Field(default=2.5, gt=0)
     nominal_cooling_kw: float = Field(default=10.0, gt=0)
-    # Rules added in engines 0.7.0 and 0.8.0. None switches a rule off: that is how
+    # Rules added in engines 0.7.0, 0.8.0 and 0.9.0. None switches a rule off: that is how
     # records from older engines replay exactly (see replay_policy). Thresholds and how they were
     # measured: docs/THESIS_CONCLUSION.md.
     max_unchanged_s: float | None = Field(default=60.0, gt=0)
@@ -34,6 +34,10 @@ class Policy(Contract):
     # coarse (0.5 or 1 °C) sensors in a steady room are not called frozen.
     unchanged_step_factor: float | None = Field(default=3.0, gt=0)
     capacity_use_ratio: float | None = Field(default=0.7, gt=0, le=1)
+    # Engine 0.9.0: the site's declared temperature sensor resolution, from the asset
+    # configuration. The frozen-sensor rule then uses at least this step even when a
+    # short window shows a finer one. None keeps the step the data shows.
+    temperature_resolution_c: float | None = Field(default=None, gt=0, le=5)
 
     @model_validator(mode="after")
     def sane_window(self):
@@ -45,12 +49,24 @@ class Policy(Contract):
 # Fields the incident identity leaves out, so an incident keeps its identifier across
 # engine versions and records written before these fields existed still validate.
 IDENTITY_EXCLUDED = frozenset(
-    {"max_unchanged_s", "unchanged_companion_c", "unchanged_step_factor", "capacity_use_ratio"}
+    {
+        "max_unchanged_s",
+        "unchanged_companion_c",
+        "unchanged_step_factor",
+        "capacity_use_ratio",
+        "temperature_resolution_c",
+    }
 )
 # Rules each older engine did not have; replaying its records switches them off.
 _RULES_OFF = {
-    "0.7.0": {"unchanged_step_factor": None},
-    "0.6.1": {"max_unchanged_s": None, "unchanged_step_factor": None, "capacity_use_ratio": None},
+    "0.8.0": {"temperature_resolution_c": None},
+    "0.7.0": {"unchanged_step_factor": None, "temperature_resolution_c": None},
+    "0.6.1": {
+        "max_unchanged_s": None,
+        "unchanged_step_factor": None,
+        "capacity_use_ratio": None,
+        "temperature_resolution_c": None,
+    },
 }
 REPLAYABLE_ENGINE_VERSIONS = frozenset({ENGINE_VERSION, *_RULES_OFF})
 

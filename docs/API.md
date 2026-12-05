@@ -41,9 +41,12 @@ Yanlış/eksik anahtar 401, okuma anahtarıyla yazma 403 döndürür. Anahtar UR
 - `GET /api/v1/incidents/{incident_id}/audit`: denetim geçmişi.
 - `GET /api/v1/comparisons?baseline=RUN-...&candidate=RUN-...`: aynı ekipmanın iki farklı kaydını salt okunur karşılaştırır; [sözleşme ve sınırlar](COMPARISON.md).
 - `GET /api/v1/runs/{run_id}`: saklanan girdi, politika, sonuç ve kaynak snapshot'ları.
+- `GET /api/v1/runs/{run_id}/coverage`: kanal kapsamı; penceredeki ölçülen kanallara göre teşhis edilebilen ve edilemeyen arıza sınıfları, Türkçe gerekçeleriyle. Kayıtlı sonucu değiştirmez.
+- `GET /api/v1/feedback`: kapalı olaylarda teknisyen geri bildiriminin sayımı (`confirmed`, `false_alarm`, `other_cause`, `unknown`, `without_feedback`). Her olayın en son kapanışı sayılır; yeniden açılan olay sayımdan çıkar.
 - `POST /api/v1/analyses`: açık JSON girdisini analiz edip kaydeder.
 - `POST /api/v1/analyses/scenario`: sentetik senaryo üretir, analiz edip kaydeder.
 - `POST /api/v1/analyses/stream`: dinamik fiziksel senaryoya aktarım profili uygular; kabul edilen pencereyi analiz edip reçete ve aktarım iziyle kaydeder.
+- `POST /api/v1/analyses/csv`: panelden yüklenen CSV metnini `canovatwin-dataset` doğrulayıcısından geçirir, son `count` (3–600) satırı `declared_external` kökenli pencere olarak analiz edip kaydeder. Gövde: `asset_id` (yapılandırılmış ekipman), `csv` (en fazla 1 MB), `timestamp_column`, `channels` (kanal → `{column, unit}`), `expected_interval_s` (varsayılan 1), `count` (varsayılan 600). Eşlenmeyen kanallar ölçülmüyor diye bildirilir. Doğrulama hatası 422 `CSV_REJECTED` ile döner; `message` Türkçedir ve dosya satır numarasını verir (başlık 1. satır).
 - `POST /api/v1/incidents/{incident_id}/status`: gerekçeli, revizyon kontrollü durum değişimi.
 - `POST /api/v1/runs/{run_id}/replay`: saklanan girdilerle yeni çalışma üretir.
 
@@ -76,9 +79,19 @@ Durum değişim gövdesi:
 {"target": "investigating", "expected_revision": 1, "reason": "Sensör kayıtlarını incelemeye başladım"}
 ```
 
+Kapatırken teknisyen geri bildirimi zorunludur, başka geçişte verilemez:
+
+```json
+{"target": "closed", "expected_revision": 2, "reason": "Fan değiştirildi", "outcome": "confirmed"}
+```
+
+`outcome`: `confirmed` (doğru teşhis), `false_alarm` (yanlış alarm), `other_cause` (başka neden), `unknown` (bilinmiyor). Denetim kaydına yazılır; analiz sonucunu, politikayı ve replay'i değiştirmez.
+
 Son revizyon GET özetinden alınır. Yeni analiz veya başka karar revizyonu değiştirmişse 409 döner; güncel özet yeniden okunmalıdır. `open → investigating → closed`, `investigating → open` ve `closed → open` geçişleri desteklenir.
 
-Replay boş gövde veya `{}` kabul eder. Kaydedilmiş girdi/politika kullanılır; eski kayıt korunur. Motor 0.8.0, kendi kayıtlarını ve motor 0.7.0 ile 0.6.1 kayıtlarını yeniden oynatır; eski kayıtlarda sonradan eklenen kurallar kapalı çalışır (0.7.0 kayıtlarında ölçüm adımına bağlı donma şartı, 0.6.1 kayıtlarında ayrıca donmuş sensör ve kapasite kuralları), sonuç birebir aynıdır. Daha eski motor kayıtları için replay 409 verir; kaydı okumak mümkündür.
+Replay boş gövde veya `{}` kabul eder. Kaydedilmiş girdi/politika kullanılır; eski kayıt korunur. Motor 0.9.0, kendi kayıtlarını ve motor 0.8.0, 0.7.0 ile 0.6.1 kayıtlarını yeniden oynatır; eski kayıtlarda sonradan eklenen kurallar kapalı çalışır (0.8.0 kayıtlarında bildirilen sensör çözünürlüğü, 0.7.0 kayıtlarında ayrıca ölçüm adımına bağlı donma şartı, 0.6.1 kayıtlarında ayrıca donmuş sensör ve kapasite kuralları), sonuç birebir aynıdır. Daha eski motor kayıtları için replay 409 verir; kaydı okumak mümkündür.
+
+Ekipman yapılandırmasındaki `analysis` bloğu (soğutma kapasitesi, sensör çözünürlüğü, temel eşikler; bkz. [USAGE.md](USAGE.md)) o ekipmanın analizlerinde motor varsayılanının yerine geçer. İstekte açıkça gönderilen politika alanları bunun da üstündedir. Kullanılan politika her kayıtta saklanır; replay onu kullanır.
 
 ## Sonuç ve hata anlamı
 

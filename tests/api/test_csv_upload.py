@@ -1,0 +1,158 @@
+"""Panel CSV upload: the dataset validator checks it, rejections are Turkish, unmapped
+channels are declared unmeasured, and the analysis is recorded like any other."""
+
+import pytest
+
+from canovatwin.coverage import CHANNELS
+from canovatwin.dataset_intake.upload import MAX_UPLOAD_BYTES
+from canovatwin.telemetry import Scenario, generate_case
+
+COLUMNS = {name: f"col_{index}" for index, name in enumerate(CHANNELS)}
+UNITS = {
+    "humidity_pct": "pct",
+    "fan_command_pct": "pct",
+    "fan_feedback_pct": "pct",
+    "airflow_m3s": "m3/s",
+    "it_load_kw": "kW",
+    "cooling_kw": "kW",
+}
+
+
+def site_csv(rows=120, channels=CHANNELS, scenario=Scenario.NORMAL, fahrenheit=False):
+    samples = generate_case(scenario, count=rows, seed=4).window.samples
+    header = ["zaman", *(COLUMNS[name] for name in channels)]
+    lines = [",".join(header)]
+    for s in samples:
+        values = []
+        for name in channels:
+            value = getattr(s, name)
+            if fahrenheit and name == "inlet_c":
+                value = value * 9 / 5 + 32
+            values.append("" if value is None else repr(value))
+        lines.append(",".join([s.timestamp.isoformat(), *values]))
+    return "\n".join(lines) + "\n"
+
+
+def mapping(channels=CHANNELS, fahrenheit=False):
+    return {
+        name: {
+            "column": COLUMNS[name],
+            "unit": "degF" if fahrenheit and name == "inlet_c" else UNITS.get(name, "degC"),
+        }
+        for name in channels
+    }
+
+
+def upload(api, writer, text, channels=CHANNELS, **extra):
+    body = {"csv": text, "timestamp_column": "zaman", "channels": mapping(channels), **extra}
+    return api.post("/api/v1/analyses/csv", headers=writer, json=body)
+
+
+def test_a_full_site_csv_is_analysed_and_recorded(api, writer, reader):
+    response = upload(api, writer, site_csv())
+    assert response.status_code == 201, response.text
+    record = response.json()
+    window = record["request"]["window"]
+    assert window["source"] == "declared_external" and "unmeasured" not in window
+    assert len(window["samples"]) == 120 and window["samples"][0]["sample_id"] == "upload-000000"
+    assert record["result"]["report"]["status"] == "clear"
+    replay = api.post(f"/api/v1/runs/{record['run_id']}/replay", headers=writer).json()
+    assert replay["matches"]
+    coverage = api.get(f"/api/v1/runs/{record['run_id']}/coverage", headers=reader).json()
+    assert coverage["physical_diagnosis"] is True
+
+
+def test_unmapped_channels_are_declared_unmeasured_and_the_analysis_abstains(api, writer, reader):
+    measured = ("inlet_c", "reference_inlet_c", "fan_command_pct", "airflow_m3s")
+    response = upload(api, writer, site_csv(channels=measured), channels=measured)
+    assert response.status_code == 201, response.text
+    record = response.json()
+    assert set(record["request"]["window"]["unmeasured"]) == set(CHANNELS) - set(measured)
+    assert record["result"]["report"]["status"] == "insufficient_data"
+    coverage = api.get(f"/api/v1/runs/{record['run_id']}/coverage", headers=reader).json()
+    diagnosable = [c["fault_code"] for c in coverage["classes"] if c["diagnosable"]]
+    assert diagnosable == ["FAULT_F03", "FAULT_F08"]
+
+
+def test_only_the_last_rows_are_analysed_and_units_are_converted(api, writer):
+    text = site_csv(rows=200, fahrenheit=True)
+    body = {
+        "csv": text,
+        "timestamp_column": "zaman",
+        "channels": mapping(fahrenheit=True),
+        "count": 50,
+    }
+    record = api.post("/api/v1/analyses/csv", headers=writer, json=body).json()
+    samples = record["request"]["window"]["samples"]
+    assert len(samples) == 50 and samples[0]["sample_id"] == "upload-000150"
+    original = generate_case(Scenario.NORMAL, count=200, seed=4).window.samples[150]
+    assert samples[0]["inlet_c"] == pytest.approx(original.inlet_c, abs=1e-5)
+
+
+def broken(text, line, replace):
+    lines = text.splitlines()
+    lines[line] = replace(lines[line])
+    return "\n".join(lines) + "\n"
+
+
+def first_field(line):
+    return line[: line.index(",")]
+
+
+def rest(line, skip=1):
+    parts = line.split(",")
+    return ",".join(parts[skip:])
+
+
+# Line numbers are file lines, as an editor or spreadsheet shows them: the header is line 1.
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda t: t.replace("zaman,", "saat,", 1), "Eşlenen sütun CSV'de yok: zaman."),
+        (lambda t: broken(t, 3, lambda line: "dün," + rest(line)), "4. satırdaki zaman damgası ISO 8601"),
+        (
+            lambda t: broken(t, 4, lambda line: line.replace("+00:00", "", 1)),
+            "5. satırdaki zaman damgasında saat dilimi yok",
+        ),
+        (
+            lambda t: broken(t, 5, lambda line: first_field(t.splitlines()[4]) + "," + rest(line)),
+            "6. satırın zamanı bir öncekinden ileri değil",
+        ),
+        (
+            lambda t: broken(t, 6, lambda line: first_field(line) + ",abc," + rest(line, 2)),
+            "7. satırdaki giriş sıcaklığı değeri sayı değil",
+        ),
+        (
+            lambda t: broken(t, 7, lambda line: line + ",1"),
+            "8. satırdaki sütun sayısı başlık satırıyla aynı değil",
+        ),
+        (lambda t: "\n".join(t.splitlines()[:3]) + "\n", "CSV en az 3 veri satırı içermeli."),
+    ],
+)
+def test_rejections_are_explained_in_turkish(api, writer, change, message):
+    response = upload(api, writer, change(site_csv(rows=30)))
+    assert response.status_code == 422, response.text
+    error = response.json()["error"]
+    assert error["code"] == "CSV_REJECTED"
+    assert message in error["message"]
+
+
+def test_mapping_errors_are_explained_in_turkish(api, writer):
+    text = site_csv(rows=30)
+    body = {"csv": text, "timestamp_column": "zaman", "channels": mapping()}
+    body["channels"]["inlet_c"] = {"column": COLUMNS["inlet_c"], "unit": "kW"}
+    error = api.post("/api/v1/analyses/csv", headers=writer, json=body).json()["error"]
+    assert error["code"] == "CSV_REJECTED"
+    assert error["message"].startswith("Giriş sıcaklığı için birim desteklenmiyor: kW")
+    body["channels"] = mapping()
+    body["channels"]["reference_inlet_c"] = {"column": COLUMNS["inlet_c"], "unit": "degC"}
+    error = api.post("/api/v1/analyses/csv", headers=writer, json=body).json()["error"]
+    assert error["message"] == "Her CSV sütunu yalnız bir kanala (veya zaman damgasına) eşlenebilir."
+
+
+def test_limits_are_enforced(api, writer, reader):
+    assert upload(api, writer, site_csv(rows=30), asset_id="not-configured").status_code == 422
+    assert upload(api, writer, site_csv(rows=30), count=601).status_code == 422
+    huge = "x" * (MAX_UPLOAD_BYTES + 1)
+    assert upload(api, writer, huge).status_code in (413, 422)
+    assert api.post("/api/v1/analyses/csv", headers=reader, json={}).status_code == 403

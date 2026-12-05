@@ -6,9 +6,11 @@ import io
 from pathlib import Path
 
 from ..contracts import AnalysisRequest, SensorSample, TelemetryWindow
+from ..coverage import channel_coverage
 from ..policy import Policy
 from ..supervisor import Supervisor
 from .models import CHANNEL_UNITS, DatasetManifest, ExternalReviewReport, IntakeReport, Partition
+from .upload import intake_limits
 from .validator import MAX_BYTES, _convert, _timestamp, validate_dataset
 
 
@@ -70,11 +72,7 @@ def load_window(
 
 
 def review_policy(manifest: DatasetManifest, window: TelemetryWindow) -> Policy:
-    span_s = (window.samples[-1].timestamp - window.samples[0].timestamp).total_seconds()
-    return Policy(
-        max_gap_s=max(5.0, manifest.expected_interval_s * 1.5),
-        max_window_s=max(3600.0, span_s + 1),
-    )
+    return Policy(**intake_limits(manifest.expected_interval_s, window))
 
 
 def review_partition(
@@ -97,4 +95,5 @@ def review_partition(
         count=count,
         input_sha256=hashlib.sha256(request.model_dump_json().encode()).hexdigest(),
         run=run,
+        coverage=channel_coverage(window),
     )

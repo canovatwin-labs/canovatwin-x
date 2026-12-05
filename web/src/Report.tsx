@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
-import type { RecordAnalysis } from './api/types';
+import type { RecordAnalysis, Schema } from './api/types';
 import { Badge, Stat } from './components';
 import { ENERGY_ASSUMPTIONS, energySummary } from './energy';
 import {
@@ -119,6 +119,33 @@ export function probabilityText(probability: number) {
   return `%${number(probability * 100, 0)}`;
 }
 
+/**
+ * Display band for a classifier probability. The model was trained and scored on
+ * simulation data only, so its number is not a field probability: the screen leads
+ * with a band and keeps the number in a folded detail. Bands: ≥ 0,80 high,
+ * 0,50–0,80 medium, below 0,50 low.
+ */
+export function confidenceLevel(probability: number) {
+  if (probability >= 0.8) return 'Yüksek';
+  if (probability >= 0.5) return 'Orta';
+  return 'Düşük';
+}
+
+export const UNCALIBRATED =
+  'kalibre edilmedi: yalnız simülasyonla eğitildi, sahadaki gerçek olasılık değildir';
+
+/** The number behind a confidence band, folded, with the calibration caveat beside it. */
+export function ConfidenceDetail({ probability }: { probability: number }) {
+  return (
+    <details className="print-open confidence-detail">
+      <summary>Sayısal değer</summary>
+      <small>
+        Model olasılığı {probabilityText(probability)} · {UNCALIBRATED}.
+      </small>
+    </details>
+  );
+}
+
 /** Title line that only the printed report shows. */
 export function PrintHeader({ record }: { record: RecordAnalysis }) {
   const samples = record.request.window.samples;
@@ -135,8 +162,8 @@ export function PrintHeader({ record }: { record: RecordAnalysis }) {
 
 /**
  * The classifier explanation ends with "(model olasılığı > %99; simülasyon verisiyle
- * eğitilmiş model)". When the card already draws the probability bar, drop the number
- * from the sentence so it is written once; the training-data caveat stays.
+ * eğitilmiş model)". When the card already shows the confidence band and its folded
+ * number, drop the number from the sentence; the training-data caveat stays.
  */
 export function explanationText(explanation: string, probabilityShown: boolean) {
   return probabilityShown ? explanation.replace(/model olasılığı [^;()]+; /, '') : explanation;
@@ -206,6 +233,13 @@ export const FAN_PAIR_TEST =
   'bildirim komutla orantılı değişiyorsa fan kapasite kaybı, sabit kalıyorsa sürücü/geri ' +
   'bildirim uyumsuzluğu daha olasıdır.';
 
+/** Measured in the twin: scripts/experiments/fan_step_test.py, THESIS_CONCLUSION §2. */
+export const FAN_STEP_RESULT =
+  'Dijital ikizde komutu 60 sn boyunca 30 puan düşürmek iki arızayı tam şiddette 80/80 ayırdı. ' +
+  'Yarı şiddette yalnız "değişti mi" diye bakmak 80 denemenin 40\'ında yanıldı; değişimin adımdan ' +
+  'önceki geri bildirim/komut oranıyla orantılı olup olmadığına bakmak 80/80 ayırdı. İkizde geri ' +
+  'bildirim gürültüsüzdür ve ayrım kısmen kurgu gereğidir; sahada doğrulanmadı.';
+
 export function ResultBrief({
   record,
   onPrint = () => window.print(),
@@ -257,14 +291,15 @@ export function ResultBrief({
               <p>
                 <strong>{label(top.fault_code)}</strong>
                 {probability !== undefined && (
-                  <> · model olasılığı {probabilityText(probability)} (simülasyonda eğitildi)</>
+                  <> · {confidenceLevel(probability)} güven (simülasyonda eğitildi)</>
                 )}
               </p>
+              {probability !== undefined && <ConfidenceDetail probability={probability} />}
               {second && (
                 <small>
                   İkinci aday: {label(second.fault_code)}
                   {candidateProbability(record, second) !== undefined &&
-                    ` (${probabilityText(candidateProbability(record, second)!)})`}
+                    ` (${confidenceLevel(candidateProbability(record, second)!)} güven)`}
                 </small>
               )}
             </>
@@ -293,8 +328,8 @@ export function ResultBrief({
               <details className="print-open">
                 <summary>Ayrıntı</summary>
                 <p>
-                  Sentetik testte bu iki arıza yaklaşık %81 doğrulukla ayrıldı; yüksek model
-                  olasılığı kesinlik değildir. {FAN_PAIR_TEST}
+                  Pasif ölçümle sentetik testte bu iki arıza yaklaşık %81 doğrulukla ayrıldı; yüksek
+                  güven kesinlik değildir. {FAN_PAIR_TEST} {FAN_STEP_RESULT}
                 </p>
               </details>
             </div>
@@ -379,15 +414,58 @@ function legacyModelNote(record: RecordAnalysis) {
   return undefined;
 }
 
+/** Which fault classes the window's measured channels can and cannot diagnose. */
+export function CoverageFold({ coverage }: { coverage: Schema['ChannelCoverage'] }) {
+  const diagnosable = coverage.classes.filter((item) => item.diagnosable);
+  const blocked = coverage.classes.filter((item) => !item.diagnosable);
+  return (
+    <Fold title="Kanal kapsamı">
+      <p>
+        Bu pencerede {coverage.measured.length}/11 kanal ölçülüyor.
+        {!coverage.physical_diagnosis &&
+          ' Bu motor sürümü fiziksel teşhis için 11 kanalın hepsini ister; eksik kanal varken yalnız veri kalitesi sınıfları teşhis edilir.'}
+      </p>
+      <div className="coverage-grid">
+        <div>
+          <h4>Teşhis edilebilen arıza sınıfları</h4>
+          <ul>
+            {diagnosable.map((item) => (
+              <li key={item.fault_code}>{label(item.fault_code)}</li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h4>Teşhis edilemeyen arıza sınıfları</h4>
+          {blocked.length ? (
+            <ul>
+              {blocked.map((item) => (
+                <li key={item.fault_code}>
+                  {label(item.fault_code)}
+                  <small>{item.reason}</small>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">Yok.</p>
+          )}
+        </div>
+      </div>
+    </Fold>
+  );
+}
+
 export function ReportView({
   record,
   onInspectEvidence,
   withBrief = true,
+  coverage,
 }: {
   record: RecordAnalysis;
   onInspectEvidence?: (id: string) => void;
   /** False when the page already shows the print header and the summary above its tabs. */
   withBrief?: boolean;
+  /** Channel coverage of this run's window, when the page loaded it. */
+  coverage?: Schema['ChannelCoverage'];
 }) {
   const result = record.result;
   const report = result.report;
@@ -441,16 +519,11 @@ export function ReportView({
                     <span className={`badge ${standing.tone}`}>{standing.text}</span>
                   </div>
                   {probability !== undefined && (
-                    <div
-                      className="probability"
-                      role="meter"
-                      aria-label={`${label(hypothesis.fault_code)} olasılığı`}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={Math.round(probability * 100)}
-                    >
-                      <span style={{ width: `${probability * 100}%` }} />
-                      <b>{probabilityText(probability)}</b>
+                    <div className="confidence">
+                      <p>
+                        Güven: <b>{confidenceLevel(probability)}</b>
+                      </p>
+                      <ConfidenceDetail probability={probability} />
                     </div>
                   )}
                   <p>{explanationText(hypothesis.explanation, probability !== undefined)}</p>
@@ -511,6 +584,7 @@ export function ReportView({
           </ul>
         </Fold>
       )}
+      {coverage && <CoverageFold coverage={coverage} />}
       <EnergyIndicator record={record} />
       {research && (
         <>

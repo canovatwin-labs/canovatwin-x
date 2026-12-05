@@ -40,6 +40,14 @@ Doğrudan `open` → `closed` ve aynı duruma geçiş reddedilir. İncelemeyi ka
 .venv/bin/canovatwin history transition 'INC-...' --to investigating --revision 1 --reason 'Sensör kayıtlarını incelemeye başladım' --actor local-user --db .local/history.sqlite3
 ```
 
+Olay kapatılırken teknisyen geri bildirimi zorunludur, başka geçişte verilemez:
+
+```sh
+.venv/bin/canovatwin history transition 'INC-...' --to closed --revision 2 --reason 'Fan değiştirildi' --outcome confirmed --actor local-user --db .local/history.sqlite3
+```
+
+`--outcome`: `confirmed` (doğru teşhis), `false_alarm` (yanlış alarm), `other_cause` (başka neden), `unknown` (bilinmiyor). Değer denetim kaydına yazılır ve `history audit` çıktısında `outcome=...` olarak görünür. Analiz sonucunu, politikayı veya replay'i değiştirmez.
+
 `--revision` son olay özetindeki değer olmalıdır. Bu sırada başka analiz veya kullanıcı işlemi olayı değiştirmişse komut çakışma hatası verir. Yeni özeti okuyup kararınızı yeniden değerlendirerek güncel revizyonla çalıştırın. `--reason` boş bırakılamaz. Durum değişikliği ile denetim kaydı aynı işlemde yazılır.
 
 `--actor` yerel denetim etiketidir; doğrulanmış kullanıcı kimliği veya yetki sistemi değildir. CLI etiketi kişisel kimlik doğrulaması değildir. 0.5.0 API ayrı okuma/yazma anahtarları ve sunucu tarafından belirlenen actor kullanır; kişisel kullanıcı yönetimi sonraki kapsamdadır.
@@ -52,13 +60,13 @@ Doğrudan `open` → `closed` ve aynı duruma geçiş reddedilir. İncelemeyi ka
 
 Yeni sentetik veri üretilmez. Saklanan ölçümler, inceleme saati ve politika aynen kullanılır. Önceki kayıt korunur; yeni RUN kimliği `replay_of` ile kaynağa bağlanır. İki çalışmanın yalnızca ölçülen işlem süreleri karşılaştırma dışında kalır. Rapor, bulgular, kanıtlar, hata durumu ve izlerin diğer alanları farklıysa farklar gösterilir ve komut 1 koduyla çıkar. Aynı şekilde tekrar edilen engellenmiş çalışma da 1 döndürür.
 
-Analiz motoru sürümü farklıysa yeniden çalıştırma reddedilir. Böylece farklı yazılım sürümleri yanlışlıkla aynı deney gibi sunulmaz. Motor davranışı değiştirildiğinde `version.py` ve paket sürümü birlikte artırılmalıdır. Yeni kural politikaya kapatılabilir bir alan olarak eklenirse eski sürümün kayıtları yeniden oynatılabilir kalır: motor 0.8.0, 0.7.0 kayıtlarını ölçüm adımına bağlı donma şartı kapalıyken, 0.6.1 kayıtlarını ayrıca donmuş sensör ve kapasite kuralları kapalıyken çalıştırır ve aynı sonucu üretir (`policy.replay_policy`). Bu alanlar olay kimliğine katılmaz; aynı pencere iki motorda aynı olayın altında kalır.
+Analiz motoru sürümü farklıysa yeniden çalıştırma reddedilir. Böylece farklı yazılım sürümleri yanlışlıkla aynı deney gibi sunulmaz. Motor davranışı değiştirildiğinde `version.py` ve paket sürümü birlikte artırılmalıdır. Yeni kural politikaya kapatılabilir bir alan olarak eklenirse eski sürümün kayıtları yeniden oynatılabilir kalır: motor 0.9.0, 0.8.0 kayıtlarını bildirilen sensör çözünürlüğü kapalıyken, 0.7.0 kayıtlarını ayrıca ölçüm adımına bağlı donma şartı kapalıyken, 0.6.1 kayıtlarını ayrıca donmuş sensör ve kapasite kuralları kapalıyken çalıştırır ve aynı sonucu üretir (`policy.replay_policy`). Bu alanlar olay kimliğine katılmaz; aynı pencere iki motorda aynı olayın altında kalır.
 
 Kapalı bir olayın analizi tekrarlandığında olay kendiliğinden açılmaz. Sonuçlar eski olay altında korunur ve revizyon ilerler. Yeni inceleme kararı gerekiyorsa gerekçeli `closed` → `open` geçişi yapılır.
 
 ## Veritabanı ve koruma sınırları
 
-SQLite şema sürümü 1 ve uygulama kimliğiyle açılır. Boş dosyanın ilk kurulumu yalnızca açık oluşturma isteğiyle yapılır; tanınmayan/daha yeni şema ve başka uygulamaya ait veritabanı değiştirilmez. Şema, olaylar, çalışmalar, kanıtlar, ajan izleri ve denetim kayıtlarını içerir.
+SQLite şema sürümü 2 ve uygulama kimliğiyle açılır. Şema 2, denetim kayıtlarına teknisyen geri bildirimi (`outcome`) sütununu ekler. Uygulama 0.22.0'ın yazdığı şema 1 dosyası, yazma bağlantısıyla ilk açılışta tek işlemde yerinde yükseltilir; kayıtlar ve replay sonuçları değişmez, eski kapanışlar "geri bildirimsiz" sayılır. Salt okunur bağlantı şema 1 dosyasını yükseltmeden okur. Boş dosyanın ilk kurulumu yalnızca açık oluşturma isteğiyle yapılır; tanınmayan/daha yeni şema ve başka uygulamaya ait veritabanı değiştirilmez. Şema, olaylar, çalışmalar, kanıtlar, ajan izleri ve denetim kayıtlarını içerir.
 
 Yazmalar tek işlem ve yabancı anahtar denetimiyle yapılır. Aynı RUN kimliği ve aynı içerik tekrar gönderilirse ikinci kayıt oluşturulmaz; farklı içerikle aynı kimlik reddedilir. Kilitli depoda kontrollü hata verilir. Varsayılan SQLite bekleme süresi 5 saniyedir; bu, analiz supervisor'ının süre bütçesinden ayrı bir kayıt bekleme süresidir.
 

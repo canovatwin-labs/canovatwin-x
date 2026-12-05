@@ -8,8 +8,10 @@ import {
   chartMarkers,
   explanationText,
   FAN_PAIR_TEST,
+  FAN_STEP_RESULT,
   groupMatches,
   probabilityText,
+  confidenceLevel,
   ReportView,
   ResultBrief,
   TraceView,
@@ -117,7 +119,7 @@ describe('plain-language result brief', () => {
     const brief = screen.getByRole('region', { name: 'Özet' });
     expect(within(brief).getByText('Ne oldu?')).toBeVisible();
     expect(within(brief).getByText('Fan komutu / geri bildirim uyumsuzluğu')).toBeVisible();
-    expect(within(brief).getByText(/model olasılığı %83 \(simülasyonda eğitildi\)/)).toBeVisible();
+    expect(within(brief).getByText(/Yüksek güven \(simülasyonda eğitildi\)/)).toBeVisible();
     expect(within(brief).getByText(/İkinci aday: Fan performans kaybı/)).toBeVisible();
     expect(
       within(brief)
@@ -138,7 +140,8 @@ describe('plain-language result brief', () => {
     const labels = [...cards[0]!.querySelectorAll('.section-heading .badge')];
     expect(labels.map((item) => item.textContent)).toEqual(['Belirsiz aday']);
     expect(within(cards[0]!).queryByText('Sonuçsuz')).toBeNull();
-    expect(within(cards[0]!).getByRole('meter')).toHaveAttribute('aria-valuenow', '83');
+    expect(cards[0]!.querySelector('.confidence b')).toHaveTextContent('Yüksek');
+    expect(within(cards[0]!).getByText(/Model olasılığı %83/)).not.toBeVisible();
     expect(screen.getByText(/Eleştiri sonrası elenen: IT yükü artışı \(Zayıf\)/)).toBeVisible();
   });
   it('keeps evidence identifiers and hashes behind technical details', () => {
@@ -348,7 +351,7 @@ describe('candidate card says each thing once', () => {
     expect(candidateStanding('uncertain').text).toBe('Belirsiz aday');
     expect(candidateStanding('candidate').text).toBe('Aday neden');
   });
-  it('writes the model probability once, in the bar, and keeps the training caveat', () => {
+  it('leads with a confidence band and folds the number with the calibration note', async () => {
     const record = reviewed();
     const top = record.result.report!.hypotheses[0]!;
     top.explanation =
@@ -364,7 +367,13 @@ describe('candidate card says each thing once', () => {
       .getAllByRole('article')
       .find((item) => item.closest('.hypotheses') && item.textContent?.includes('1.'))!;
     expect(card.textContent!.match(/> %99/g)).toHaveLength(1);
-    expect(within(card).getByRole('meter')).toHaveTextContent('> %99');
+    expect(within(card).queryByRole('meter')).toBeNull();
+    expect(within(card).getByText('Yüksek')).toBeVisible();
+    const number = within(card).getByText(/Model olasılığı > %99/);
+    expect(number).not.toBeVisible();
+    expect(number).toHaveTextContent('kalibre edilmedi');
+    await userEvent.click(within(card).getByText('Sayısal değer'));
+    expect(number).toBeVisible();
     expect(
       within(card).getByText(
         'Fan komutu ile geri bildirim ayrışıyor (simülasyon verisiyle eğitilmiş model).',
@@ -387,6 +396,29 @@ describe('probability text', () => {
     expect(probabilityText(0.42)).toBe('%42');
     expect(probabilityText(0.001)).toBe('< %1');
   });
+  it('shows a band, not a number, wherever a reader looks first', () => {
+    expect(confidenceLevel(0.997)).toBe('Yüksek');
+    expect(confidenceLevel(0.8)).toBe('Yüksek');
+    expect(confidenceLevel(0.79)).toBe('Orta');
+    expect(confidenceLevel(0.5)).toBe('Orta');
+    expect(confidenceLevel(0.49)).toBe('Düşük');
+    const record = reviewed();
+    record.result.evidence.find((item) => item.metric === 'signature_p_fan_mismatch')!.value =
+      0.997;
+    const second = { ...record.result.evidence.at(-2)!, evidence_id: 'EV-test-A03-p-loss' };
+    record.result.evidence.push({ ...second, metric: 'signature_p_fan_loss', value: 0.62 });
+    record.result.report!.hypotheses[1]!.supporting_evidence.push(second.evidence_id);
+    render(<ResultBrief record={record} />);
+    const brief = screen.getByRole('region', { name: 'Özet' });
+    const lead = within(brief).getByText(/Yüksek güven/);
+    expect(lead.closest('p')!.textContent).not.toMatch(/%/);
+    expect(within(brief).getByText(/İkinci aday: Fan performans kaybı/).textContent).toMatch(
+      /\(Orta güven\)$/,
+    );
+    const folded = within(brief).getByText(/Model olasılığı > %99/);
+    expect(folded).not.toBeVisible();
+    expect(folded).toHaveTextContent('kalibre edilmedi');
+  });
 });
 
 describe('engine 0.7.0 findings in the summary', () => {
@@ -403,8 +435,13 @@ describe('engine 0.7.0 findings in the summary', () => {
     expect(detail).not.toBeVisible();
     await userEvent.click(within(note).getByText('Ayrıntı'));
     expect(detail).toBeVisible();
-    expect(detail).toHaveTextContent('yüksek model olasılığı kesinlik değildir');
+    expect(detail).toHaveTextContent('yüksek güven kesinlik değildir');
     expect(detail).toHaveTextContent(FAN_PAIR_TEST);
+    // The step test was measured in the twin; the note gives the result and its limits.
+    expect(detail).toHaveTextContent(FAN_STEP_RESULT);
+    expect(detail).toHaveTextContent('tam şiddette 80/80');
+    expect(detail).toHaveTextContent("80 denemenin 40'ında yanıldı");
+    expect(detail).toHaveTextContent('sahada doğrulanmadı');
     // The pair test is in the note, so the check list does not repeat it.
     expect(
       within(brief)
@@ -508,5 +545,66 @@ describe('plain summary wording', () => {
     expect(whatHappened(record)).toBe(
       'Teşhis için veri yeterli değil: bazı sensör ölçümleri eksik.',
     );
+  });
+});
+
+describe('channel coverage section', () => {
+  const classes = [
+    ['FAULT_F01', false, 'Kuralın okuduğu kanal ölçülmüyor: fan geri bildirimi.'],
+    [
+      'FAULT_F03',
+      true,
+      'Veri kalitesinden ve zaman damgalarından çıkarılır; belirli bir kanal gerektirmez.',
+    ],
+    [
+      'FAULT_F07',
+      false,
+      'Kuralın kanalları ölçülüyor, ama bu motor sürümü fiziksel teşhis için 11 kanalın hepsini istiyor; eksik: IT yükü.',
+    ],
+    [
+      'FAULT_F08',
+      true,
+      'Veri kalitesinden ve zaman damgalarından çıkarılır; belirli bir kanal gerektirmez.',
+    ],
+  ] as const;
+  const coverage = {
+    schema_version: '1.0' as const,
+    measured: ['inlet_c', 'supply_c', 'return_c', 'ambient_c', 'fan_command_pct'],
+    declared_unmeasured: ['fan_feedback_pct', 'it_load_kw'],
+    without_values: [],
+    physical_diagnosis: false,
+    classes: classes.map(([fault_code, diagnosable, reason]) => ({
+      fault_code,
+      label: '',
+      diagnosable,
+      required: [],
+      missing: [],
+      reason,
+    })),
+  };
+  it('lists what the measured channels can and cannot diagnose, folded and printed', async () => {
+    render(<ReportView record={data.record} coverage={coverage} />);
+    expect(screen.queryByText('Teşhis edilebilen arıza sınıfları')).not.toBeVisible();
+    await openFold('Kanal kapsamı');
+    expect(screen.getByText(/Bu pencerede 5\/11 kanal ölçülüyor\./)).toBeVisible();
+    const can = screen.getByRole('heading', {
+      name: 'Teşhis edilebilen arıza sınıfları',
+    }).parentElement!;
+    expect(
+      within(can)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Eksik sensör verisi', 'Haberleşme kaybı']);
+    const cannot = screen.getByRole('heading', {
+      name: 'Teşhis edilemeyen arıza sınıfları',
+    }).parentElement!;
+    expect(within(cannot).getAllByRole('listitem')[1]).toHaveTextContent(
+      'Fan komutu / geri bildirim uyumsuzluğu' + classes[2][2],
+    );
+    expect(screen.getByText('Kanal kapsamı').closest('details')).toHaveClass('print-open');
+  });
+  it('is left out when the page did not load it', () => {
+    render(<ReportView record={data.record} />);
+    expect(screen.queryByText('Kanal kapsamı')).toBeNull();
   });
 });

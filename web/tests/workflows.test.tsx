@@ -13,6 +13,7 @@ function detailMocks(current = session()) {
   vi.spyOn(current.api, 'audit').mockResolvedValue(data.audit);
   vi.spyOn(current.api, 'agents').mockResolvedValue(data.agents);
   vi.spyOn(current.api, 'run').mockResolvedValue(data.record);
+  vi.spyOn(current.api, 'coverage').mockRejectedValue(new Error('not in this test'));
   return current;
 }
 
@@ -127,6 +128,20 @@ describe('operator workflows', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await user.click(toggle);
     expect(screen.getByRole('button', { name: 'Kapat' })).toHaveAttribute('aria-expanded', 'true');
+    // The agent catalog is a technical page: last in the menu, under "Teknik".
+    const links = within(screen.getByRole('navigation', { name: 'Ana gezinme' })).getAllByRole(
+      'link',
+    );
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Operasyon merkezi',
+      'Ekipmanlar',
+      'Olay incelemeleri',
+      'Yeni analiz',
+      'Akış laboratuvarı',
+      'Koşum karşılaştırması',
+      'Ajan kataloğu',
+    ]);
+    expect(links.at(-1)).toHaveAccessibleDescription('TEKNİK');
     await user.click(screen.getByRole('link', { name: /Ajan kataloğu/ }));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Menü' })).toHaveAttribute(
@@ -295,11 +310,22 @@ describe('operator workflows', () => {
     ).toEqual(['Açık', 'Kapalı']);
     await user.selectOptions(target, 'closed');
     await user.type(screen.getByLabelText('İnceleme gerekçesi'), 'İnceleme bitti');
-    await user.click(screen.getByRole('button', { name: 'Durumu kaydet' }));
+    // Closing asks the technician whether the diagnosis was right before it can be saved.
+    const save = screen.getByRole('button', { name: 'Durumu kaydet' });
+    expect(save).toBeDisabled();
+    const outcome = screen.getByLabelText('Teknisyen geri bildirimi');
+    expect(
+      within(outcome)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Seçin…', 'Doğru teşhis', 'Yanlış alarm', 'Başka neden', 'Bilinmiyor']);
+    await user.selectOptions(outcome, 'false_alarm');
+    await user.click(save);
     expect(write).toHaveBeenCalledExactlyOnceWith(data.incident.incident_id, {
       target: 'closed',
       expected_revision: 3,
       reason: 'İnceleme bitti',
+      outcome: 'false_alarm',
     });
     expect(await screen.findByText('İnceleme durumu gerekçesiyle kaydedildi.')).toBeVisible();
   });

@@ -1,5 +1,6 @@
 import http.client
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -40,3 +41,16 @@ def test_ui_fixtures_are_valid_synthetic_records_not_invented_shapes():
         assert record.result.commands == () and record.result.llm_calls == 0
     assert fixture["blocked"]["result"]["report"] is None
     assert fixture["insufficient"]["result"]["report"]["status"] == "insufficient_data"
+
+
+def test_panel_csv_channels_and_units_match_the_dataset_validator():
+    from canovatwin.dataset_intake.models import CHANNEL_UNITS
+    from canovatwin.dataset_intake.upload import MAX_UPLOAD_BYTES
+    from canovatwin.dataset_intake.validator import MAX_ROWS
+
+    source = (ROOT / "web/src/CsvUpload.tsx").read_text()
+    rows = re.findall(r"\['(\w+)', '[^']+', \[([^\]]+)\]\]", source)
+    panel = {name: tuple(re.findall(r"'([^']+)'", units)) for name, units in rows}
+    assert panel == CHANNEL_UNITS
+    assert f"CSV_MAX_BYTES = {MAX_UPLOAD_BYTES:_}" in source
+    assert f"en çok {MAX_ROWS:,} satır".replace(",", ".") in source

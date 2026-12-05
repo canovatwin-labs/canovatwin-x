@@ -8,6 +8,7 @@ from pathlib import Path
 from pydantic import TypeAdapter, ValidationError
 
 from .contracts import AnalysisRequest, ResearchInputs, TechnicalDocument
+from .coverage import channel_coverage, coverage_text
 from .formatting import model_check_is_self_consistent, render_text
 from .history import HistoryService
 from .history_cli import register_history, run_history
@@ -83,12 +84,20 @@ def _analyze(args: argparse.Namespace) -> int:
             if args.format == "json"
             else f"Kayıt: {record.run_id}\n"
             + render_text(record.result, self_consistency=model_check_is_self_consistent(record))
+            + "\n"
+            + coverage_text(channel_coverage(request.window))
         )
         return 0 if record.result.status == "completed" else 1
     run = Supervisor().run(request)
     # Windows generated here come from the reference generator, which shares D06's equation.
     generated = args.input is None and request.window.source == "synthetic"
-    print(run.model_dump_json() if args.format == "json" else render_text(run, self_consistency=generated))
+    print(
+        run.model_dump_json()
+        if args.format == "json"
+        else render_text(run, self_consistency=generated)
+        + "\n"
+        + coverage_text(channel_coverage(request.window))
+    )
     return 0 if run.status == "completed" else 1
 
 

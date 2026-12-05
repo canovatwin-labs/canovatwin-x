@@ -198,3 +198,13 @@ export const systemReasons: Record<string, string> = {
   'Historical replay saved': 'Yeniden analiz sonucu kaydedildi',
 };
 export const auditReason = (reason: string) => systemReasons[reason] ?? reason;
+
+/** Technician verdict chosen when an incident is closed. Review metadata only. */
+export const outcomes = [
+  ['confirmed', 'Doğru teşhis'],
+  ['false_alarm', 'Yanlış alarm'],
+  ['other_cause', 'Başka neden'],
+  ['unknown', 'Bilinmiyor'],
+] as const;
+export type Outcome = (typeof outcomes)[number][0];
+export const outcomeLabel = (value: string) => outcomes.find(([id]) => id === value)?.[1] ?? value;
