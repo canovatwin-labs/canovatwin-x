@@ -12,7 +12,7 @@ uv sync --locked --extra dev --no-editable
 .venv/bin/canovatwin-api
 ```
 
-İlk komut bağımlılıkları kurar. `init`, `.local/api-config.json` içinde iki farklı rastgele anahtar oluşturur; anahtarları terminale yazmaz ve mevcut dosyanın üzerine yazmaz. Dosya izinleri yalnızca sahibinin okuyup yazabileceği `0600` olarak ayarlanır. `.local/` Git dışında tutulur. Sunucu yalnızca `127.0.0.1:8000` üzerinde dinler; durdurmak için terminalde Ctrl+C kullanılır.
+İlk komut bağımlılıkları kurar. `init`, `.local/api-config.json` içinde iki farklı rastgele anahtar oluşturur; anahtarları terminale yazmaz ve mevcut dosyanın üzerine yazmaz. Dosya izinleri yalnızca sahibinin okuyup yazabileceği `0600` olarak ayarlanır. `.local/` Git dışında tutulur. Sunucu yalnızca `127.0.0.1:8000` üzerinde dinler ve `Host` başlığı `127.0.0.1` veya `localhost` olmayan istekleri `400 INVALID_HOST` ile reddeder; yabancı bir alan adını bu makineye yönlendiren sayfa (DNS rebinding) yanıt okuyamaz. Yanıtlarda sunucu adı yazmaz. Yeni geçmiş veritabanı da `0600` ile oluşturulur. Durdurmak için terminalde Ctrl+C kullanılır.
 
 Canlılık: `http://127.0.0.1:8000/health`. OpenAPI sözleşmesi: `http://127.0.0.1:8000/openapi.json`. Bu iki uç anahtar istemez; analiz verisi veya yapılandırma döndürmez. Swagger/ReDoc için dış CDN varlıkları yüklenmez; bu sürümde tarayıcı tabanlı etkileşimli API konsolu yoktur. OpenAPI JSON çevrimdışı istemci geliştirme için kullanılabilir.
 
@@ -50,7 +50,7 @@ Yanlış/eksik anahtar 401, okuma anahtarıyla yazma 403 döndürür. Anahtar UR
 - `POST /api/v1/incidents/{incident_id}/status`: gerekçeli, revizyon kontrollü durum değişimi.
 - `POST /api/v1/runs/{run_id}/replay`: saklanan girdilerle yeni çalışma üretir.
 
-Liste yanıtları `items`, `limit`, `offset` içerir. Limit 1–100, offset sıfır veya pozitif olmalıdır. Toplam kayıt sayısı bu sürümde dönmez; boş sonraki sayfa sayfalamanın bittiğini gösterir.
+Liste yanıtları `items`, `limit`, `offset` içerir. Limit 1–100, offset 0–1.000.000.000 olmalıdır; dışı 422 döner. Toplam kayıt sayısı bu sürümde dönmez; boş sonraki sayfa sayfalamanın bittiğini gösterir.
 
 ## İstek sözleşmeleri
 

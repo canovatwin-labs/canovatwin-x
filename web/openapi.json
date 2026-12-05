@@ -1845,7 +1845,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.23.0",
+            "default": "0.23.1",
             "title": "Application Version",
             "type": "string"
           },
@@ -2769,7 +2769,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.23.0",
+            "default": "0.23.1",
             "title": "Application Version",
             "type": "string"
           },
@@ -4384,7 +4384,7 @@
   },
   "info": {
     "title": "CanovaTwin X",
-    "version": "0.23.0"
+    "version": "0.23.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -5120,6 +5120,7 @@
             "required": false,
             "schema": {
               "default": 0,
+              "maximum": 1000000000,
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
@@ -5445,6 +5446,7 @@
             "required": false,
             "schema": {
               "default": 0,
+              "maximum": 1000000000,
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
@@ -6045,6 +6047,7 @@
             "required": false,
             "schema": {
               "default": 0,
+              "maximum": 1000000000,
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
@@ -6380,6 +6383,7 @@
             "required": false,
             "schema": {
               "default": 0,
+              "maximum": 1000000000,
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
@@ -6550,6 +6554,7 @@
             "required": false,
             "schema": {
               "default": 0,
+              "maximum": 1000000000,
               "minimum": 0,
               "title": "Offset",
               "type": "integer"

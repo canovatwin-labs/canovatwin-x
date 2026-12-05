@@ -812,7 +812,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.23.0
+       * @default 0.23.1
        */
       application_version: string;
       /**
@@ -1227,7 +1227,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.23.0
+       * @default 0.23.1
        */
       application_version: string;
       /**

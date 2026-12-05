@@ -55,7 +55,7 @@ def test_demo_seeds_once_and_prints_a_fragment_link(tmp_path, monkeypatch, capsy
     link = server.demo_link(settings)
     assert link in out and link.startswith("http://127.0.0.1:8000/panel/#access=")
     assert opened == [(link, 8000)]
-    assert served == {"host": "127.0.0.1", "port": 8000, "access_log": False}
+    assert served == {"host": "127.0.0.1", "port": 8000, "access_log": False, "server_header": False}
     assert "5 sample analyses added" in out
     assert server.seed_demo(settings) == 0
     assert server.main(["demo", "--config", str(config), "--no-browser"]) == 0

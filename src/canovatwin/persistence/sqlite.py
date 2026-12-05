@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -82,9 +83,19 @@ def _decode_summary(row: sqlite3.Row) -> IncidentSummary:
         raise CorruptRecord("Stored data does not match its declared schema") from None
 
 
+# SQLite stores 64-bit integers; a larger OFFSET overflows inside the driver instead of
+# returning an empty page, so the bound sits well below that.
+MAX_OFFSET = 1_000_000_000
+
+
 def _page(limit: int, offset: int) -> None:
-    if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or offset < 0:
-        raise ValueError("Pagination requires limit 1–100 and a nonnegative offset")
+    if (
+        type(limit) is not int
+        or not 1 <= limit <= 100
+        or type(offset) is not int
+        or not 0 <= offset <= MAX_OFFSET
+    ):
+        raise ValueError(f"Pagination requires limit 1–100 and an offset of 0–{MAX_OFFSET}")
 
 
 class SQLiteRepository:
@@ -112,6 +123,8 @@ class SQLiteRepository:
         try:
             if create:
                 path.parent.mkdir(parents=True, exist_ok=True)
+                # Incident history stays owner-only; SQLite gives its journal the same mode.
+                os.close(os.open(path, os.O_WRONLY | os.O_CREAT, 0o600))
             self._connection = sqlite3.connect(
                 f"{path.as_uri()}?mode={mode}", uri=True, timeout=timeout, isolation_level=None
             )

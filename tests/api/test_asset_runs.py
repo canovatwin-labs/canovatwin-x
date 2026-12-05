@@ -45,6 +45,7 @@ def test_asset_runs_auth_empty_unknown_and_query_validation(api, reader):
         {},
         {"asset_id": "x", "limit": 101},
         {"asset_id": "x", "offset": -1},
+        {"asset_id": "x", "offset": 10**20},
         {"asset_id": "x" * 101},
     ):
         assert api.get("/api/v1/assets/runs", headers=reader, params=params).status_code == 422

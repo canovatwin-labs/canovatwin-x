@@ -38,7 +38,7 @@ from ..persistence.models import (
     RunSummary,
     Transition,
 )
-from ..persistence.sqlite import SQLiteRepository
+from ..persistence.sqlite import MAX_OFFSET, SQLiteRepository
 from ..policy import Policy, default_policy
 from ..registry import ACTIVE_IDS, REGISTRY, AgentDefinition
 from ..snapshots import capture_history
@@ -65,7 +65,7 @@ from .panel import register_panel
 from .settings import APISettings
 
 Limit = Annotated[int, Query(ge=1, le=100)]
-Offset = Annotated[int, Query(ge=0)]
+Offset = Annotated[int, Query(ge=0, le=MAX_OFFSET)]
 
 
 def create_app(settings: APISettings) -> FastAPI:

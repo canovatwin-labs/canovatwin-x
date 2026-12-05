@@ -1,4 +1,5 @@
 import sqlite3
+import stat
 from contextlib import closing
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -17,7 +18,7 @@ from canovatwin.persistence.errors import (
     UnsupportedSchema,
 )
 from canovatwin.persistence.models import IncidentStatus, RecordedAnalysis, Transition
-from canovatwin.persistence.sqlite import SQLiteRepository
+from canovatwin.persistence.sqlite import MAX_OFFSET, SQLiteRepository
 from canovatwin.telemetry import Scenario
 
 
@@ -174,7 +175,22 @@ def test_unknown_ids_and_parameterized_queries(path, record):
         assert repo.get_run(record.run_id) == record
 
 
-@pytest.mark.parametrize(("limit", "offset"), [(0, 0), (101, 0), (1, -1), (True, 0), (1, False)])
+def test_new_database_is_owner_only_and_existing_modes_are_kept(tmp_path, request_factory):
+    created = tmp_path / "new" / "history.sqlite3"
+    with SQLiteRepository(created, create=True) as repo:
+        HistoryService(repo).analyze(request_factory(Scenario.NORMAL))
+    assert stat.S_IMODE(created.stat().st_mode) == 0o600
+    existing = tmp_path / "shared.sqlite3"
+    existing.touch(mode=0o640)
+    existing.chmod(0o640)
+    with SQLiteRepository(existing, create=True):
+        pass
+    assert stat.S_IMODE(existing.stat().st_mode) == 0o640
+
+
+@pytest.mark.parametrize(
+    ("limit", "offset"), [(0, 0), (101, 0), (1, -1), (True, 0), (1, False), (1, MAX_OFFSET + 1), (1, 2**64)]
+)
 def test_invalid_pagination(path, record, limit, offset):
     with SQLiteRepository(path) as repo:
         with pytest.raises(ValueError):
