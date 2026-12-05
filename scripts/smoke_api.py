@@ -165,6 +165,29 @@ def verify() -> dict:
                     )
                 feedback = call("GET", "/api/v1/feedback", role="read")
                 assert feedback["closed"] == 1 and feedback["unknown"] == 1
+                coverage = call("GET", f"/api/v1/runs/{last['run_id']}/coverage", role="read")
+                assert len(coverage["classes"]) == 10
+                rows = "\n".join(
+                    f"2026-10-30T00:00:{second:02d}+00:00,{22 + second / 100},{22.1 + second / 100}"
+                    for second in range(10)
+                )
+                csv_body = {
+                    "csv": "zaman,giris,referans\n" + rows + "\n",
+                    "timestamp_column": "zaman",
+                    "channels": {
+                        "inlet_c": {"column": "giris", "unit": "degC"},
+                        "reference_inlet_c": {"column": "referans", "unit": "degC"},
+                    },
+                }
+                uploaded = call("POST", "/api/v1/analyses/csv", csv_body, expected=201)
+                assert uploaded["request"]["window"]["source"] == "declared_external"
+                assert len(uploaded["request"]["window"]["unmeasured"]) == 9
+                rejected = call(
+                    "POST", "/api/v1/analyses/csv", {**csv_body, "timestamp_column": "saat"}, expected=422
+                )
+                assert rejected["error"]["code"] == "CSV_REJECTED"
+                assert rejected["error"]["message"].startswith("Eşlenen sütun CSV'de yok")
+                call("POST", "/api/v1/analyses/csv", csv_body, role="read", expected=403)
                 replay = call("POST", f"/api/v1/runs/{last['run_id']}/replay", expected=201)
                 assert replay["matches"] and replay["record"]["request"] == last["request"]
                 summary = call("GET", f"/api/v1/incidents/{incident}", role="read")
@@ -246,7 +269,7 @@ def verify() -> dict:
                 )
                 schema = call("GET", "/openapi.json", role=None)
                 assert schema["info"]["version"] == "0.23.0"
-                assert len(schema["paths"]) == 18
+                assert len(schema["paths"]) == 21
                 return {
                     "application_version": "0.23.0",
                     "engine_version": "0.9.0",
@@ -267,6 +290,9 @@ def verify() -> dict:
                         "revision conflict",
                         "concurrent persistence",
                         "OpenAPI",
+                        "technician feedback",
+                        "channel coverage",
+                        "CSV upload",
                     ],
                     "result": "passed",
                 }
