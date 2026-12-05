@@ -123,3 +123,46 @@ class RequestBoundaryMiddleware:
             await send(message)
 
         await self.app(scope, receive, with_headers)
+
+
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost"})
+
+
+def host_name(header: str) -> str:
+    """The name part of a Host header, without the port, lowercased."""
+    name, separator, port = header.rpartition(":")
+    return (name if separator and port.isdigit() else header).strip().lower()
+
+
+class LocalHostOnly:
+    """Refuse requests whose Host header does not name this loopback server.
+
+    `canovatwin-api` listens on 127.0.0.1 only. A browser that sends another Host there was
+    pointed at this machine through a foreign domain (DNS rebinding); the page that did it
+    must not be able to read even the endpoints that need no key.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            host = dict(scope["headers"]).get(b"host", b"").decode("latin-1")
+            if host_name(host) not in LOCAL_HOSTS:
+                request_id = uuid4().hex
+                payload = ErrorEnvelope(
+                    request_id=request_id,
+                    error=ErrorDetail(code="INVALID_HOST", message="Host header must name this local server"),
+                )
+                response = JSONResponse(
+                    status_code=400,
+                    content=payload.model_dump(mode="json"),
+                    headers={
+                        "X-Request-ID": request_id,
+                        "Cache-Control": "no-store",
+                        "X-Content-Type-Options": "nosniff",
+                    },
+                )
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)

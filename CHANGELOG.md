@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.23.1 — Güvenlik taraması düzeltmeleri (motor 0.9.0)
+
+Bağımlılık taraması, statik tarama, git geçmişi taraması ve geçici bir yerel API'ye karşı
+34 canlı deneme yapıldı; sonuçlar [SECURITY.md](SECURITY.md) içinde. Analiz, model ve
+kayıt biçimi değişmedi.
+
+- **Çok büyük `offset`.** SQLite'ın 64 bit sınırını aşan bir `offset` sürücüde taşıyor ve
+  500 dönüyordu. Sayfalama artık 0–1.000.000.000 aralığını kabul eder; dışı 422.
+  Komut satırı aynı sınırı kullanır.
+- **Yabancı `Host` başlığı.** `canovatwin-api serve` ve `demo`, `Host` başlığı
+  `127.0.0.1` veya `localhost` olmayan istekleri `400 INVALID_HOST` ile reddeder (DNS
+  rebinding). Sunucu yanıtlarında `uvicorn` adı artık yazmaz.
+- **Veritabanı izni.** Yeni geçmiş veritabanı `0644` yerine `0600` ile oluşur. Var olan
+  dosyaların izni değiştirilmez.
+- **Belgeler.** SECURITY.md 0.7.x yerine 0.23.x kapsamını, API korumalarını ve bu
+  denetimi anlatır. Arşivdeki ilk sprint raporundan yerel klasör yolu kaldırıldı; yol git
+  geçmişinde durmaya devam eder.
+
 ## 0.23.0 — Alıcı turu: güven düzeyi, tesis ayarları, kanal kapsamı, geri bildirim, CSV yükleme (motor 0.9.0)
 
 Her madde önce eski davranışla yeniden üretildi. Sınıflandırıcı yeniden eğitilmedi.

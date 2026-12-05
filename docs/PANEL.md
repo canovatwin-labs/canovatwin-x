@@ -1,6 +1,6 @@
 # Yerel inceleme paneli
 
-Panel, uygulama 0.23.0 ile aynı Python servisinden açılır (motor 0.9.0).
+Panel, uygulama 0.23.1 ile aynı Python servisinden açılır (motor 0.9.0).
 Çalışma sırasında internet, Node.js, ayrı bir ön yüz sunucusu veya LLM gerekmez.
 
 ## Kullanım

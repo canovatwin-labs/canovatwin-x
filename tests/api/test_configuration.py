@@ -93,14 +93,48 @@ def test_server_binds_loopback_with_no_access_log(tmp_path, monkeypatch):
     monkeypatch.setattr(module.uvicorn, "run", run)
     monkeypatch.setattr(sys, "argv", ["canovatwin-api", "--config", str(path)])
     assert main() == 0
-    assert called == {"host": "127.0.0.1", "port": 8000, "access_log": False}
+    assert called == {"host": "127.0.0.1", "port": 8000, "access_log": False, "server_header": False}
+
+
+@pytest.mark.parametrize(
+    ("host", "status"),
+    [
+        ("127.0.0.1:8000", 200),
+        ("localhost:8000", 200),
+        ("LOCALHOST", 200),
+        ("evil.example", 400),
+        ("evil.example:8000", 400),
+        ("127.0.0.1.evil.example:8000", 400),
+        ("evil.example:127.0.0.1", 400),
+        ("127.0.0.1:x", 400),
+        ("", 400),
+    ],
+)
+def test_served_app_answers_only_its_own_loopback_host(tmp_path, monkeypatch, host, status):
+    """DNS rebinding: a page on a foreign domain that resolves to 127.0.0.1 gets nothing back."""
+    path = tmp_path / "api.json"
+    initialize_config(path)
+    import canovatwin.api.server as module
+
+    served = {}
+    monkeypatch.setattr(module.uvicorn, "run", lambda app, **kwargs: served.update(app=app))
+    monkeypatch.setattr(sys, "argv", ["canovatwin-api", "--config", str(path)])
+    assert main() == 0
+    with TestClient(served["app"], base_url="http://127.0.0.1:8000") as client:
+        for route in ("/health", "/openapi.json", "/panel/"):
+            response = client.get(route, headers={"Host": host})
+            assert response.status_code == status, route
+            if status == 400:
+                assert response.json()["error"]["code"] == "INVALID_HOST"
+                assert response.headers["cache-control"] == "no-store"
+                assert "server" not in response.headers
 
 
 def test_openapi_contains_resolvable_strict_request_contracts(api, api_settings):
     response = api.get("/openapi.json")
     assert response.status_code == 200
     schema = response.json()
-    assert schema["info"]["version"] == "0.23.0"
+    assert schema["info"]["version"] == "0.23.1"
     definitions = schema["components"]["schemas"]
     for name in ("AnalyzeBody", "ScenarioBody", "StatusBody", "ReplayBody"):
         assert definitions[name]["additionalProperties"] is False

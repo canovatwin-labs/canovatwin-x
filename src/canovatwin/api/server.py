@@ -21,6 +21,7 @@ from ..persistence.errors import StorageError
 from ..persistence.sqlite import SQLiteRepository
 from ..telemetry import Scenario, start_observed_at
 from .app import create_app
+from .boundary import LocalHostOnly
 from .settings import APISettings, initialize_config, load_settings
 
 DEMO_CONFIG = Path(".local/demo/api-config.json")
@@ -116,7 +117,13 @@ def main(argv: list[str] | None = None) -> int:
             print("The link holds the demo write key. Do not share it.", flush=True)
             if not args.no_browser:
                 open_when_listening(link, settings.port)
-        uvicorn.run(app, host="127.0.0.1", port=settings.port, access_log=False)
+        uvicorn.run(
+            LocalHostOnly(app),
+            host="127.0.0.1",
+            port=settings.port,
+            access_log=False,
+            server_header=False,
+        )
         return 0
     except (OSError, ValidationError, ValueError, StorageError):
         print(

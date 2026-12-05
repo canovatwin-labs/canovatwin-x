@@ -109,10 +109,32 @@ def test_missing_resources_are_404(api, reader, path):
     assert response.status_code == 404 and response.json()["error"]["code"] == "NOT_FOUND"
 
 
-@pytest.mark.parametrize("query", ["limit=0", "limit=101", "offset=-1", "status=wrong"])
+@pytest.mark.parametrize(
+    "query",
+    ["limit=0", "limit=101", "offset=-1", "offset=1000000001", "offset=99999999999999999999", "status=wrong"],
+)
 def test_invalid_query_parameters(api, reader, query):
     response = api.get("/api/v1/incidents?" + query, headers=reader)
     assert response.status_code == 422 and response.json()["error"]["issues"]
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "/api/v1/assets",
+        "/api/v1/assets/runs?asset_id=synthetic-unit-01&",
+        "/api/v1/incidents",
+        "/api/v1/incidents/INC-missing/runs",
+        "/api/v1/incidents/INC-missing/audit",
+    ],
+)
+def test_huge_offsets_are_rejected_before_reaching_sqlite(api, reader, route):
+    """An offset past SQLite's 64-bit integers used to end in an unhandled OverflowError (500)."""
+    separator = "" if route.endswith("&") else "?"
+    response = api.get(f"{route}{separator}offset=99999999999999999999", headers=reader)
+    assert response.status_code == 422, response.text
+    last = api.get(f"{route}{separator}offset=1000000000", headers=reader)
+    assert last.status_code in (200, 404) and last.status_code != 500
 
 
 def test_stale_revision_and_illegal_transition_are_conflicts(api, writer):

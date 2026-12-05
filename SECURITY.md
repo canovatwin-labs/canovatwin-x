@@ -2,11 +2,65 @@
 
 ## Desteklenen kapsam
 
-0.7.x araştırma prototipi yalnızca yerel, sentetik veriyle kullanım içindir.
-API varsayılan olarak `127.0.0.1` üzerinde çalışır. İnternete veya tesis ağına
-açık üretim servisi olarak doğrulanmamıştır. Gerçek PLC adaptörü ve fiziksel
-komut yürütme bulunmaz. İşletim sistemi süreç izolasyonu, SSO ve tesis güvenlik
-değerlendirmesi tamamlanmış özellikler değildir.
+0.23.x araştırma prototipi yalnızca tek kullanıcılı yerel kullanım içindir:
+sentetik veriyle ve kullanıcının kendi bilgisayarında yüklediği CSV dosyalarıyla.
+API yalnızca `127.0.0.1` üzerinde dinler. İnternete veya tesis ağına açık üretim
+servisi olarak doğrulanmamıştır. Gerçek PLC adaptörü ve fiziksel komut yürütme
+bulunmaz. İşletim sistemi süreç izolasyonu, SSO, istek hızı sınırı ve tesis
+güvenlik değerlendirmesi tamamlanmış özellikler değildir.
+
+## Yerel API'nin korumaları
+
+- Okuyucu ve yazıcı için iki ayrı anahtar vardır. Anahtarlar 32 bayt rastgele
+  üretilir ve sabit zamanlı karşılaştırılır. Sorgu dizesinden gelen anahtar kabul
+  edilmez.
+- `Host` başlığı `127.0.0.1` veya `localhost` olmayan istek `400 INVALID_HOST`
+  alır. Bu, yabancı bir alan adını bu makineye yönlendiren sayfaya (DNS rebinding)
+  karşıdır.
+- Yapılandırma dosyası `0600` izniyle ve var olan dosyanın üzerine yazmadan
+  oluşturulur. Yeni geçmiş veritabanı da `0600` ile oluşur. 0.23.1'den önce
+  oluşturulmuş bir veritabanının izni değiştirilmez; onu elle daraltın:
+  `chmod 600 history.sqlite3`.
+- İstek gövdeleri en fazla 2 MB olabilir ve yalnızca `application/json` kabul
+  edilir. Bilinmeyen alanlar ve NaN reddedilir. CSV en fazla 1 MB ve 100.000
+  satırdır. Sayfalamada `limit` 1–100, `offset` 0–1.000.000.000 aralığındadır.
+- Yanıtlar `Cache-Control: no-store` ve `nosniff` başlıklarını taşır. Hata
+  gövdeleri iç ayrıntı vermez, sunucu adı yazılmaz ve erişim günlüğü kapalıdır.
+- Panelin içerik güvenliği politikası `default-src 'none'` ile başlar. Panel
+  başka bir sayfanın çerçevesine alınamaz ve Referer göndermez. Demo anahtarı URL
+  parçasında gelir; sunucuya gitmez, adres çubuğundan silinir ve yalnızca bellekte
+  tutulur.
+- CORS varsayılan olarak kapalıdır. Açılırsa yalnızca tam yazılmış kökenlere
+  izin verilir ve kimlik bilgisi taşınmaz.
+- Model dosyası JSON'dur. Pickle ya da kod yükleme yoktur.
+
+## Son denetim (5 Aralık 2026, 0.23.1)
+
+- `pip-audit` 82 kilitli paketi, `npm audit` panel bağımlılıklarını taradı;
+  bilinen açık bulunmadı.
+- `ruff --select S` (bandit kuralları) 92 uyarı verdi. Hepsi şu türlerden:
+  testlerde ve betiklerde `assert`, simülasyon tohumu için `random`, sabit
+  argümanlı alt süreç, sabit tablo adlı SQL. Düzeltme gerektiren çıkmadı.
+- Git geçmişindeki 101 commit tarandı; anahtar örüntüsü veya özel dosya
+  bulunmadı. GitHub secret scanning ve Dependabot uyarısı yok.
+- Geçici bir yerel API'ye karşı 34 canlı deneme yapıldı:
+  - anahtarsız, sahte ve değiştirilmiş anahtar
+  - okuyucu anahtarıyla yazma uçları
+  - panel dosyalarında dizin aşımı
+  - büyük veya geçersiz Content-Length, parça parça gönderilen 2 MB üstü gövde
+  - iç içe JSON
+  - SQL enjeksiyonu biçimli parametreler
+  - CSV'de formül, NaN ve sonsuz değerler
+  - yabancı köken ve yabancı `Host`
+- Bulunan ve düzeltilenler:
+  - Çok büyük `offset` değeri 500 hatası veriyordu.
+  - Yabancı `Host` başlıklı istekler yanıtlanıyordu.
+  - Yeni veritabanı `0644` izniyle oluşuyordu.
+  - Sunucu yanıtlarında `uvicorn` adı görünüyordu.
+  - Arşivdeki bir sprint raporunda yerel klasör yolu vardı. Güncel ağaçtan
+    kaldırıldı, git geçmişinde durmaya devam eder.
+- Denetlenmeyenler: GitHub code scanning uyarıları (ek yetki gerektirir),
+  bağımsız bir sızma testi, çok kullanıcılı veya ağa açık kurulum.
 
 ## Açık bildirme
 
