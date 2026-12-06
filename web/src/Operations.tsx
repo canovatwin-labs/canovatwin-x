@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ApiClient } from './api/client';
 import { Badge, Empty, ErrorNotice, Loading, PageHeading } from './components';
 import { useLoad } from './hooks';
-import { date, likelyCause } from './labels';
+import { date, likelyCause, reportState } from './labels';
 
 export function Operations({ api }: { api: ApiClient }) {
   const [refresh, setRefresh] = useState(0);
@@ -131,6 +131,7 @@ export function Operations({ api }: { api: ApiClient }) {
                                 : incident.latest_report_status,
                               incident.latest_fault_code,
                               incident.latest_capacity_limit,
+                              incident.latest_observation_codes,
                             )}
                           </strong>
                           <small>
@@ -139,7 +140,14 @@ export function Operations({ api }: { api: ApiClient }) {
                           </small>
                         </span>
                         <Badge
-                          value={incident.latest_report_status ?? incident.latest_analysis_status}
+                          value={
+                            incident.latest_report_status
+                              ? reportState(
+                                  incident.latest_report_status,
+                                  incident.latest_observation_codes,
+                                )
+                              : incident.latest_analysis_status
+                          }
                         />
                       </a>
                     ))}

@@ -133,6 +133,27 @@ birden son üçte bire en az 1 °C) veya yüksek değerini (en az 27 °C) neden 
   0,84 °C (ortanca −0,06), arızalı günlerde −5,21 ile 0,81 °C (ortanca −0,27). Kontrolör
   telafi ettiği için 1 °C artış hiçbir günde görülmedi.
 
+### Ölçülen kanallarda belirti yok (motor 0.11.0)
+
+Motor 0.11.0, eksik kanallı kaynakta ölçülen kanallarda anormallik yoksa "veri yetersiz"
+sonucuna `PARTIAL_CLEAR` gözlemini ekler; panel bunu "Ölçülen kanallarda belirti yok
+(kısmi kapsam)" diye gösterir ve olayı otomatik kapatır (uygulama 0.25.0). Aynı 62 gün
+yeniden çalıştırıldı; skorlar, durumlar, adaylar ve kapsam 0.10.0 ile aynıdır.
+
+| Eşleme / yöntem | Arızasız günde `PARTIAL_CLEAR` | Arızalı günde `PARTIAL_CLEAR` | Arızalı günde kuyruğa giren |
+|---|---|---|---|
+| Sıkı, core6 ve mvp12 | 0/18 | 0/44 | 44/44 (giriş sıcaklığı yok) |
+| Vekil, core6 ve mvp12 | 18/18 | **35/44** | 9/44 |
+| Eşik (iki eşleme) | 0/18 | 0/44 | 44/44 (kural kullanılmaz) |
+
+Vekil eşlemede kuyruğa giren 9 arızalı günün 7'si hava sıcaklığı sırası ihlali, 1'i
+eksik değer yüzünden "veri yetersiz", 1'i "inceleme gerekli" (SZVAV, 2017-09-15) sonucunu
+aldı. Arızalı 35 gün "belirti yok" aldı, çünkü kontrolör telafi ettiği için arıza
+ölçülen besleme havasında iz bırakmadı (yukarıdaki değişim aralıkları). Bu, kısmi
+kapsamda otomatik kapatmanın bedelidir: "belirti yok", "arıza yok" demek değildir.
+`report.json` yöntem başına `observation_days`, `days.csv` her gün için `observations`
+sütununu taşır.
+
 ### Kanal kapsamı (motor 0.9.0)
 
 Aynı 62 gün motor 0.9.0 ile yeniden çalıştırıldı ve her pencere için kanal kapsama
@@ -203,7 +224,8 @@ Okuma:
 .venv/bin/python scripts/experiments/lbnl_afdd_review.py RAW_DIR --output-dir .local/experiments/lbnl-afdd-910
 ```
 
-Çıktı `report.json` (özet, aday ve kalite bulgusu gün sayıları, kaynak SHA-256'ları,
-kanal kapsamı, betimsel kontrol) ve `days.csv` (gün × eşleme × yöntem) dosyalarıdır. Var olan klasörün
+Çıktı `report.json` (özet, aday, kalite bulgusu ve rapor gözlemi gün sayıları, kaynak
+SHA-256'ları, kanal kapsamı, betimsel kontrol) ve `days.csv` (gün × eşleme × yöntem,
+gözlem kodlarıyla) dosyalarıdır. Var olan klasörün
 üzerine yazılmaz. İlk çalıştırmayı (kanal beyanı olmadan) yeniden üretmek için
 `--no-declare-unmeasured` ekleyin.

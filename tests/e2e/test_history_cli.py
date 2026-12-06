@@ -9,6 +9,7 @@ import pytest
 from canovatwin.cli import main
 from canovatwin.history import HistoryService
 from canovatwin.persistence.sqlite import SQLiteRepository
+from canovatwin.telemetry import Scenario
 
 
 @pytest.fixture
@@ -16,6 +17,15 @@ def saved(tmp_path, request_factory):
     path = tmp_path / "veri geçmişi #1.sqlite3"
     with SQLiteRepository(path, create=True) as repo:
         record = HistoryService(repo).analyze(request_factory())
+    return path, record
+
+
+@pytest.fixture
+def queued(tmp_path, request_factory):
+    """An incident in the review queue: a clear window is created closed (application 0.25.0)."""
+    path = tmp_path / "veri geçmişi #1.sqlite3"
+    with SQLiteRepository(path, create=True) as repo:
+        record = HistoryService(repo).analyze(request_factory(Scenario.FAN_LOSS))
     return path, record
 
 
@@ -63,8 +73,8 @@ def test_history_reads_and_replay(saved, monkeypatch, capsys, command, format_):
         assert "INC-" in output.out or "RUN-" in output.out or "analysis_saved" in output.out
 
 
-def test_cli_transition_and_conflict(saved, monkeypatch, capsys):
-    path, record = saved
+def test_cli_transition_and_conflict(queued, monkeypatch, capsys):
+    path, record = queued
     args = [
         "history",
         "transition",
@@ -86,8 +96,8 @@ def test_cli_transition_and_conflict(saved, monkeypatch, capsys):
     assert code == 3 and "[CONFLICT]" in output.err
 
 
-def test_cli_filters_and_pagination(saved, monkeypatch, capsys):
-    path, _ = saved
+def test_cli_filters_and_pagination(queued, monkeypatch, capsys):
+    path, _ = queued
     code, output = invoke(
         monkeypatch, capsys, ["history", "list", "--db", str(path), "--status", "closed", "--format", "json"]
     )
@@ -161,8 +171,8 @@ def test_separate_processes_preserve_history_and_replay(tmp_path):
     assert len(runs) == 2
 
 
-def test_cli_close_requires_a_technician_outcome(saved, monkeypatch, capsys):
-    path, record = saved
+def test_cli_close_requires_a_technician_outcome(queued, monkeypatch, capsys):
+    path, record = queued
     base = ["history", "transition", record.result.incident_id, "--db", str(path), "--reason", "Saha"]
     code, _ = invoke(monkeypatch, capsys, [*base, "--to", "investigating", "--revision", "1"])
     assert code == 0

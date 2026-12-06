@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, Field, model_validator
 
-from ..assets import DEFAULT_ASSET
+from ..assets import DEFAULT_ASSET, SITE_ASSET
 from ..contracts import AnalysisRequest, Contract, Identifier, MeasurementChannel, TechnicalDocument
 from ..dataset_intake.models import Channel
 from ..dataset_intake.upload import MAX_UPLOAD_BYTES, MAX_WINDOW_ROWS, MIN_ROWS
@@ -16,7 +16,7 @@ from ..telemetry import Scenario
 from ..timezones import TIMEZONE_PATTERN
 
 API_VERSION = "1.0"
-APPLICATION_VERSION = "0.24.0"
+APPLICATION_VERSION = "0.25.0"
 
 
 class AnalyzeBody(Contract):
@@ -82,7 +82,8 @@ class StreamBody(Contract):
 class CSVBody(Contract):
     """A site CSV from the panel. The text is checked by the dataset intake validator."""
 
-    asset_id: str = Field(default=DEFAULT_ASSET, pattern=r"^[A-Za-z0-9_-]{1,100}$")
+    # Application 0.25.0: the default site asset, so uploads stay apart from synthetic runs.
+    asset_id: str = Field(default=SITE_ASSET, pattern=r"^[A-Za-z0-9_-]{1,100}$")
     csv: str = Field(min_length=1, max_length=MAX_UPLOAD_BYTES)
     timestamp_column: str = Field(min_length=1, max_length=100)
     channels: dict[MeasurementChannel, Channel] = Field(min_length=1, max_length=11)

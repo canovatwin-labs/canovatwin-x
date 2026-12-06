@@ -34,6 +34,7 @@ from .models import (
     RecordedAnalysis,
     RunSummary,
     Transition,
+    needs_attention,
 )
 from .schema import APPLICATION_ID, MIGRATIONS, READABLE_VERSIONS, SCHEMA_VERSION, STATEMENTS, TABLES
 
@@ -42,12 +43,23 @@ _TRANSITIONS = {
     IncidentStatus.INVESTIGATING: frozenset({IncidentStatus.OPEN, IncidentStatus.CLOSED}),
     IncidentStatus.CLOSED: frozenset({IncidentStatus.OPEN}),
 }
-_SUMMARY_SQL = """SELECT i.*, (SELECT COUNT(*) FROM analysis_runs a WHERE a.incident_id=i.incident_id) AS run_count,
+# The reason written when a new incident is created closed (application 0.25.0); the panel
+# shows it in Turkish.
+AUTO_CLOSED_REASON = "Analysis window recorded; closed automatically because nothing needs review"
+# The service closed the incident and no person has closed it since: its latest closing
+# event is the creation event.
+_AUTO_CLOSED_SQL = """(i.status = 'closed' AND (SELECT e.action FROM audit_events e
+    WHERE e.incident_id = i.incident_id AND e.new_status = 'closed'
+    ORDER BY e.event_id DESC LIMIT 1) = 'incident_created')"""
+_SUMMARY_SQL = f"""SELECT i.*, (SELECT COUNT(*) FROM analysis_runs a WHERE a.incident_id=i.incident_id) AS run_count,
     r.run_id AS latest_run_id, r.status AS latest_analysis_status, r.report_status AS latest_report_status,
     json_extract(r.payload, '$.result.report.hypotheses[0].fault_code') AS latest_fault_code,
     EXISTS (SELECT 1 FROM json_each(r.payload, '$.result.report.observations') o
         WHERE json_extract(o.value, '$.code') = 'COOLING_CAPACITY_LIMIT') AS latest_capacity_limit,
-    json_extract(r.payload, '$.upload.file_name') AS latest_source_name
+    json_extract(r.payload, '$.upload.file_name') AS latest_source_name,
+    (SELECT json_group_array(json_extract(o.value, '$.code'))
+        FROM json_each(r.payload, '$.result.report.observations') o) AS latest_observation_codes,
+    {_AUTO_CLOSED_SQL} AS auto_closed
     FROM incidents i JOIN analysis_runs r ON r.sequence =
     (SELECT MAX(a.sequence) FROM analysis_runs a WHERE a.incident_id=i.incident_id)"""
 
@@ -78,6 +90,11 @@ def _decode_row[Model: Contract](model: type[Model], row: sqlite3.Row) -> Model:
 def _decode_summary(row: sqlite3.Row) -> IncidentSummary:
     values = dict(row)
     values["latest_capacity_limit"] = bool(values["latest_capacity_limit"])
+    values["auto_closed"] = bool(values["auto_closed"])
+    try:
+        values["latest_observation_codes"] = json.loads(values["latest_observation_codes"] or "[]")
+    except (TypeError, ValueError):
+        raise CorruptRecord("Stored data does not match its declared schema") from None
     try:
         return IncidentSummary.model_validate_json(json.dumps(values))
     except (ValidationError, ValueError, TypeError):
@@ -241,9 +258,19 @@ class SQLiteRepository:
             incident = self._execute("SELECT * FROM incidents WHERE incident_id=?", (incident_id,)).fetchone()
             if incident is None:
                 revision = 1
+                # Only results that need a look join the review queue; the rest are created
+                # closed. Later runs (replays) of the incident leave its status alone.
+                status = IncidentStatus.OPEN if needs_attention(record.result) else IncidentStatus.CLOSED
                 self._execute(
-                    "INSERT INTO incidents VALUES (?, ?, 'open', ?, ?, ?)",
-                    (incident_id, record.request.window.asset_id, revision, recorded_at, recorded_at),
+                    "INSERT INTO incidents VALUES (?, ?, ?, ?, ?, ?)",
+                    (
+                        incident_id,
+                        record.request.window.asset_id,
+                        status.value,
+                        revision,
+                        recorded_at,
+                        recorded_at,
+                    ),
                 )
                 self._audit(
                     incident_id,
@@ -252,8 +279,8 @@ class SQLiteRepository:
                     record.actor,
                     "incident_created",
                     None,
-                    IncidentStatus.OPEN,
-                    "Analysis window recorded",
+                    status,
+                    "Analysis window recorded" if status == IncidentStatus.OPEN else AUTO_CLOSED_REASON,
                     revision,
                 )
             else:
@@ -369,15 +396,21 @@ class SQLiteRepository:
         limit: int = 20,
         offset: int = 0,
         asset_id: str | None = None,
+        pending: bool = False,
     ) -> tuple[IncidentSummary, ...]:
+        """Newest first; ``pending`` keeps only open and investigating incidents (the queue)."""
         _page(limit, offset)
         if status is not None and not isinstance(status, IncidentStatus):
             raise ValueError("status must be an IncidentStatus")
+        if type(pending) is not bool:
+            raise ValueError("pending must be a boolean")
         filters = []
         parameters = []
         if status is not None:
             filters.append("i.status=?")
             parameters.append(status.value)
+        if pending:
+            filters.append("i.status!='closed'")
         if asset_id is not None:
             if not isinstance(asset_id, str) or not 1 <= len(asset_id) <= 100:
                 raise ValueError("Invalid asset identifier")
@@ -494,11 +527,16 @@ class SQLiteRepository:
         return updated
 
     def feedback_summary(self) -> FeedbackSummary:
-        """Technician outcomes of currently closed incidents: the latest closing event counts.
+        """Technician outcomes of incidents a person closed: the latest closing event counts.
 
-        Only audit events are read; analysis records and their results are untouched.
+        Incidents the service closed on creation are counted apart. Only audit events are
+        read; analysis records and their results are untouched.
         """
-        closed = self._execute("SELECT COUNT(*) FROM incidents WHERE status='closed'").fetchone()[0]
+        all_closed = self._execute("SELECT COUNT(*) FROM incidents WHERE status='closed'").fetchone()[0]
+        (auto_closed,) = self._execute(
+            f"SELECT COUNT(*) FROM incidents i WHERE {_AUTO_CLOSED_SQL}"
+        ).fetchone()
+        closed = all_closed - auto_closed
         counts = dict.fromkeys(OUTCOMES, 0)
         if self._version >= 2:
             rows = self._execute(
@@ -508,7 +546,12 @@ class SQLiteRepository:
                 WHERE i.status='closed' AND e.outcome IS NOT NULL GROUP BY e.outcome"""
             ).fetchall()
             counts |= {outcome: count for outcome, count in rows}
-        return FeedbackSummary(closed=closed, without_feedback=closed - sum(counts.values()), **counts)
+        return FeedbackSummary(
+            closed=closed,
+            without_feedback=closed - sum(counts.values()),
+            auto_closed=auto_closed,
+            **counts,
+        )
 
     def _audit(
         self,

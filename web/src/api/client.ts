@@ -125,9 +125,16 @@ export class ApiClient {
     this.request<Page<Incident>>(
       `/incidents?limit=10&offset=${offset}&asset_id=${encodeURIComponent(id)}`,
     );
+  /** ``status`` 'pending' is the review queue: open and investigating incidents. */
   incidents = (status: string, offset = 0) =>
     this.request<Page<Incident>>(
-      `/incidents?limit=10&offset=${offset}${status ? `&status=${encodeURIComponent(status)}` : ''}`,
+      `/incidents?limit=10&offset=${offset}${
+        status === 'pending'
+          ? '&pending=true'
+          : status
+            ? `&status=${encodeURIComponent(status)}`
+            : ''
+      }`,
     );
   incident = (id: string) => this.request<Incident>(`/incidents/${encodeURIComponent(id)}`);
   runs = (id: string, offset = 0) =>

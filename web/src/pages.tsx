@@ -4,13 +4,23 @@ import type { Schema } from './api/types';
 import type { Session } from './App';
 import { Badge, Empty, ErrorNotice, Loading, PageHeading, Pager } from './components';
 import { useLoad } from './hooks';
-import { agentName, date, groups, likelyCause, outcomes, scenarios } from './labels';
+import { agentName, date, groups, likelyCause, outcomes, reportState, scenarios } from './labels';
 import { ConditionsForm, ExperimentGuide, defaultConditions } from './Experiment';
 import { AssetSelector, SiteSettings } from './Assets';
 import { CsvUpload } from './CsvUpload';
 
+/** Whether a listed incident's latest result needs someone to look (application 0.25.0). */
+function needsLook(item: Schema['IncidentSummary']) {
+  if (item.latest_analysis_status === 'blocked') return true;
+  return (
+    item.latest_report_status !== 'clear' &&
+    reportState(item.latest_report_status, item.latest_observation_codes) !== 'partial_clear'
+  );
+}
+
 export function IncidentList({ api }: { api: ApiClient }) {
-  const [status, setStatus] = useState('');
+  // The queue opens on incidents that wait for review; clear results are closed on creation.
+  const [status, setStatus] = useState('pending');
   const [offset, setOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const { data, loading, error } = useLoad(
@@ -39,13 +49,7 @@ export function IncidentList({ api }: { api: ApiClient }) {
               <small className="muted queue-counts">
                 Bu sayfada {data.items.length} olay ·{' '}
                 {data.items.filter((i) => i.status !== 'closed').length} inceleme bekliyor ·{' '}
-                {
-                  data.items.filter(
-                    (i) =>
-                      i.latest_report_status !== 'clear' || i.latest_analysis_status === 'blocked',
-                  ).length
-                }{' '}
-                dikkat gerektiriyor
+                {data.items.filter(needsLook).length} dikkat gerektiriyor
               </small>
             )}
           </div>
@@ -59,6 +63,7 @@ export function IncidentList({ api }: { api: ApiClient }) {
                   setOffset(0);
                 }}
               >
+                <option value="pending">İnceleme bekleyenler (açık ve inceleniyor)</option>
                 <option value="">Tüm durumlar</option>
                 <option value="open">Açık</option>
                 <option value="investigating">İnceleniyor</option>
@@ -83,10 +88,14 @@ export function IncidentList({ api }: { api: ApiClient }) {
             <>
               {data.items.length === 0 ? (
                 <Empty>
-                  Bu sayfada olay yok.{' '}
-                  {offset
-                    ? 'Önceki sayfaya dönebilirsiniz.'
-                    : 'Yeni bir sentetik analiz başlatabilirsiniz.'}
+                  {status === 'pending' && !offset
+                    ? 'İnceleme bekleyen olay yok. Belirti bulunmayan sonuçlar otomatik kapatılır; ' +
+                      'onları görmek için "Tüm durumlar"ı seçin.'
+                    : `Bu sayfada olay yok. ${
+                        offset
+                          ? 'Önceki sayfaya dönebilirsiniz.'
+                          : 'Yeni bir sentetik analiz başlatabilirsiniz.'
+                      }`}
                 </Empty>
               ) : (
                 <div className="table-scroll">
@@ -120,13 +129,19 @@ export function IncidentList({ api }: { api: ApiClient }) {
                           </td>
                           <td>
                             <Badge value={item.status} />
+                            {item.auto_closed && (
+                              <small className="muted">Otomatik · incelenecek bulgu yok</small>
+                            )}
                           </td>
                           <td>
                             <Badge
                               value={
                                 item.latest_analysis_status === 'blocked'
                                   ? 'blocked'
-                                  : item.latest_report_status
+                                  : reportState(
+                                      item.latest_report_status,
+                                      item.latest_observation_codes,
+                                    )
                               }
                             />
                           </td>
@@ -137,6 +152,7 @@ export function IncidentList({ api }: { api: ApiClient }) {
                                 : item.latest_report_status,
                               item.latest_fault_code,
                               item.latest_capacity_limit,
+                              item.latest_observation_codes,
                             )}
                           </td>
                           <td>{item.run_count}</td>
@@ -174,7 +190,8 @@ function FeedbackCounts({ api, refresh }: { api: ApiClient; refresh: number }) {
     <section className="card feedback-counts" aria-labelledby="feedback-title">
       <h2 id="feedback-title">Teknisyen geri bildirimi</h2>
       <p className="muted">
-        Kapalı olaylarda kapanışta seçilen sonuç sayılır; yeniden açılan olay sayımdan çıkar. Bu
+        Bir kişinin kapattığı olaylarda kapanışta seçilen sonuç sayılır; yeniden açılan olay
+        sayımdan çıkar. İncelenecek bulgu olmadığı için otomatik kapanan olaylar ayrı sayılır. Bu
         sayım analiz sonucunu değiştirmez.
       </p>
       {error !== undefined ? (
@@ -182,7 +199,7 @@ function FeedbackCounts({ api, refresh }: { api: ApiClient; refresh: number }) {
       ) : data ? (
         <dl className="feedback-grid">
           <div>
-            <dt>Kapalı olay</dt>
+            <dt>Kişinin kapattığı olay</dt>
             <dd>{data.closed}</dd>
           </div>
           {outcomes.map(([id, name]) => (
@@ -194,6 +211,10 @@ function FeedbackCounts({ api, refresh }: { api: ApiClient; refresh: number }) {
           <div>
             <dt>Geri bildirimsiz</dt>
             <dd>{data.without_feedback}</dd>
+          </div>
+          <div>
+            <dt>Otomatik kapanan</dt>
+            <dd>{data.auto_closed}</dd>
           </div>
         </dl>
       ) : (
@@ -210,8 +231,17 @@ export function NewAnalysis({
   session: Session;
   initialAsset?: string;
 }) {
-  const [assetId, setAssetId] = useState(initialAsset ?? 'synthetic-unit-01');
+  // Scenarios run on a synthetic unit; uploaded files go to a site asset (application
+  // 0.25.0), so the two never share an asset. '' picks the first asset of each kind.
+  const [assetId, setAssetId] = useState(initialAsset ?? '');
   const [assetReady, setAssetReady] = useState(false);
+  const [uploadAssetId, setUploadAssetId] = useState(initialAsset ?? '');
+  const [uploadReady, setUploadReady] = useState(false);
+  const [uploadDefinition, setUploadDefinition] = useState<Schema['AssetDefinition']>();
+  const selectUploadAsset = useCallback((asset: Schema['AssetDefinition']) => {
+    setUploadAssetId(asset.asset_id);
+    setUploadDefinition(asset);
+  }, []);
   const [scenario, setScenario] = useState<Schema['ScenarioBody']['scenario']>('fan_loss');
   const [profile, setProfile] = useState<Schema['ScenarioBody']['profile']>('mvp12');
   const [count, setCount] = useState('360');
@@ -291,7 +321,7 @@ export function NewAnalysis({
     <>
       <PageHeading kicker="ANALİZ" title="Yeni analiz">
         Tesisten dışa aktarılan bir CSV dosyasını yükleyin ya da sentetik bir senaryo çalıştırın.
-        Her iki yol da seçili ekipmanın analiz ayarlarıyla kaydedilir.
+        Yüklenen dosyalar saha ekipmanına, senaryolar sentetik üniteye kaydedilir; ikisi karışmaz.
       </PageHeading>
       {!writer && (
         <p className="notice warn">
@@ -301,29 +331,51 @@ export function NewAnalysis({
       <section className="card asset-picker" aria-labelledby="asset-picker-title">
         <h2 id="asset-picker-title">Ekipman ve analiz ayarları</h2>
         <p className="muted">
-          Kayıt bu ekipmanın kimliğiyle saklanır. Ekipman ve ayarları API yapılandırmasından gelir;
-          panelden eklenemez.
+          Yüklenen dosya bu ekipmanın kimliğiyle ve analiz ayarlarıyla saklanır. Varsayılan,
+          sentetik ünitelerden ayrı tutulan saha ekipmanıdır. Ekipman ve ayarları API
+          yapılandırmasından gelir; panelden eklenemez.
         </p>
         <AssetSelector
           api={session.api}
-          value={assetId}
-          onSelect={selectAsset}
-          onReady={setAssetReady}
-          disabled={!writer || busy}
+          value={uploadAssetId}
+          onSelect={selectUploadAsset}
+          onReady={setUploadReady}
+          disabled={!writer}
+          source="site"
         />
-        {assetReady && definition?.asset_id === assetId && <SiteSettings definition={definition} />}
+        {uploadReady && uploadDefinition?.asset_id === uploadAssetId && (
+          <SiteSettings definition={uploadDefinition} />
+        )}
       </section>
       <CsvUpload
         session={session}
-        assetId={assetId}
-        assetReady={assetReady}
-        timezone={definition?.asset_id === assetId ? definition.timezone : undefined}
+        assetId={uploadAssetId}
+        assetReady={uploadReady}
+        timezone={
+          uploadDefinition?.asset_id === uploadAssetId ? uploadDefinition.timezone : undefined
+        }
       />
       <div className="form-layout">
         <section className="card">
           <h2>Sentetik senaryo</h2>
           <p className="muted">Tek termal bölge · 1 sn örnekleme · Kayıtlı deney</p>
           {error !== undefined && <ErrorNotice error={error} />}
+          <AssetSelector
+            api={session.api}
+            value={assetId}
+            onSelect={selectAsset}
+            onReady={setAssetReady}
+            disabled={!writer || busy}
+            source="synthetic"
+            id="scenario-asset"
+            title="Sentetik ünite"
+          />
+          {definition && (
+            <p className="hint">
+              Senaryolar yalnız sentetik ünitelerde çalışır; kayıt {definition.name} kimliğiyle
+              yapılır.
+            </p>
+          )}
           <form onSubmit={submit}>
             <fieldset disabled={!writer || busy || !assetReady}>
               <label htmlFor="model">Simülasyon modeli</label>

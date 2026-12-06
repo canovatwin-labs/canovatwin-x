@@ -16,6 +16,7 @@ class AnalysisRepository(Protocol):
         limit: int = 20,
         offset: int = 0,
         asset_id: str | None = None,
+        pending: bool = False,
     ) -> tuple[IncidentSummary, ...]: ...
     def list_runs(self, incident_id: str, *, limit: int = 20, offset: int = 0) -> tuple[RunSummary, ...]: ...
     def list_asset_runs(

@@ -200,7 +200,7 @@ def test_invalid_pagination(path, record, limit, offset):
 def test_pagination_and_filters(path, request_factory):
     with SQLiteRepository(path, create=True) as repo:
         service = HistoryService(repo)
-        first = service.analyze(request_factory())
+        first = service.analyze(request_factory(Scenario.FAN_LOSS))
         second = service.analyze(request_factory(Scenario.COOLING_LOSS))
         repo.transition(
             Transition(

@@ -7,6 +7,8 @@ export const labels: Record<string, string> = {
   clear: 'Belirti yok',
   needs_review: 'İnceleme gerekli',
   insufficient_data: 'Veri yetersiz',
+  // Engine 0.11.0: insufficient for a diagnosis, but nothing on the measured channels.
+  partial_clear: 'Belirti yok (kısmi kapsam)',
   failed: 'Başarısız',
   active: 'Uygulanmış',
   planned: 'Planlı',
@@ -86,6 +88,7 @@ export const observationTitles: Record<string, string> = {
   MEASURED_TEMPERATURE_RISE: 'Ölçülen kanallarda sıcaklık artışı',
   MEASURED_HIGH_TEMPERATURE: 'Ölçülen kanallarda yüksek sıcaklık',
   MEASURED_LOAD_INCREASE: 'Ölçülen BT yükü arttı',
+  PARTIAL_CLEAR: 'Ölçülen kanallarda belirti yok',
 };
 export const observationTitle = (code: string) => observationTitles[code] ?? 'Gözlem';
 
@@ -124,21 +127,43 @@ export const observationClauses: Record<string, string> = {
   MEASURED_TEMPERATURE_RISE: 'giriş sıcaklığı yükseldi',
   MEASURED_HIGH_TEMPERATURE: 'giriş sıcaklığı eşiğin üzerine çıktı',
   MEASURED_LOAD_INCREASE: 'BT yükü arttı',
+  PARTIAL_CLEAR: 'ölçülen kanallarda belirti yok',
 };
 
 /**
+ * The report's state for badges and colours: a partial source with nothing on its measured
+ * channels (engine 0.11.0, PARTIAL_CLEAR) is a calm result of its own, not "Veri yetersiz".
+ */
+export function reportState(
+  status: string | null | undefined,
+  codes: readonly string[] = [],
+): string | null | undefined {
+  return status === 'insufficient_data' && codes.includes('PARTIAL_CLEAR')
+    ? 'partial_clear'
+    : status;
+}
+
+/**
  * What a list row or the summary card names as the likely cause: the leading candidate,
- * otherwise what the report status means. Never only an identifier.
+ * otherwise what the report status means. Never only an identifier. ``codes`` are the
+ * report's observation codes: they tell a partial source (engine 0.10.0+) apart, in the
+ * same words the report uses.
  */
 export function likelyCause(
   status: string | null | undefined,
   faultCode?: string | null,
   capacityLimit = false,
+  codes: readonly string[] = [],
 ) {
   if (faultCode) return label(faultCode);
-  if (status === 'insufficient_data') return 'Veri yetersiz';
+  if (status === 'insufficient_data')
+    return codes.includes('PARTIAL_CLEAR') ? 'Belirti yok (kısmi kapsam)' : 'Veri yetersiz';
   if (status === 'blocked') return 'Analiz tamamlanmadı';
   if (capacityLimit) return 'Soğutma kapasitesi sınırda';
+  if (status === 'needs_review' && codes.includes('MEASURED_LOAD_INCREASE'))
+    return 'Yük artışıyla uyumlu';
+  if (status === 'needs_review' && codes.some((code) => code.startsWith('MEASURED_')))
+    return 'Neden belirlenemedi (kısmi kapsam)';
   if (status === 'needs_review') return 'Destekli aday yok';
   if (status === 'clear') return 'Arıza bulunmadı';
   return '—';
@@ -202,6 +227,8 @@ export const systemReasons: Record<string, string> = {
   'Analysis window recorded': 'Analiz penceresi kaydedildi',
   'Analysis result saved': 'Analiz sonucu kaydedildi',
   'Historical replay saved': 'Yeniden analiz sonucu kaydedildi',
+  'Analysis window recorded; closed automatically because nothing needs review':
+    'Analiz penceresi kaydedildi; incelenecek bulgu olmadığı için olay otomatik kapatıldı',
 };
 export const auditReason = (reason: string) => systemReasons[reason] ?? reason;
 

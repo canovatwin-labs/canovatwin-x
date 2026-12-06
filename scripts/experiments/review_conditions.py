@@ -2,11 +2,12 @@
 
 Prints the numbers quoted in docs/THESIS_CONCLUSION.md: frozen temperature sensors,
 coarse sensor resolution, normal operation near cooling capacity, fan loss under hard
-conditions, small inlet sensor offsets, a four-channel site export (engine 0.10.0) and the
-panel's fan confidence band. Synthetic data only; nothing here is a field result.
+conditions, small inlet sensor offsets, a four-channel site export (engines 0.10.0 and
+0.11.0), the panel's fan confidence band and how small a cooling loss a four-channel export
+still shows (buyer round 3, B6). Synthetic data only; nothing here is a field result.
 
     .venv/bin/python scripts/experiments/review_conditions.py \
-        [frozen|resolution|mixed|capacity|fan|bias|partial|fanband ...]
+        [frozen|resolution|mixed|capacity|fan|bias|partial|fanband|severity ...]
 """
 
 import sys
@@ -294,7 +295,7 @@ def partial():
                     notes.update(
                         code
                         for code in codes
-                        if code.startswith("MEASURED_") or code == "COOLING_CAPACITY_LIMIT"
+                        if code.startswith("MEASURED_") or code in ("COOLING_CAPACITY_LIMIT", "PARTIAL_CLEAR")
                     )
                     if scenario is Scenario.NORMAL:
                         # The same window with all 11 channels: does a site export flag what it would not?
@@ -363,6 +364,29 @@ def fanband():
             print(f"{scenario.value}, {label}: before {dict(before)}; after {dict(after)}")
 
 
+def severity():
+    """Buyer round 3, B6: the smallest cooling loss a four-channel export still flags.
+
+    A missed fault is not silent noise since engine 0.11.0: the window reads "nothing on
+    the measured channels" (PARTIAL_CLEAR) and its incident is created closed.
+    """
+    print(
+        "## Cooling loss by severity: four-channel export vs all 11 channels (default, 360 rows, seeds 0-19)"
+    )
+    for level in (1.0, 0.75, 0.5, 0.4, 0.3, 0.25):
+        partial_status, calm, full_status = Counter(), 0, Counter()
+        for seed in range(20):
+            c = case(Scenario.COOLING_LOSS, seed, variation=ExperimentVariation(severity=level))
+            r = site_export(c.window)
+            partial_status[r.status] += 1
+            calm += any(o.code == "PARTIAL_CLEAR" for o in r.observations)
+            full_status[report(c.window, c.observation_time).status] += 1
+        print(
+            f"severity {level}: four channels {dict(partial_status)} (PARTIAL_CLEAR {calm}); "
+            f"all 11 channels {dict(full_status)}"
+        )
+
+
 SECTIONS = {
     "frozen": frozen,
     "resolution": resolution,
@@ -372,6 +396,7 @@ SECTIONS = {
     "bias": bias,
     "partial": partial,
     "fanband": fanband,
+    "severity": severity,
 }
 
 if __name__ == "__main__":

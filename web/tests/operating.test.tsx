@@ -157,6 +157,7 @@ it('counts technician feedback of closed incidents below the queue', async () =>
     other_cause: 1,
     unknown: 0,
     without_feedback: 1,
+    auto_closed: 4,
   });
   render(<IncidentList api={current.api} />);
   const section = await screen.findByRole('region', { name: 'Teknisyen geri bildirimi' });
@@ -168,12 +169,14 @@ it('counts technician feedback of closed incidents below the queue', async () =>
     ]),
   );
   expect(counts).toEqual({
-    'Kapalı olay': '7',
+    'Kişinin kapattığı olay': '7',
     'Doğru teşhis': '3',
     'Yanlış alarm': '2',
     'Başka neden': '1',
     Bilinmiyor: '0',
     'Geri bildirimsiz': '1',
+    'Otomatik kapanan': '4',
   });
   expect(section).toHaveTextContent('analiz sonucunu değiştirmez');
+  expect(section).toHaveTextContent('otomatik kapanan olaylar ayrı sayılır');
 });

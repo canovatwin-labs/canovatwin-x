@@ -102,8 +102,8 @@ def verify() -> dict:
                         assert private["write_token"].encode() not in asset
                 call("POST", "/api/v1/analyses/scenario", {}, role="read", expected=403)
                 ready = call("GET", "/api/v1/health", role="read")
-                assert ready["application_version"] == version("canovatwin-x") == "0.24.0"
-                assert ready["engine_version"] == "0.10.0"
+                assert ready["application_version"] == version("canovatwin-x") == "0.25.0"
+                assert ready["engine_version"] == "0.11.0"
                 assert len(call("GET", "/api/v1/agents", role="read")) == 36
                 first = last = None
                 for profile in ("core6", "mvp12"):
@@ -182,6 +182,8 @@ def verify() -> dict:
                 uploaded = call("POST", "/api/v1/analyses/csv", csv_body, expected=201)
                 assert uploaded["request"]["window"]["source"] == "declared_external"
                 assert len(uploaded["request"]["window"]["unmeasured"]) == 9
+                # Application 0.25.0: uploads go to the site asset by default.
+                assert uploaded["request"]["window"]["asset_id"] == "site-upload-01"
                 rejected = call(
                     "POST", "/api/v1/analyses/csv", {**csv_body, "timestamp_column": "saat"}, expected=422
                 )
@@ -231,7 +233,20 @@ def verify() -> dict:
                     assert replay["record"]["stream_experiment"] == experiment
                 call("POST", "/api/v1/analyses/stream", {}, role="read", expected=403)
                 assets = call("GET", "/api/v1/assets?configured_only=true", role="read")
-                assert len(assets["items"]) == 2
+                assert [item["asset_id"] for item in assets["items"]] == [
+                    "site-upload-01",
+                    "synthetic-unit-01",
+                    "synthetic-unit-02",
+                ]
+                site = next(item for item in assets["items"] if item["asset_id"] == "site-upload-01")
+                assert site["definition"]["source"] == "site" and site["definition"]["model"] is None
+                call("POST", "/api/v1/analyses/scenario", {"asset_id": "site-upload-01"}, expected=422)
+                # Application 0.25.0: the review queue leaves out incidents closed on creation.
+                every = call("GET", "/api/v1/incidents?limit=100", role="read")["items"]
+                queue = call("GET", "/api/v1/incidents?limit=100&pending=true", role="read")["items"]
+                assert [item for item in every if item["status"] != "closed"] == queue
+                assert any(item["auto_closed"] for item in every)
+                assert all(not item["auto_closed"] for item in queue)
                 second = call(
                     "POST", "/api/v1/analyses/stream", {"asset_id": "synthetic-unit-02"}, expected=201
                 )
@@ -268,11 +283,11 @@ def verify() -> dict:
                     == 1
                 )
                 schema = call("GET", "/openapi.json", role=None)
-                assert schema["info"]["version"] == "0.24.0"
+                assert schema["info"]["version"] == "0.25.0"
                 assert len(schema["paths"]) == 21
                 return {
-                    "application_version": "0.24.0",
-                    "engine_version": "0.10.0",
+                    "application_version": "0.25.0",
+                    "engine_version": "0.11.0",
                     "scenario_profile_checks": 22,
                     "dynamic_scenario_workload_checks": 33,
                     "concurrent_writes": 4,
@@ -293,6 +308,8 @@ def verify() -> dict:
                         "technician feedback",
                         "channel coverage",
                         "CSV upload",
+                        "site asset",
+                        "review queue",
                     ],
                     "result": "passed",
                 }

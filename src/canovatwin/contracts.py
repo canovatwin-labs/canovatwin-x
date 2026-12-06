@@ -193,6 +193,8 @@ class QualityResult(Contract):
     # Engine 0.10.0: what the channels a partial source does measure show, when the
     # channels it does not measure rule out a diagnosis. No cause is named.
     measured_anomalies: tuple[Observation, ...] = ()
+    # Engine 0.11.0: the same channels checked and found unremarkable (code PARTIAL_CLEAR).
+    measured_clear: tuple[Observation, ...] = ()
 
 
 class SignalResult(Contract):
@@ -328,6 +330,12 @@ class VerificationResult(Contract):
     passed: bool
     checked_evidence_ids: tuple[Identifier, ...]
     errors: tuple[str, ...]
+
+
+# Engine 0.11.0: a partial source whose measured channels show nothing. A full diagnosis
+# was not possible, so the report stays "insufficient_data", but it carries this
+# observation and its incident needs no review.
+PARTIAL_CLEAR = "PARTIAL_CLEAR"
 
 
 class TechnicalReport(Contract):

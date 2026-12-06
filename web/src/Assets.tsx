@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ApiClient } from './api/client';
 import type { Schema } from './api/types';
 import type { Session } from './App';
 import { Badge, Empty, ErrorNotice, Loading, PageHeading, Pager, Stat } from './components';
 import { useLoad } from './hooks';
-import { date, number } from './labels';
+import { date, number, reportState } from './labels';
 import { TelemetryChart } from './Telemetry';
 
 type Analysis = Schema['AssetAnalysis'];
@@ -73,32 +73,53 @@ const CONFIGURED_ONLY =
   'Ekipman eklemek veya ayarlarını değiştirmek panelden yapılamaz: API yapılandırma dosyasının ' +
   '"assets" alanına yazılır ve sunucu yeniden başlatılınca yüklenir (docs/ASSETS.md).';
 
+/**
+ * A configured asset to record an analysis under. ``source`` keeps the list to one kind:
+ * synthetic scenarios run on synthetic units, uploaded files go to site assets. An empty
+ * ``value`` (or an asset of the other kind) picks the first matching asset. With no site
+ * asset configured, uploads may go to any configured asset, as before application 0.25.0.
+ */
 export function AssetSelector({
   api,
   value,
   onSelect,
   onReady,
   disabled,
+  source,
+  id = 'selected-asset',
+  title = 'Ekipman',
 }: {
   api: ApiClient;
   value: string;
   onSelect: (asset: Schema['AssetDefinition']) => void;
   onReady: (ready: boolean) => void;
   disabled: boolean;
+  source?: Schema['AssetDefinition']['source'];
+  id?: string;
+  title?: string;
 }) {
   const [refresh, setRefresh] = useState(0);
   const loaded = useLoad(() => api.assets(0, true), [api, refresh]);
-  const options =
-    loaded.data?.items.flatMap((item) => (item.definition ? [item.definition] : [])) ?? [];
+  const all = useMemo(
+    () => loaded.data?.items.flatMap((item) => (item.definition ? [item.definition] : [])) ?? [],
+    [loaded.data],
+  );
+  const matching = source ? all.filter((item) => item.source === source) : all;
+  const noSiteAsset = source === 'site' && matching.length === 0;
+  const options = noSiteAsset ? all : matching;
+  const known = all.some((item) => item.asset_id === value);
+  const selected =
+    options.find((item) => item.asset_id === value) ??
+    (value === '' || known ? options[0] : undefined);
   useEffect(() => {
-    const selected = loaded.data?.items.find((item) => item.asset_id === value)?.definition;
     onReady(Boolean(selected) && !loaded.loading && loaded.error === undefined);
     if (selected && !loaded.loading) onSelect(selected);
-  }, [loaded.data, loaded.loading, loaded.error, onReady, onSelect]);
+    // Only a new catalog (or a different pick) selects again.
+  }, [selected, loaded.loading, loaded.error, onReady, onSelect]);
   if (loaded.error !== undefined)
     return <ErrorNotice error={loaded.error} retry={() => setRefresh((v) => v + 1)} />;
   if (loaded.loading) return <Loading />;
-  if (!options.some((item) => item.asset_id === value))
+  if (!selected)
     return (
       <p className="notice danger" role="alert">
         Seçilen ekipman yapılandırılmış katalogda yok. Varlık kataloğundan bir sentetik ünite seçin.
@@ -106,14 +127,14 @@ export function AssetSelector({
     );
   return (
     <>
-      <label htmlFor="selected-asset">Ekipman</label>
+      <label htmlFor={id}>{title}</label>
       <select
-        id="selected-asset"
+        id={id}
         disabled={disabled}
-        value={value}
+        value={selected.asset_id}
         onChange={(event) => {
-          const selected = options.find((item) => item.asset_id === event.target.value);
-          if (selected) onSelect(selected);
+          const picked = options.find((item) => item.asset_id === event.target.value);
+          if (picked) onSelect(picked);
         }}
       >
         {options.map((item) => (
@@ -122,6 +143,12 @@ export function AssetSelector({
           </option>
         ))}
       </select>
+      {noSiteAsset && (
+        <small className="hint">
+          Yapılandırmada saha ekipmanı yok; dosya seçilen üniteye kaydedilir. Saha verisini sentetik
+          kayıtlardan ayırmak için "source": "site" olan bir ekipman tanımlayın (docs/ASSETS.md).
+        </small>
+      )}
     </>
   );
 }
@@ -145,8 +172,8 @@ export function AssetList({ api }: { api: ApiClient }) {
           </button>
         }
       >
-        Yapılandırılmış sentetik üniteler ve geçmiş kayıtlarda gözlenen ekipmanlar. Sayaçlar seçilen
-        ekipmanın kayıtlarından hesaplanır.
+        Yapılandırılmış sentetik üniteler, yüklenen saha verisinin ekipmanları ve geçmiş kayıtlarda
+        gözlenen ekipmanlar. Sayaçlar seçilen ekipmanın kayıtlarından hesaplanır.
       </PageHeading>
       {loaded.loading ? (
         <Loading />
@@ -204,7 +231,8 @@ export function AssetList({ api }: { api: ApiClient }) {
       )}
       <p className="notice neutral">
         Her sentetik ünite aynı tek bölgeli modelin bağımsız koşumudur. Üniteler arasında ısıl
-        etkileşim veya gerçek PLC bağlantısı kurulmaz. Geçmişte gözlenen bir kimlik, fiziksel
+        etkileşim veya gerçek PLC bağlantısı kurulmaz. Saha ekipmanı yalnız panelden yüklenen
+        dosyaları tutar; sentetik senaryo onda çalışmaz. Geçmişte gözlenen bir kimlik, fiziksel
         ekipman kaydı olarak doğrulanmış sayılmaz. {CONFIGURED_ONLY}
       </p>
     </>
@@ -274,23 +302,29 @@ export function AssetWorkspace({ session, id }: { session: Session; id: string }
                 <div>
                   <h2>{asset.asset_id}</h2>
                   <p className="muted">
-                    {asset.definition
-                      ? `${asset.definition.location} · 1 sn örnekleme · bağımsız sentetik model`
-                      : 'Yalnızca geçmişte gözlenmiş kimlik; yapılandırılmış fiziksel model yok.'}
+                    {asset.definition?.source === 'site'
+                      ? `${asset.definition.location} · saha verisi · yalnız yüklenen dosyalar, model yok`
+                      : asset.definition
+                        ? `${asset.definition.location} · 1 sn örnekleme · bağımsız sentetik model`
+                        : 'Yalnızca geçmişte gözlenmiş kimlik; yapılandırılmış fiziksel model yok.'}
                   </p>
                 </div>
                 <div className="actions">
                   {asset.definition && (
                     <>
                       <a className="button primary" href={`#/new?asset=${encodeURIComponent(id)}`}>
-                        Bu ekipmanda analiz
+                        {asset.definition.source === 'site'
+                          ? 'Bu ekipmana dosya yükle'
+                          : 'Bu ekipmanda analiz'}
                       </a>
-                      <a
-                        className="button secondary"
-                        href={`#/stream?asset=${encodeURIComponent(id)}`}
-                      >
-                        Aktarım deneyi
-                      </a>
+                      {asset.definition.source !== 'site' && (
+                        <a
+                          className="button secondary"
+                          href={`#/stream?asset=${encodeURIComponent(id)}`}
+                        >
+                          Aktarım deneyi
+                        </a>
+                      )}
                     </>
                   )}
                   {content.record && (
@@ -395,7 +429,12 @@ export function AssetWorkspace({ session, id }: { session: Session; id: string }
                             <Badge value={incident.status} />
                           </td>
                           <td>
-                            <Badge value={incident.latest_report_status} />
+                            <Badge
+                              value={reportState(
+                                incident.latest_report_status,
+                                incident.latest_observation_codes,
+                              )}
+                            />
                           </td>
                           <td>{incident.run_count}</td>
                         </tr>

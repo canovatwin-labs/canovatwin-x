@@ -328,17 +328,16 @@ export interface components {
       /**
        * Model
        * @default single-zone-10kW
-       * @constant
        */
-      model: "single-zone-10kW";
+      model: "single-zone-10kW" | null;
       /** Name */
       name: string;
       /**
        * Source
        * @default synthetic
-       * @constant
+       * @enum {string}
        */
-      source: "synthetic";
+      source: "synthetic" | "site";
       /** Timezone */
       timezone?: string | null;
     };
@@ -487,7 +486,7 @@ export interface components {
     CSVBody: {
       /**
        * Asset Id
-       * @default synthetic-unit-01
+       * @default site-upload-01
        */
       asset_id: string;
       /** Channels */
@@ -774,9 +773,17 @@ export interface components {
     FaultCode: "FAULT_F01" | "FAULT_F02" | "FAULT_F03" | "FAULT_F04" | "FAULT_F05" | "FAULT_F06" | "FAULT_F07" | "FAULT_F08" | "FAULT_F09" | "FAULT_F10";
     /**
      * FeedbackSummary
-     * @description Latest technician outcome of each currently closed incident.
+     * @description Latest technician outcome of each incident a person closed.
+     *
+     * ``closed`` counts incidents a person closed; ``auto_closed`` (application 0.25.0) those
+     * the service closed on creation because nothing needed review. They carry no feedback.
      */
     FeedbackSummary: {
+      /**
+       * Auto Closed
+       * @default 0
+       */
+      auto_closed: number;
       /** Closed */
       closed: number;
       /** Confirmed */
@@ -836,7 +843,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.24.0
+       * @default 0.25.0
        */
       application_version: string;
       /**
@@ -963,6 +970,11 @@ export interface components {
       /** Asset Id */
       asset_id: string;
       /**
+       * Auto Closed
+       * @default false
+       */
+      auto_closed: boolean;
+      /**
        * Created At
        * Format: date-time
        */
@@ -980,6 +992,11 @@ export interface components {
        */
       latest_capacity_limit: boolean;
       latest_fault_code?: components["schemas"]["FaultCode"] | null;
+      /**
+       * Latest Observation Codes
+       * @default []
+       */
+      latest_observation_codes: string[];
       /** Latest Report Status */
       latest_report_status: ("clear" | "needs_review" | "insufficient_data") | null;
       /** Latest Run Id */
@@ -1194,6 +1211,11 @@ export interface components {
        */
       nominal_cooling_kw: number;
       /**
+       * Partial Clear
+       * @default true
+       */
+      partial_clear: boolean;
+      /**
        * Sensor Disagreement C
        * @default 2
        */
@@ -1249,6 +1271,11 @@ export interface components {
        * @default []
        */
       measured_anomalies: components["schemas"]["Observation"][];
+      /**
+       * Measured Clear
+       * @default []
+       */
+      measured_clear: components["schemas"]["Observation"][];
       /** Usable */
       usable: boolean;
     };
@@ -1263,7 +1290,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.24.0
+       * @default 0.25.0
        */
       application_version: string;
       /**
@@ -2856,6 +2883,8 @@ export interface operations {
         limit?: number;
         offset?: number;
         asset_id?: string | null;
+        /** @description Only open and investigating incidents: the review queue. */
+        pending?: boolean;
       };
     };
     responses: {

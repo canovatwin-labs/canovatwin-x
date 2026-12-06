@@ -230,6 +230,13 @@ def create_app(settings: APISettings) -> FastAPI:
                 return asset
         raise APIProblem(422, "INVALID_REQUEST", "Synthetic experiments require a configured asset")
 
+    def synthetic_asset(asset_id: str) -> AssetDefinition:
+        """Scenarios and streams run on the twin only; a site asset keeps only site data."""
+        asset = configured_asset(asset_id)
+        if asset.source != "synthetic":
+            raise APIProblem(422, "INVALID_REQUEST", "Synthetic experiments require a synthetic asset")
+        return asset
+
     def analysis_policy(request: AnalysisRequest, override: Policy | None = None) -> Policy | None:
         """Engine defaults, then the asset's configured constants, then an explicit override.
 
@@ -309,9 +316,14 @@ def create_app(settings: APISettings) -> FastAPI:
         limit: Limit = 20,
         offset: Offset = 0,
         asset_id: Annotated[str | None, Query(min_length=1, max_length=100)] = None,
+        pending: Annotated[
+            bool, Query(description="Only open and investigating incidents: the review queue.")
+        ] = False,
     ):
         with SQLiteRepository(settings.database, read_only=True) as repo:
-            items = repo.list_incidents(status=status, limit=limit, offset=offset, asset_id=asset_id)
+            items = repo.list_incidents(
+                status=status, limit=limit, offset=offset, asset_id=asset_id, pending=pending
+            )
         return Page[IncidentSummary](items=items, limit=limit, offset=offset)
 
     @app.get("/api/v1/incidents/{incident_id}", response_model=IncidentSummary)
@@ -374,6 +386,11 @@ def create_app(settings: APISettings) -> FastAPI:
     def analyze(
         body: Annotated[AnalyzeBody, Depends(analysis_body)], user: Annotated[Principal, Depends(writer)]
     ):
+        window = body.request.window
+        if window.source == "synthetic" and any(
+            asset.asset_id == window.asset_id and asset.source == "site" for asset in settings.assets
+        ):
+            raise APIProblem(422, "INVALID_REQUEST", "A site asset accepts only declared external data")
         policy = analysis_policy(body.request, body.policy)
         with SQLiteRepository(settings.database) as repo:
             return HistoryService(repo).analyze(body.request, policy=policy, actor=user.actor)
@@ -387,7 +404,7 @@ def create_app(settings: APISettings) -> FastAPI:
     def analyze_scenario(
         body: Annotated[ScenarioBody, Depends(scenario_body)], user: Annotated[Principal, Depends(writer)]
     ):
-        asset = configured_asset(body.asset_id)
+        asset = synthetic_asset(body.asset_id)
         if body.profile == "core6" and body.documents is not None:
             raise APIProblem(422, "INVALID_REQUEST", "Documents require the mvp12 profile")
         generation = None
@@ -442,7 +459,7 @@ def create_app(settings: APISettings) -> FastAPI:
     def analyze_stream(
         body: Annotated[StreamBody, Depends(stream_body)], user: Annotated[Principal, Depends(writer)]
     ):
-        asset = configured_asset(body.asset_id)
+        asset = synthetic_asset(body.asset_id)
         conditions = operating_conditions(asset, body.conditions)
 
         def stream_recipe(start: datetime) -> StreamRecipe:
@@ -485,7 +502,8 @@ def create_app(settings: APISettings) -> FastAPI:
     )
     def analyze_csv(body: Annotated[CSVBody, Depends(csv_body)], user: Annotated[Principal, Depends(writer)]):
         """Analyse an uploaded site CSV; rejections carry a Turkish message for the panel."""
-        configured_asset(body.asset_id)
+        if not any(asset.asset_id == body.asset_id for asset in settings.assets):
+            raise APIProblem(422, "CSV_REJECTED", f"Ekipman yapılandırmada tanımlı değil: {body.asset_id}.")
         try:
             window, upload = read_upload(
                 body.csv.encode("utf-8"),

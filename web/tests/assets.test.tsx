@@ -32,8 +32,12 @@ describe('asset workspace', () => {
   });
   it('keeps unknown targets blocked instead of silently selecting a different unit', async () => {
     render(<NewAnalysis session={session()} initialAsset="unknown" />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('yapılandırılmış katalogda yok');
+    // Both the upload and the scenario selector refuse it (application 0.25.0).
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts).toHaveLength(2);
+    for (const alert of alerts) expect(alert).toHaveTextContent('yapılandırılmış katalogda yok');
     expect(screen.getByRole('button', { name: 'Analizi başlat ve kaydet' })).toBeDisabled();
+    expect(screen.getByLabelText('CSV dosyası')).toBeDisabled();
   });
   it('shows the exact asset record and preserves a missing latest reading', async () => {
     const current = session('reader');

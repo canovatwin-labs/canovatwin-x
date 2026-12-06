@@ -27,6 +27,19 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
             + ctx.quality.issues
             + (ctx.missing_data.observations if ctx.missing_data else ())
         )
+    elif not ctx.quality.usable and ctx.quality.measured_clear:
+        # Engine 0.11.0: still not a diagnosis, so the status stays; the report says the
+        # measured channels were checked and showed nothing.
+        status = "insufficient_data"
+        summary = (
+            "Ölçülen kanallarda belirti yok (kısmi kapsam); kaynak teşhis için gereken kanalları "
+            "ölçmediğinden tam teşhis yapılamadı."
+        )
+        observations = (
+            ctx.quality.measured_clear
+            + ctx.quality.issues
+            + (ctx.missing_data.observations if ctx.missing_data else ())
+        )
     elif not ctx.quality.usable:
         status = "insufficient_data"
         summary = "Veri kalitesi fiziksel arıza teşhisine yeterli değil; belirtilen ölçümler incelenmeli."
@@ -62,6 +75,11 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
             )
         limitations += (
             "Hipotezler deterministik adaylardır; doğrulanmış arıza veya olasılık tahmini değildir.",
+        )
+    if ctx.quality.measured_clear:
+        limitations += (
+            "Yalnız ölçülen kanallara bakıldı; belirti olmaması ölçülmeyen taraftaki bir arızayı dışlamaz. "
+            "Küçük arızalar ölçülen kanallarda eşiğe ulaşmayabilir.",
         )
     if status == "needs_review" and not hypotheses:
         if ctx.quality.measured_anomalies:

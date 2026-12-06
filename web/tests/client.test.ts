@@ -118,4 +118,20 @@ describe('session-scoped API client', () => {
     );
     client.close();
   });
+  it('asks for the review queue with pending=true and for one status otherwise', async () => {
+    const fetch = vi
+      .fn()
+      .mockImplementation(async () => response({ items: [], limit: 10, offset: 0 }));
+    vi.stubGlobal('fetch', fetch);
+    const client = new ApiClient('secret');
+    await client.incidents('pending', 10);
+    await client.incidents('closed');
+    await client.incidents('');
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/api/v1/incidents?limit=10&offset=10&pending=true',
+      '/api/v1/incidents?limit=10&offset=0&status=closed',
+      '/api/v1/incidents?limit=10&offset=0',
+    ]);
+    client.close();
+  });
 });

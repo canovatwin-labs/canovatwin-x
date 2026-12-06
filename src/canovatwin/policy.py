@@ -25,7 +25,7 @@ class Policy(Contract):
     fan_variation_pct: float = Field(default=25.0, gt=0, le=100)
     nominal_airflow_m3s: float = Field(default=2.5, gt=0)
     nominal_cooling_kw: float = Field(default=10.0, gt=0)
-    # Rules added in engines 0.7.0, 0.8.0, 0.9.0 and 0.10.0. None (False for the 0.10.0 rule)
+    # Rules added in engines 0.7.0 to 0.11.0. None (False for the 0.10.0 and 0.11.0 rules)
     # switches a rule off: that is how
     # records from older engines replay exactly (see replay_policy). Thresholds and how they were
     # measured: docs/THESIS_CONCLUSION.md.
@@ -42,6 +42,10 @@ class Policy(Contract):
     # Engine 0.10.0: a source that declares channels unmeasured still gets the inlet rise
     # and high-temperature rules on the channels it measures, as an anomaly with no cause.
     measured_only_anomaly: bool = True
+    # Engine 0.11.0: when those rules find nothing, the report says so as its own calm
+    # result ("nothing on the measured channels, partial coverage") instead of only
+    # "insufficient data". Needs measured_only_anomaly.
+    partial_clear: bool = True
 
     @model_validator(mode="after")
     def sane_window(self):
@@ -60,16 +64,19 @@ IDENTITY_EXCLUDED = frozenset(
         "capacity_use_ratio",
         "temperature_resolution_c",
         "measured_only_anomaly",
+        "partial_clear",
     }
 )
 # Rules each older engine did not have; replaying its records switches them off.
 _RULES_OFF = {
-    "0.9.0": {"measured_only_anomaly": False},
-    "0.8.0": {"temperature_resolution_c": None, "measured_only_anomaly": False},
+    "0.10.0": {"partial_clear": False},
+    "0.9.0": {"measured_only_anomaly": False, "partial_clear": False},
+    "0.8.0": {"temperature_resolution_c": None, "measured_only_anomaly": False, "partial_clear": False},
     "0.7.0": {
         "unchanged_step_factor": None,
         "temperature_resolution_c": None,
         "measured_only_anomaly": False,
+        "partial_clear": False,
     },
     "0.6.1": {
         "max_unchanged_s": None,
@@ -77,6 +84,7 @@ _RULES_OFF = {
         "capacity_use_ratio": None,
         "temperature_resolution_c": None,
         "measured_only_anomaly": False,
+        "partial_clear": False,
     },
 }
 REPLAYABLE_ENGINE_VERSIONS = frozenset({ENGINE_VERSION, *_RULES_OFF})
