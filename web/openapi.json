@@ -610,6 +610,19 @@
             "default": "synthetic",
             "title": "Source",
             "type": "string"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "pattern": "^(UTC|[A-Z][A-Za-z_]+(/[A-Z][A-Za-z0-9_+-]+){1,2})$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
           }
         },
         "required": [
@@ -952,6 +965,24 @@
             "title": "Csv",
             "type": "string"
           },
+          "decimal": {
+            "default": ".",
+            "enum": [
+              ".",
+              ","
+            ],
+            "title": "Decimal",
+            "type": "string"
+          },
+          "delimiter": {
+            "default": ",",
+            "enum": [
+              ",",
+              ";"
+            ],
+            "title": "Delimiter",
+            "type": "string"
+          },
           "expected_interval_s": {
             "default": 1.0,
             "exclusiveMinimum": 0,
@@ -959,11 +990,39 @@
             "title": "Expected Interval S",
             "type": "number"
           },
+          "file_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "File Name"
+          },
           "timestamp_column": {
             "maxLength": 100,
             "minLength": 1,
             "title": "Timestamp Column",
             "type": "string"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "pattern": "^(UTC|[A-Z][A-Za-z_]+(/[A-Z][A-Za-z0-9_+-]+){1,2})$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Timezone"
           }
         },
         "required": [
@@ -1845,7 +1904,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.23.1",
+            "default": "0.24.0",
             "title": "Application Version",
             "type": "string"
           },
@@ -2214,6 +2273,17 @@
             "minLength": 1,
             "title": "Latest Run Id",
             "type": "string"
+          },
+          "latest_source_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Source Name"
           },
           "revision": {
             "minimum": 1.0,
@@ -2618,6 +2688,11 @@
             "title": "Max Window S",
             "type": "number"
           },
+          "measured_only_anomaly": {
+            "default": true,
+            "title": "Measured Only Anomaly",
+            "type": "boolean"
+          },
           "min_airflow_efficiency": {
             "default": 0.8,
             "exclusiveMinimum": 0,
@@ -2743,6 +2818,14 @@
             "title": "Kind",
             "type": "string"
           },
+          "measured_anomalies": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            },
+            "title": "Measured Anomalies",
+            "type": "array"
+          },
           "usable": {
             "title": "Usable",
             "type": "boolean"
@@ -2769,7 +2852,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.23.1",
+            "default": "0.24.0",
             "title": "Application Version",
             "type": "string"
           },
@@ -2876,6 +2959,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/StreamExperiment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "upload": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UploadMetadata"
               },
               {
                 "type": "null"
@@ -4336,6 +4429,72 @@
         "title": "TelemetryWindow",
         "type": "object"
       },
+      "UploadMetadata": {
+        "additionalProperties": false,
+        "description": "What a panel upload was: the analysis keeps only its window, the record keeps this.\n\nSaved with the run so the incident list can name the file and the report can say how\nmuch of it was analysed. The file name is the browser's, never a path on this machine.",
+        "properties": {
+          "analyzed_rows": {
+            "maximum": 600.0,
+            "minimum": 3.0,
+            "title": "Analyzed Rows",
+            "type": "integer"
+          },
+          "decimal": {
+            "default": ".",
+            "enum": [
+              ".",
+              ","
+            ],
+            "title": "Decimal",
+            "type": "string"
+          },
+          "delimiter": {
+            "default": ",",
+            "enum": [
+              ",",
+              ";"
+            ],
+            "title": "Delimiter",
+            "type": "string"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "pattern": "^[^\\x00-\\x1f\\x7f/\\\\]{1,200}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Name"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "total_rows": {
+            "maximum": 100000.0,
+            "minimum": 3.0,
+            "title": "Total Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_rows",
+          "analyzed_rows"
+        ],
+        "title": "UploadMetadata",
+        "type": "object"
+      },
       "VerificationResult": {
         "additionalProperties": false,
         "properties": {
@@ -4384,7 +4543,7 @@
   },
   "info": {
     "title": "CanovaTwin X",
-    "version": "0.23.1"
+    "version": "0.24.0"
   },
   "openapi": "3.1.0",
   "paths": {

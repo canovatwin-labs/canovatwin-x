@@ -1648,6 +1648,29 @@ details > summary {
 .asset-section {
   margin-top: 20px;
 }
+.site-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px 20px;
+  margin: 0 0 16px;
+}
+.site-settings dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.site-settings dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+}
+.site-settings small {
+  color: var(--muted);
+}
+.asset-picker {
+  margin-bottom: 20px;
+}
+.source-notice {
+  font-weight: 600;
+}
 @media (max-width: 760px) {
   .asset-grid {
     grid-template-columns: minmax(0, 1fr);

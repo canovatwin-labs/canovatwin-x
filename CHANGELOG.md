@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.24.0 — Alıcı turu 2: eksik kanalda anormallik, fan güven sınırı, Türkçe CSV (motor 0.10.0)
+
+Her madde önce eski davranışla yeniden üretildi. Sınıflandırıcı yeniden eğitilmedi.
+Ölçümler [THESIS_CONCLUSION.md](docs/THESIS_CONCLUSION.md) bölüm 2, 3 ve 4'te; ürünleşme
+ve gelecek çalışma bölüm 7 ve 8'de.
+
+- **Motor 0.10.0 — eksik kanalda nedensiz anormallik.** 11 kanalın hepsi olmayan bir
+  kaynakta (ör. giriş, dönüş, besleme sıcaklığı ve BT yükü) giriş sıcaklığı ilk üçte
+  birden son üçte bire en az 1 °C yükseldiyse ya da 27 °C'ye ulaştıysa rapor "veri
+  yetersiz" yerine "inceleme gerekli" olur, artışı sayıyla yazar ve nedenin
+  belirlenemediğini söyler; neden adayı üretmez. Kontroller duruma göre: sıcaklığı yerinde
+  doğrulamak, ölçülmeyen tarafı kontrol etmek, eksik kanalları dışa aktarmak. Dört kanallı
+  dosyada varsayılan koşulda normal pencere 0/20, yedi arıza senaryosu 20/20 "inceleme
+  gerekli"; zor koşulda normal pencere 11 kanallı motorun uyardığı pencerelerde ve yalnız
+  onlarda uyarır (360 örnekte 20/20, 600 örnekte 13/20). Teşhis değildir; arızalar
+  birbirinden ayrılmaz. LBNL vekil eşlemede 44 arızalı günün 1'i, 18 arızasız günün 0'ı.
+  22 vakalık değerlendirmenin 66 satırı ve diğer inceleme ölçümleri 0.9.0 ile aynı.
+  Motor 0.9.0 ve öncesinin kayıtları kural kapalı birebir yeniden oynatılır (dört
+  kanallı gerçek bir 0.9.0 kaydıyla test edildi).
+- **Fan güven sınırı.** Fan komutu/geri bildirim uyumsuzluğu her zaman, fan performans
+  kaybı da uyumsuzlukla birlikte ilk ikideyse en fazla "Orta" gösterilir. Alıcının
+  önerdiği kural ("iki fan sınıfı ilk ikideyse") ölçülen çalışmaların hiçbirinde bandı
+  değiştirmedi; yanıltıcı "Yüksek" zor koşulda geç başlayan 20 fan kaybının 14'ünde
+  uyumsuzluk tek başına öndeyken çıkıyordu. Bedeli: doğru uyumsuzluk teşhisleri de "Orta"
+  görünür. Yalnız panel; model ve kayıtlar değişmedi.
+- **Türkçe CSV.** Noktalı virgül ayırıcı ve virgül ondalık (`delimiter`, `decimal`);
+  panel ilk satırdan tahmin eder. Ofseti olmayan zaman damgaları seçilen saat diliminde
+  okunur (`timezone`; ekipman tanımında `timezone`, yoksa panel Europe/Istanbul önerir).
+  °C seçili bir sıcaklık sütunu °F gibi görünüyorsa dosya "°F olabilir" iletisiyle
+  reddedilir. Noktalı virgüllü dosya virgülle gönderilirse ileti bunu söyler.
+- **Ekipman ayarları ekranda.** Ekipman kartı soğutma kapasitesini, sıcaklık
+  çözünürlüğünü ve saat dilimini; ekipman sayfası bütün analiz ayarlarını, her değerin
+  tesis ayarı mı motor varsayılanı mı olduğunu belirterek gösterir. Ekipman panelden
+  eklenemez; bunu açıkça yazar.
+- **CSV kartı en üstte.** Yeni analiz sayfası: ekipman ve ayarları, CSV kartı, sentetik
+  senaryo. Olay listesi dosya adını gösterir (`latest_source_name`); kayıt `upload`
+  alanında dosya adını, satır sayılarını, ayırıcıları ve saat dilimini saklar.
+- **"Yalnız son 600 satır" uyarısı.** Kart yüklemeden önce, rapor özeti en üstte
+  "dosyadaki N satırdan yalnız son M satır incelendi" der. Dosyanın tamamını pencere
+  pencere taramak gelecek çalışmadır.
+- **Tez.** Bölüm 7'ye kanal sayısına göre kademeli teşhis, bütün dosyanın taranması ve
+  alıcının panel önerileri; bölüm 8'e BACnet/Modbus/OPC UA, Teams ve ServiceNow/Jira,
+  PostgreSQL/TimescaleDB, Docker ve veri gelmeme uyarısı, yönetici özeti ve geri
+  bildirimden doğruluk raporu (10 madde); pilot ölçütleri alıcının ikinci önerisiyle (3
+  ay, 10 ünite, kendi BMS dışa aktarımı; ölçülmedi).
+
 ## 0.23.1 — Güvenlik taraması düzeltmeleri (motor 0.9.0)
 
 Bağımlılık taraması, statik tarama, git geçmişi taraması ve geçici bir yerel API'ye karşı

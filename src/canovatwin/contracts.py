@@ -190,6 +190,9 @@ class QualityResult(Contract):
     usable: bool
     issues: tuple[Observation, ...]
     evidence: tuple[Evidence, ...]
+    # Engine 0.10.0: what the channels a partial source does measure show, when the
+    # channels it does not measure rule out a diagnosis. No cause is named.
+    measured_anomalies: tuple[Observation, ...] = ()
 
 
 class SignalResult(Contract):

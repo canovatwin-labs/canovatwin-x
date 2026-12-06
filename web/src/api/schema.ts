@@ -339,6 +339,8 @@ export interface components {
        * @constant
        */
       source: "synthetic";
+      /** Timezone */
+      timezone?: string | null;
     };
     /** AssetDetail */
     AssetDetail: {
@@ -500,12 +502,34 @@ export interface components {
       /** Csv */
       csv: string;
       /**
+       * Decimal
+       * @default .
+       * @enum {string}
+       */
+      decimal: "." | ",";
+      /**
+       * Delimiter
+       * @default ,
+       * @enum {string}
+       */
+      delimiter: "," | ";";
+      /**
        * Expected Interval S
        * @default 1
        */
       expected_interval_s: number;
+      /**
+       * File Name
+       * @default null
+       */
+      file_name: string | null;
       /** Timestamp Column */
       timestamp_column: string;
+      /**
+       * Timezone
+       * @default null
+       */
+      timezone: string | null;
     };
     /** Channel */
     Channel: {
@@ -812,7 +836,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.23.1
+       * @default 0.24.0
        */
       application_version: string;
       /**
@@ -960,6 +984,8 @@ export interface components {
       latest_report_status: ("clear" | "needs_review" | "insufficient_data") | null;
       /** Latest Run Id */
       latest_run_id: string;
+      /** Latest Source Name */
+      latest_source_name?: string | null;
       /** Revision */
       revision: number;
       /** Run Count */
@@ -1143,6 +1169,11 @@ export interface components {
        */
       max_window_s: number;
       /**
+       * Measured Only Anomaly
+       * @default true
+       */
+      measured_only_anomaly: boolean;
+      /**
        * Min Airflow Efficiency
        * @default 0.8
        */
@@ -1213,6 +1244,11 @@ export interface components {
        * @constant
        */
       kind: "quality";
+      /**
+       * Measured Anomalies
+       * @default []
+       */
+      measured_anomalies: components["schemas"]["Observation"][];
       /** Usable */
       usable: boolean;
     };
@@ -1227,7 +1263,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.23.1
+       * @default 0.24.0
        */
       application_version: string;
       /**
@@ -1279,6 +1315,7 @@ export interface components {
        */
       schema_version: "1.0";
       stream_experiment?: components["schemas"]["StreamExperiment"] | null;
+      upload?: components["schemas"]["UploadMetadata"] | null;
     };
     /** ReplayBody */
     ReplayBody: Record<string, never>;
@@ -1854,6 +1891,35 @@ export interface components {
        * @default []
        */
       unmeasured: ("inlet_c" | "reference_inlet_c" | "return_c" | "supply_c" | "ambient_c" | "humidity_pct" | "fan_command_pct" | "fan_feedback_pct" | "airflow_m3s" | "it_load_kw" | "cooling_kw")[];
+    };
+    /**
+     * UploadMetadata
+     * @description What a panel upload was: the analysis keeps only its window, the record keeps this.
+     *
+     * Saved with the run so the incident list can name the file and the report can say how
+     * much of it was analysed. The file name is the browser's, never a path on this machine.
+     */
+    UploadMetadata: {
+      /** Analyzed Rows */
+      analyzed_rows: number;
+      /**
+       * Decimal
+       * @default .
+       * @enum {string}
+       */
+      decimal: "." | ",";
+      /**
+       * Delimiter
+       * @default ,
+       * @enum {string}
+       */
+      delimiter: "," | ";";
+      /** File Name */
+      file_name?: string | null;
+      /** Timezone */
+      timezone?: string | null;
+      /** Total Rows */
+      total_rows: number;
     };
     /** VerificationResult */
     VerificationResult: {

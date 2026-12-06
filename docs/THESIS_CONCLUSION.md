@@ -1,6 +1,6 @@
 # Tez için sonuç
 
-5 Aralık 2026 · Motor 0.9.0 · Sınıflandırıcı `fault-signature-v2`
+6 Aralık 2026 · Motor 0.10.0 · Sınıflandırıcı `fault-signature-v2`
 
 CanovaTwin X, veri merkezi soğutmasındaki arızalar için çok uzmanlı, kanıt izli bir
 inceleme akışıdır. Bütün eğitim ve testler **dijital ikizle üretilmiş sentetik veriyle**
@@ -58,6 +58,27 @@ Fan kaybı çoğu zaman aday listesinde hiç yer almadığı için rapordaki ay�
 isabetin yaklaşık %81 olduğunu ve ayırt edici kontrolü yazar. Bu bir doğruluk
 düzeltmesi değildir; sınıflandırıcı yeniden eğitilmedi.
 
+**Panelde güven sınırı (uygulama 0.24.0).** Alıcı, iki fan sınıfı ilk iki adayken
+panelin en fazla "Orta" güven göstermesini istedi. Bu kural tohum 0–19 ile ölçülen 60 fan
+kaybı çalışmasının hiçbirinde gösterilen bandı değiştirmedi: iki sınıf birlikte öndeyken
+olasılık zaten 0,80'in altındaydı. Yanıltıcı "Yüksek" başka yerdeydi: zor koşulda ve geç
+başlayan fan kaybında 20 çalışmanın 14'ünde fan uyumsuzluğu tek başına, 0,80 üstü
+olasılıkla öndeydi ve fan kaybı listede hiç yoktu. Hata tek yönlü olduğu için (fan kaybı
+uyumsuzluk sanılır, tersi olmaz) kural genişletildi: fan uyumsuzluğu her zaman, fan
+kaybı da uyumsuzlukla birlikte ilk ikideyse en fazla "Orta" gösterilir. Tablo ilk adayı
+ve panelde gösterilen bandı verir:
+
+| Senaryo ve koşul (tohum 0–19) | Önce | Sonra |
+|---|---|---|
+| Fan kaybı, zor koşul | uyumsuzluk Orta 16, fan kaybı Orta 4 | aynı |
+| Fan kaybı, %80'de başlangıç | uyumsuzluk Orta 20 | aynı |
+| Fan kaybı, zor koşul ve %80'de başlangıç | uyumsuzluk Yüksek 14, Orta 6 | uyumsuzluk Orta 20 |
+| Fan uyumsuzluğu, aynı üç koşulun her biri | uyumsuzluk Yüksek 20 | uyumsuzluk Orta 20 |
+
+Bedeli son satırdır: doğru fan uyumsuzluğu teşhisleri de (60/60) artık "Orta" görünür.
+Model, motor ve kayıtlar değişmedi; yalnız panelin gösterdiği bant değişti. Açılır
+ayrıntı nedenini yazar. Ölçüm: `scripts/experiments/review_conditions.py fanband`.
+
 **Fan adım testi (dijital ikizde, motor 0.9.0).** Ayırt edici kontrolün işe yarayıp
 yaramadığı ikizde ölçüldü. 360 örneklik pencerede, 270. saniyeden (pencerenin %75'i)
 başlayarak fan komutu 60 s boyunca 30 puan düşürüldü. Adımdan önceki 10 s ile adımın son
@@ -91,7 +112,7 @@ aralığı payı daraltır. Panel raporu bu ölçümü ve "orantılı mı" okuma
 kayıtlı rapor metni, eski kayıtlar birebir yeniden oynatılsın diye değiştirilmedi.
 Ölçüm: `scripts/experiments/fan_step_test.py`.
 
-## 3. Dış incelemenin diğer bulguları (motor 0.7.0 ve 0.8.0)
+## 3. Dış incelemenin diğer bulguları (motor 0.7.0–0.10.0)
 
 Bütün sayılar `scripts/experiments/review_conditions.py` ile yeniden üretilir (sentetik
 veri, varsayılan koşul, 360 örnek).
@@ -199,14 +220,44 @@ birdeki BT yükü anma soğutma kapasitesinin (10 kW) en az %72'siydi. Motor 0.7
 adımını ekler. Gözlem kendi başına alarm üretmez, yalnız bulunmuş bir anormalliği
 açıklar; bu yüzden hiçbir pencerenin durumu değişmedi.
 
+**Eksik kanallı saha dosyası (motor 0.10.0).** Alıcının tipik BMS dışa aktarımında
+yalnız giriş, dönüş ve besleme sıcaklığı ile BT yükü vardı. Motor 0.9.0 böyle bir
+dosyada, giriş sıcaklığı dakikalar içinde yükselse bile yalnız "veri yetersiz" diyordu.
+Motor 0.10.0 ölçülen kanallara bakar: giriş sıcaklığı pencerenin ilk üçte birinden son
+üçte birine en az 1 °C yükseldiyse ya da 27 °C'ye ulaştıysa rapor "inceleme gerekli"
+olur. Artış sayıyla ve sürenin uzunluğuyla yazılır ("Giriş sıcaklığı 3 dakikalık
+pencerede ortalama 2 °C yükseldi"), nedenin belirlenemediği söylenir ve neden adayı
+üretilmez. Kontrol listesi de duruma göre yazılır: sıcaklığı yerinde doğrulamak,
+ölçülmeyen tarafı (fan, soğutma ünitesi, filtre) yerinde kontrol etmek ve eksik kanalları
+dışa aktarmak. Veri kalitesi sorunu olan pencerede eğilim okunmaz. Deneme: dört kanallı
+dosya panelin CSV yolundan geçirildi, her hücre 20 tohumdur ve "inceleme gerekli"
+sayısını verir:
+
+| Senaryo | Varsayılan koşul, 360 / 600 örnek | Zor koşul, 360 / 600 örnek |
+|---|---|---|
+| Normal | 0/20 / 0/20 | 20/20 / 13/20 |
+| Fan kaybı, sensör sapması, yük artışı, soğutma kaybı, hava akışı kısıtı, fan uyumsuzluğu, birleşik | her biri 20/20 | her biri 20/20 |
+| Eksik sensör verisi | 0/20 / 0/20 | 0/20 / 0/20 |
+| Haberleşme kaybı, kontrol salınımı | 0/20 / 0/20 | 20/20 / 20/20 |
+
+Normal pencerede dört kanallı dosya, 11 kanallı motorun "inceleme gerekli" demediği
+hiçbir pencerede uyarı vermedi: zor koşuldaki 20/20 ve 13/20 tam olarak 11 kanallı
+motorun uyardığı pencerelerdir ve hepsinde "soğutma kapasitesi sınırda" notu vardır.
+Zor koşuldaki haberleşme kaybı ve kontrol salınımı uyarısı arızadan değil, aynı zor
+koşul ısınmasından gelir. Bu bir teşhis değildir: yedi arıza senaryosu aynı "neden
+belirlenemedi" uyarısını alır ve birbirinden ayrılmaz. Ölçüm:
+`scripts/experiments/review_conditions.py partial`.
+
 **Değişmeyenler ve eski kayıtlar.** 22 vakalık uçtan uca değerlendirmenin bütün vaka
-sonuçları motor 0.6.1, 0.7.0, 0.8.0 ve 0.9.0'da aynıdır; yalnız süreler değişti (0.8.0
-ile 0.9.0 arasında 66 yöntem/vaka satırı karşılaştırıldı). Fan, sapma ve kapasite
-ölçümleri de 0.9.0'da aynıdır. Eski kayıtlar, sonradan eklenen kurallar kapalı olarak
-yeniden oynatılır ve birebir aynı sonucu verir: motor 0.6.1 kayıtları üç kural kapalı,
-motor 0.7.0 kayıtları ölçüm adımı kuralı kapalı, motor 0.8.0 kayıtları bildirilen
-çözünürlük kapalı (iki gerçek 0.6.1, bir gerçek 0.7.0 ve bir gerçek 0.8.0 kaydıyla test
-edildi).
+sonuçları motor 0.6.1, 0.7.0, 0.8.0, 0.9.0 ve 0.10.0'da aynıdır; yalnız süreler değişti
+(0.9.0 ile 0.10.0 arasında 66 yöntem/vaka satırı karşılaştırıldı). Bu bölümdeki donma,
+çözünürlük, kapasite, fan ve sapma ölçümleri de 0.10.0'da aynıdır (aynı betik iki motorda
+çalıştırıldı; eksik kanal kuralı yalnız ölçülmeyen kanalı olan pencereye uygulanır).
+Eski kayıtlar, sonradan eklenen kurallar kapalı olarak yeniden oynatılır ve birebir aynı
+sonucu verir: motor 0.6.1 kayıtları üç kural kapalı, motor 0.7.0 kayıtları ölçüm adımı
+kuralı kapalı, motor 0.8.0 kayıtları bildirilen çözünürlük kapalı, motor 0.9.0 kayıtları
+eksik kanal kuralı kapalı (iki gerçek 0.6.1, bir gerçek 0.7.0, bir gerçek 0.8.0 ve dört
+kanallı bir gerçek 0.9.0 kaydıyla test edildi).
 
 ## 4. Gerçek bina verisi: 44 arızalı günün 0'ında teşhis
 
@@ -249,6 +300,17 @@ ama bu motor sürümü fiziksel teşhis için 11 kanalın hepsini ister. Kapsam 
 0/44 sonucunu gün gün açıklar. Skorlar değişmedi: 44 arızalı günün 0'ında "inceleme
 gerekli", 62 günün hepsinde "veri yetersiz".
 
+**Ölçülen kanallarda anormallik (motor 0.10.0).** Aynı 62 gün eksik kanal kuralıyla
+yeniden çalıştırıldı. Sıkı eşlemede giriş sıcaklığı kanalı olmadığı için sonuç aynıdır.
+Vekil eşlemede (santralin besleme havası giriş sıcaklığı yerine) core6 ve mvp12 44
+arızalı günün 1'inde "inceleme gerekli, neden belirlenemedi" dedi: SZVAV, 15 Eylül 2017,
+ısıtma serpantini vanası %50'de takılı, besleme havası 27 °C'ye ulaştı. 18 arızasız günün
+0'ında uyarı çıktı. Eşik yöntemi değişmedi (0/44). Kural bu veride neredeyse hiç
+tetiklenmez, çünkü kontrolör telafi eder: besleme havasının ilk üçte birden son üçte
+bire değişimi arızasız günlerde −3,05 ile 0,84 °C (ortanca −0,06), arızalı günlerde −5,21
+ile 0,81 °C (ortanca −0,27) arasındadır; hiçbiri 1 °C'ye ulaşmaz. Bina santrali bir veri
+merkezi ünitesi değildir; bu sonuç saha başarısı ya da başarısızlığı olarak okunmamalıdır.
+
 ## 5. Savunulabilir ve savunulamaz iddialar
 
 Savunulabilir:
@@ -278,6 +340,8 @@ Savunulamaz:
   bölge sıcaklığı değişirken; 1 °C çözünürlükte 120 donmanın 15'i ve 1'i (bölüm 3).
 - "Fan kaybı yüksek olasılıkla gösterildiyse kesindir." Zor koşulda ve geç başlayan
   arızada fan kaybı çoğunlukla fan uyumsuzluğu sanıldı (bölüm 2).
+- "Eksik kanallı dosyada «inceleme gerekli» bir arızayı gösterir." Zor koşulda normal
+  pencere de aynı uyarıyı alır (360 örnekte 20/20) ve uyarı arızaları ayırmaz (bölüm 3).
 
 ## 6. Modelin ve kapsamın sınırları
 
@@ -297,10 +361,13 @@ Bunlar bu turda düzeltilmeye çalışılmadı; tezde sınır olarak yazılır.
    IT yükü, nem, üfleme, dönüş ve ortam sıcaklığı donarsa uyarı verilmez. Kaba
    çözünürlükte iki sıcaklık sensörünün donması da daha az yakalanır (bölüm 3).
 5. **Panelden CSV yükleme dar tutuldu.** Panel bir CSV dosyasını `canovatwin-dataset`
-   ile aynı doğrulayıcıdan geçirip analiz eder: en fazla 1 MB, dosyanın tamamı denetlenir,
-   son 3–600 satır incelenir. Eşlenmeyen kanal "ölçülmüyor" sayılır; 11 kanalın hepsi
-   yoksa yalnız veri kalitesi teşhis edilir (bölüm 4). Dosya elle yüklenir; canlı
-   bağlantı yoktur.
+   ile aynı doğrulayıcıdan geçirip analiz eder: en fazla 1 MB, virgül ya da noktalı
+   virgül ayırıcı, nokta ya da virgül ondalık, ofsetsiz zamanlar için seçilen saat
+   dilimi. Dosyanın tamamı biçim için denetlenir (en çok 100.000 satır), ama **yalnız son
+   3–600 satır incelenir**; rapor ve panel bunu dosya adıyla birlikte yazar. Eşlenmeyen
+   kanal "ölçülmüyor" sayılır; 11 kanalın hepsi yoksa neden teşhisi yapılmaz, yalnız
+   ölçülen giriş sıcaklığındaki anormallik nedensiz bildirilir (bölüm 3 ve 4). Dosya
+   elle yüklenir; canlı bağlantı yoktur.
 6. **Olasılıklar kalibre edilmedi.** Panel güven düzeyini Yüksek (≥ 0,80), Orta
    (0,50–0,80) ve Düşük (< 0,50) diye gösterir. Bu bantlar okumayı kolaylaştırır;
    sahadaki gerçek olasılığı göstermez.
@@ -315,9 +382,21 @@ Bunlar bu turda düzeltilmeye çalışılmadı; tezde sınır olarak yazılır.
    ölçülmesi.
 4. Donma kontrolünün diğer kanallara genişletilmesi ve fan adım testinin gerçek bir
    fanda denenmesi.
-5. Fiziksel teşhisin 11 kanalın hepsi yerine yalnız kuralın okuduğu kanallarla
-   çalışması. Kapsam raporu her sınıfın hangi kanala bağlı olduğunu zaten listeler;
-   eksik kanalla teşhisin doğruluğu ayrıca ölçülmelidir.
+5. Kanal sayısına göre kademeli teşhis: fiziksel teşhisin 11 kanalın hepsi yerine
+   yalnız kuralın okuduğu kanallarla çalışması. Motor 0.10.0 yalnız ilk basamağı atar
+   (ölçülen kanalda nedensiz anormallik). Kapsam raporu her sınıfın hangi kanala bağlı
+   olduğunu zaten listeler; eksik kanalla teşhisin doğruluğu ayrıca ölçülmelidir.
+6. Dosyanın tamamının pencere pencere taranması. Bugün 100.000 satırlık dosyanın yalnız
+   son 600 satırı incelenir; daha önceki bir olay görünmez.
+
+Panelde, alıcı değerlendirmesinden kalan küçük işler:
+
+7. Kaba çözünürlüklü sensörle çıkan "inceleme gerekli" sonucunun nedeninin özet kartında
+   açıkça yazılması.
+8. Tek adımda "kapat ve geri bildirim ver". Bugün açık bir olay önce incelemeye alınır,
+   sonra kapatılırken geri bildirim seçilir.
+9. Uzman (ajan) kataloğu menüde "Teknik" başlığı altında kalmalı; bugün de orada, iş
+   akışı menüsünden ayrıdır.
 
 ## 8. Ürünleşme için gerekenler
 
@@ -326,19 +405,20 @@ Sistemin korunacak ilkeleri değişmez: salt okunur, bulutsuz, emin değilse çe
 izlenebilir sayılar ve açık yazılmış sınırlar.
 
 1. **Canlı BMS bağlantısı.** Bugün veri dijital ikizden ya da elle yüklenen CSV'den
-   gelir. Bina otomasyon sisteminden (BMS) salt okunur, tek yönlü bir okuyucu gerekir
-   (ör. BACnet veya BMS'in dışa aktarım arayüzü). Sistem cihaza komut yazmaz; bağlantı
+   gelir. Bina otomasyon sisteminden (BMS) veya PLC'den salt okunur, tek yönlü bir okuyucu
+   gerekir (BACnet/IP, Modbus TCP veya OPC UA). Sistem cihaza komut yazmaz; bağlantı
    kesintisi veri kalitesi olayı olarak görünür.
 2. **Kurumsal giriş ve roller.** Bugün iki paylaşılan erişim anahtarı (okuyucu ve
    yazar) var. Kurumsal kimlik doğrulama (ör. OIDC veya SAML ile tek oturum), kişi
    başına hesap, en az okuyucu, teknisyen ve yönetici rolü ve denetim izinde gerçek kişi
    adı gerekir.
-3. **Bildirim.** Bugün olay yalnız panelde görünür. E-posta veya kurumun mesajlaşma
-   aracına bildirim, nöbet saatleri ve aynı olay için tekrar bildirimin bastırılması
-   gerekir.
-4. **Çoklu ünite ve veritabanı.** Bugün tek dosyalı SQLite ve tek süreçli sunucu var.
-   Çok sayıda ünite ve eşzamanlı yazma için sunucu veritabanı (ör. PostgreSQL), tesis ve
-   ünite hiyerarşisi, yedekleme ve kayıt saklama süresi gerekir.
+3. **Bildirim.** Bugün olay yalnız panelde görünür. E-posta veya Microsoft Teams
+   bildirimi, nöbet saatleri, aynı olay için tekrar bildirimin bastırılması ve olayın iş
+   takip sistemine (ServiceNow, Jira) aktarılması gerekir.
+4. **Çoklu ünite ve veritabanı.** Bugün tek dosyalı SQLite ve tek süreçli sunucu var;
+   ekipman yalnız yapılandırma dosyasından eklenir ve panelde yalnız ayarları görünür.
+   Çok sayıda ünite ve eşzamanlı yazma için sunucu veritabanı (PostgreSQL, ölçümler için
+   TimescaleDB), tesis–salon–ünite hiyerarşisi, yedekleme ve kayıt saklama süresi gerekir.
 5. **Kalibrasyon.** Model olasılıkları kalibre edilmedi. Sahadan etiketli pencerelerle
    kalibrasyon ve güvenilirlik eğrisi gerekir; o zamana kadar panel yalnız Yüksek / Orta
    / Düşük güven gösterir.
@@ -347,13 +427,22 @@ izlenebilir sayılar ve açık yazılmış sınırlar.
    kaynağı olabilir; bugün denetim izine yazılır, analiz sonucunu değiştirmez.
 7. **Pilot kabul ölçütleri.** Alıcı şu hedefleri önerdi; hiçbiri ölçülmedi ve pilot
    başlamadan yazılı olarak kabul edilmelidir:
-   - soğutma arızalarının en az %60'ı teknisyenden önce işaretlenir;
+   - 3 ay, 10 ünite, veri alıcının kendi BMS dışa aktarımından;
+   - bakım kaydındaki soğutma arızalarının en az %60'ı teknisyenden önce bildirilir;
    - ünite başına haftada en fazla 1 yanlış alarm;
-   - teknisyenlerin en az %70'i uyarıyı "faydalıydı" diye değerlendirir;
-   - 3 ay boyunca veri kesintileri yakalanır.
+   - teknisyenlerin en az %70'i uyarıyı "faydalıydı" diye değerlendirir.
 
    Bugünkü dört geri bildirim seçeneği "faydalıydı" sorusunu doğrudan sormaz; bu ölçütün
-   nasıl sayılacağı, pilotun süresi ve ünite sayısı önceden tanımlanmalıdır.
-8. **Kurulum ve işletim.** Yerinde kurulum paketi, sürüm yükseltme yolu (veritabanı
-   şeması bugün yerinde yükseltilir), yedekten geri dönme denemesi ve bağımsız bir
+   nasıl sayılacağı ve "teknisyenden önce" anının bakım kaydından nasıl okunacağı önceden
+   tanımlanmalıdır. Alıcının dışa aktarımı büyük olasılıkla tüm kanalları taşımaz; o
+   durumda bugünkü sürüm yalnız nedensiz anormallik bildirir (bölüm 3).
+8. **Kurulum ve işletim.** Yerinde kurulum paketi (ör. Docker imajı), sürüm yükseltme
+   yolu (veritabanı şeması bugün yerinde yükseltilir), otomatik yedek ve yedekten geri
+   dönme denemesi, bir üniteden belirli süre veri gelmezse uyarı ve bağımsız bir
    güvenlik incelemesi.
+9. **Yönetici özeti ve sağlık puanı.** Tesis veya salon düzeyinde dönemlik özet: açık
+   olaylar, tekrar eden arızalar ve ünite başına bir sağlık göstergesi. Puanın nasıl
+   hesaplanacağı ve neyi göstermediği önceden yazılmalıdır.
+10. **Geri bildirimden doğruluk raporu.** Teknisyen geri bildirimi bugün yalnız sayılır.
+    Dönem başına doğru teşhis, yanlış alarm ve "başka neden" oranını arıza sınıfına göre
+    veren bir rapor gerekir; pilot ölçütleri buradan okunur.

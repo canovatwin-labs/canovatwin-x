@@ -83,6 +83,9 @@ export const observationTitles: Record<string, string> = {
   QUALITY_INLET_UNCHANGED_S: 'Giriş sensörü değişmiyor',
   QUALITY_REFERENCE_INLET_UNCHANGED_S: 'Referans sensör değişmiyor',
   COOLING_CAPACITY_LIMIT: 'Soğutma kapasitesi sınırda',
+  MEASURED_TEMPERATURE_RISE: 'Ölçülen kanallarda sıcaklık artışı',
+  MEASURED_HIGH_TEMPERATURE: 'Ölçülen kanallarda yüksek sıcaklık',
+  MEASURED_LOAD_INCREASE: 'Ölçülen BT yükü arttı',
 };
 export const observationTitle = (code: string) => observationTitles[code] ?? 'Gözlem';
 
@@ -118,6 +121,9 @@ export const observationClauses: Record<string, string> = {
   QUALITY_INLET_UNCHANGED_S: 'giriş sıcaklık sensörü uzun süre aynı değeri gösteriyor',
   QUALITY_REFERENCE_INLET_UNCHANGED_S: 'referans sıcaklık sensörü uzun süre aynı değeri gösteriyor',
   COOLING_CAPACITY_LIMIT: 'BT yükü soğutma kapasitesinin sınırına yaklaştı',
+  MEASURED_TEMPERATURE_RISE: 'giriş sıcaklığı yükseldi',
+  MEASURED_HIGH_TEMPERATURE: 'giriş sıcaklığı eşiğin üzerine çıktı',
+  MEASURED_LOAD_INCREASE: 'BT yükü arttı',
 };
 
 /**

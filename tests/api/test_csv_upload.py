@@ -1,10 +1,16 @@
 """Panel CSV upload: the dataset validator checks it, rejections are Turkish, unmapped
 channels are declared unmeasured, and the analysis is recorded like any other."""
 
-import pytest
+from datetime import datetime, timedelta
 
+import pytest
+from pydantic import ValidationError
+
+from canovatwin.assets import AssetDefinition
 from canovatwin.coverage import CHANNELS
-from canovatwin.dataset_intake.upload import MAX_UPLOAD_BYTES
+from canovatwin.dataset_intake.models import Channel
+from canovatwin.dataset_intake.upload import MAX_UPLOAD_BYTES, check_fahrenheit
+from canovatwin.dataset_intake.validator import ParsedCSV
 from canovatwin.telemetry import Scenario, generate_case
 
 COLUMNS = {name: f"col_{index}" for index, name in enumerate(CHANNELS)}
@@ -156,3 +162,120 @@ def test_limits_are_enforced(api, writer, reader):
     huge = "x" * (MAX_UPLOAD_BYTES + 1)
     assert upload(api, writer, huge).status_code in (413, 422)
     assert api.post("/api/v1/analyses/csv", headers=reader, json={}).status_code == 403
+
+
+# --- Turkish site exports (application 0.24.0) ------------------------------------------
+
+
+def turkish(text):
+    """The same file as a Turkish spreadsheet saves it: semicolons and decimal commas."""
+    return (
+        "\n".join(
+            ";".join(field.replace(".", ",") for field in line.split(",")) for line in text.splitlines()
+        )
+        + "\n"
+    )
+
+
+def naive(text):
+    return text.replace("+00:00", "")
+
+
+def test_semicolon_and_decimal_comma_read_the_same_values(api, writer):
+    text = site_csv(rows=60)
+    plain = upload(api, writer, text).json()
+    response = upload(api, writer, turkish(text), delimiter=";", decimal=",")
+    assert response.status_code == 201, response.text
+    record = response.json()
+    assert record["request"]["window"]["samples"] == plain["request"]["window"]["samples"]
+    assert record["upload"]["delimiter"] == ";" and record["upload"]["decimal"] == ","
+
+
+@pytest.mark.parametrize(
+    ("text", "options", "message"),
+    [
+        (
+            turkish,
+            {},
+            "Sütunlar noktalı virgülle ayrılmış görünüyor; sütun ayırıcı olarak noktalı virgülü seçin.",
+        ),
+        (
+            lambda t: broken(turkish(t), 3, lambda line: line.replace(";", ";1.", 1)),
+            {"delimiter": ";", "decimal": ","},
+            "4. satırdaki giriş sıcaklığı değeri sayı değil (ondalık ayırıcı virgül, örnek 22,5; binlik "
+            "ayırıcı kullanmayın).",
+        ),
+        (naive, {}, "yüklerken saat dilimini seçin"),
+        (naive, {"timezone": "Mars/Olympus_Mons"}, "Saat dilimi tanınmıyor: Mars/Olympus_Mons."),
+    ],
+)
+def test_format_rejections_say_what_to_choose(api, writer, text, options, message):
+    response = upload(api, writer, text(site_csv(rows=30)), **options)
+    assert response.status_code == 422, response.text
+    assert message in response.json()["error"]["message"]
+
+
+@pytest.mark.parametrize("options", [{"decimal": ","}, {"timezone": "../../etc/passwd"}, {"timezone": "TRT"}])
+def test_impossible_format_options_are_refused_before_reading(api, writer, options):
+    response = upload(api, writer, site_csv(rows=30), **options)
+    assert response.status_code == 422 and response.json()["error"]["code"] == "INVALID_REQUEST"
+
+
+def test_offset_less_times_are_read_in_the_chosen_zone(api, writer):
+    text = site_csv(rows=30)
+    aware = upload(api, writer, text).json()["request"]["window"]["samples"]
+    local = upload(api, writer, naive(text), timezone="Europe/Istanbul")
+    assert local.status_code == 201, local.text
+    samples = local.json()["request"]["window"]["samples"]
+    # 00:00 on the Istanbul wall clock is 21:00 UTC the day before.
+    first_aware = datetime.fromisoformat(aware[0]["timestamp"])
+    assert datetime.fromisoformat(samples[0]["timestamp"]) == first_aware - timedelta(hours=3)
+    # Times that carry an offset keep it whatever zone is chosen.
+    kept = upload(api, writer, text, timezone="Europe/Istanbul").json()
+    assert kept["request"]["window"]["samples"] == aware
+    assert local.json()["upload"]["timezone"] == "Europe/Istanbul"
+
+
+def test_a_celsius_column_holding_fahrenheit_gets_a_hint(api, writer):
+    response = upload(api, writer, site_csv(rows=60, fahrenheit=True))
+    assert response.status_code == 422, response.text
+    message = response.json()["error"]["message"]
+    assert message.startswith("Giriş sıcaklığı sütunu °C seçili ama değerler °F olabilir: ortanca ")
+    assert message.endswith("Birimi °F seçip yeniden yükleyin.")
+
+
+def test_warm_return_air_in_celsius_is_not_taken_for_fahrenheit():
+    parsed = ParsedCSV(rows=[{"return_c": 48.0 + i % 5} for i in range(30)], invalid={"return_c": 0})
+    check_fahrenheit(parsed, {"return_c": Channel(column="r", unit="degC")})
+
+
+def test_the_record_keeps_the_file_name_and_how_much_was_analysed(api, writer, reader):
+    response = upload(api, writer, site_csv(rows=200), count=50, file_name="C:\\exports\\ünite 3; ocak.csv")
+    assert response.status_code == 201, response.text
+    record = response.json()
+    assert record["upload"] == {
+        "file_name": "ünite 3; ocak.csv",
+        "total_rows": 200,
+        "analyzed_rows": 50,
+        "delimiter": ",",
+        "decimal": ".",
+        "timezone": None,
+    }
+    listed = api.get("/api/v1/incidents", headers=reader).json()["items"]
+    assert listed[0]["latest_source_name"] == "ünite 3; ocak.csv"
+    replay = api.post(f"/api/v1/runs/{record['run_id']}/replay", headers=writer).json()
+    assert replay["matches"] and replay["record"]["upload"] == record["upload"]
+    assert upload(api, writer, site_csv(rows=30), file_name="a\x00.csv").status_code == 422
+
+
+def test_scenario_runs_carry_no_upload_and_list_no_file(api, writer, reader):
+    api.post("/api/v1/analyses/scenario", headers=writer, json={"scenario": "normal"})
+    item = api.get("/api/v1/incidents", headers=reader).json()["items"][0]
+    assert item["latest_source_name"] is None
+
+
+def test_an_asset_may_name_its_time_zone():
+    assert AssetDefinition(asset_id="site-1", name="Ünite", location="İstanbul", timezone="Europe/Istanbul")
+    for bad in ("Istanbul", "Europe/Nowhere", "../zoneinfo/UTC"):
+        with pytest.raises(ValidationError):
+            AssetDefinition(asset_id="site-1", name="Ünite", location="İstanbul", timezone=bad)

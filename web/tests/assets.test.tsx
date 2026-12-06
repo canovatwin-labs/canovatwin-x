@@ -2,7 +2,7 @@ import { waitFor, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AssetList, AssetWorkspace } from '../src/Assets';
-import { NewAnalysis } from '../src/pages';
+import { IncidentList, NewAnalysis } from '../src/pages';
 import { ApiClient } from '../src/api/client';
 import { assetPage, data, session } from './fixtures';
 
@@ -70,5 +70,93 @@ describe('asset workspace', () => {
       '/api/v1/assets/detail?asset_id=%C3%BCnite%2Fa%3Fx%3D1%26y%3D2',
     );
     api.close();
+  });
+});
+
+/** Pilot 01 configured as a site unit: own capacity, resolution and zone; the rest default. */
+function siteAssets() {
+  const page = structuredClone(assetPage);
+  const definition = page.items[0]!.definition!;
+  definition.analysis = { nominal_cooling_kw: 40, temperature_resolution_c: 0.5 };
+  definition.timezone = 'Europe/Istanbul';
+  return page;
+}
+
+describe('site settings on screen (buyer round 2, A4)', () => {
+  it("shows each unit's capacity, resolution and zone on its card, and where they come from", async () => {
+    const current = session();
+    vi.mocked(current.api.assets).mockResolvedValue(siteAssets());
+    render(<AssetList api={current.api} />);
+    const site = await screen.findByRole('group', { name: 'Pilot 01 analiz ayarları' });
+    expect(within(site).getByText('40 kW')).toBeVisible();
+    expect(within(site).getByText('0,5 °C')).toBeVisible();
+    expect(within(site).getByText('Europe/Istanbul')).toBeVisible();
+    expect(within(site).getAllByText(/tesis ayarı/)).toHaveLength(2);
+    const plain = screen.getByRole('group', { name: 'Pilot 02 analiz ayarları' });
+    expect(within(plain).getByText('10 kW')).toBeVisible();
+    expect(within(plain).getAllByText('tanımsız')).toHaveLength(2);
+    expect(within(plain).getAllByText(/motor varsayılanı/)).toHaveLength(2);
+    expect(
+      screen.getByText(/Ekipman eklemek veya ayarlarını değiştirmek panelden yapılamaz/),
+    ).toBeVisible();
+  });
+  it('lists every analysis setting on the unit page', async () => {
+    const current = session('reader');
+    const page = siteAssets();
+    vi.spyOn(current.api, 'asset').mockResolvedValue({
+      catalog_version: 'catalog-1.0',
+      asset: page.items[0]!,
+      channels: [],
+    });
+    vi.spyOn(current.api, 'assetIncidents').mockResolvedValue({ ...data.runs, items: [] });
+    render(<AssetWorkspace session={current} id="synthetic-unit-01" />);
+    const site = await screen.findByRole('group', { name: 'Pilot 01 analiz ayarları' });
+    expect(
+      within(site)
+        .getAllByRole('term')
+        .map((term) => term.textContent),
+    ).toEqual([
+      'Soğutma kapasitesi',
+      'Sıcaklık çözünürlüğü',
+      'Anma hava debisi',
+      'Yüksek giriş eşiği',
+      'Anlamlı sıcaklık artışı',
+      'İzinli sensör farkı',
+      'Kapasite notu eşiği',
+      'Saat dilimi',
+    ]);
+    expect(within(site).getByText('%70 yük')).toBeVisible();
+    expect(within(site).getByText('27 °C')).toBeVisible();
+  });
+  it('puts the unit and the CSV upload above the synthetic scenario form', async () => {
+    const current = session();
+    vi.mocked(current.api.assets).mockResolvedValue(siteAssets());
+    render(<NewAnalysis session={current} />);
+    await screen.findByRole('group', { name: 'Pilot 01 analiz ayarları' });
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Ekipman ve analiz ayarları',
+      'CSV dosyasından analiz',
+      'Sentetik senaryo',
+      'Fan performans kaybı',
+    ]);
+    await userEvent.selectOptions(screen.getByLabelText('Ekipman'), 'synthetic-unit-02');
+    expect(
+      await screen.findByRole('group', { name: 'Pilot 02 analiz ayarları' }),
+    ).toHaveTextContent('10 kW');
+  });
+  it('names the uploaded file in the review queue', async () => {
+    const current = session();
+    vi.spyOn(current.api, 'incidents').mockResolvedValue({
+      items: [
+        { ...data.incident, latest_source_name: 'ünite 3 ocak.csv' },
+        { ...data.incident, incident_id: 'INC-other', latest_source_name: null },
+      ],
+      limit: 10,
+      offset: 0,
+    });
+    render(<IncidentList api={current.api} />);
+    const rows = await screen.findAllByRole('row');
+    expect(within(rows[1]!).getByText('Dosya: ünite 3 ocak.csv')).toBeVisible();
+    expect(within(rows[2]!).queryByText(/Dosya:/)).toBeNull();
   });
 });

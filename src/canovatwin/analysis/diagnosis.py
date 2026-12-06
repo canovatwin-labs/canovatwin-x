@@ -6,6 +6,7 @@ Hypotheses remain candidates for engineering review, never confirmed faults.
 from ..contracts import AnomalyResult, DiagnosisResult, FaultCode, Hypothesis, Observation
 from ..learning.model import SIGNATURE_FAULTS, decide, load_model
 from ..state import AnalysisContext
+from .shared import capacity_note
 from .signature import signature_from
 
 _SIGNATURE_TEXT = {
@@ -127,11 +128,7 @@ def investigate(ctx: AnalysisContext) -> AnomalyResult:
         observations.append(
             Observation(
                 code="COOLING_CAPACITY_LIMIT",
-                message=(
-                    "Soğutma kapasitesi sınırda: son bölümde BT yükünün anma soğutma kapasitesine "
-                    f"oranı %{capacity.value * 100:.0f}. Isınma, yükün kapasiteye yaklaşmasından "
-                    "kaynaklanabilir."
-                ),
+                message=capacity_note(capacity.value),
                 evidence_ids=(capacity.evidence_id,),
             )
         )

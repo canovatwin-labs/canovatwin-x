@@ -91,9 +91,16 @@ export function chartMarkers(record: RecordAnalysis): ChartMarker[] {
 }
 
 /** One plain Turkish sentence for "Ne oldu?", not a list of labels. */
+const NO_CAUSE = ' Ölçülmeyen kanallar yüzünden neden belirlenemedi.';
+
 export function whatHappened(record: RecordAnalysis) {
   const report = record.result.report!;
   if (report.status === 'clear') return 'Bu zaman penceresinde anormallik bulunmadı.';
+  // Engine 0.10.0: a partial source's own channels changed; the engine's sentences carry
+  // the numbers, and say once that no cause could be named.
+  const measured = report.observations.filter((item) => item.code.startsWith('MEASURED_'));
+  if (measured.length)
+    return measured.map((item) => item.message.replace(NO_CAUSE, '')).join(' ') + NO_CAUSE;
   const clauses = [
     ...new Set(
       report.observations.map(
@@ -112,6 +119,10 @@ export function whatHappened(record: RecordAnalysis) {
   return `${capitalize(joinClauses(shown))}.${rest > 0 ? ` ${rest} gözlem daha aşağıda listelendi.` : ''}`;
 }
 
+const FAN_LOSS = 'FAULT_F01';
+const FAN_MISMATCH = 'FAULT_F07';
+const FAN_PAIR = new Set([FAN_LOSS, FAN_MISMATCH]);
+
 /** Rounded model probabilities never read as certainty: 0.997 is "> %99", not "%100". */
 export function probabilityText(probability: number) {
   if (probability >= 0.995) return '> %99';
@@ -125,22 +136,46 @@ export function probabilityText(probability: number) {
  * with a band and keeps the number in a folded detail. Bands: ≥ 0,80 high,
  * 0,50–0,80 medium, below 0,50 low.
  */
-export function confidenceLevel(probability: number) {
-  if (probability >= 0.8) return 'Yüksek';
+export function confidenceLevel(probability: number, capped = false) {
+  if (probability >= 0.8) return capped ? 'Orta' : 'Yüksek';
   if (probability >= 0.5) return 'Orta';
   return 'Düşük';
+}
+
+export const FAN_CAP_NOTE =
+  'Fan kaybı da bu imzayı verebildiği için en fazla Orta gösterilir: dijital ikizde zor koşulda ' +
+  'geç başlayan 20 fan kaybının 14\'ü "fan uyumsuzluğu, yüksek olasılık" çıktı.';
+
+/**
+ * Fan mismatch can be a fan loss in disguise (the error runs one way: a fan loss is read
+ * as mismatch, never the reverse), and the two fan classes leading together are not
+ * separated by passive data. Either way the band stops at medium.
+ */
+export function fanConfidenceCapped(hypotheses: readonly Hypothesis[], hypothesis: Hypothesis) {
+  const lead = hypotheses.slice(0, 2).map((item) => item.fault_code);
+  return (
+    hypothesis.fault_code === FAN_MISMATCH ||
+    (FAN_PAIR.has(hypothesis.fault_code) && lead.includes(FAN_LOSS) && lead.includes(FAN_MISMATCH))
+  );
 }
 
 export const UNCALIBRATED =
   'kalibre edilmedi: yalnız simülasyonla eğitildi, sahadaki gerçek olasılık değildir';
 
 /** The number behind a confidence band, folded, with the calibration caveat beside it. */
-export function ConfidenceDetail({ probability }: { probability: number }) {
+export function ConfidenceDetail({
+  probability,
+  capped = false,
+}: {
+  probability: number;
+  capped?: boolean;
+}) {
   return (
     <details className="print-open confidence-detail">
       <summary>Sayısal değer</summary>
       <small>
         Model olasılığı {probabilityText(probability)} · {UNCALIBRATED}.
+        {capped && probability >= 0.8 && <> {FAN_CAP_NOTE}</>}
       </small>
     </details>
   );
@@ -226,7 +261,6 @@ function usePrintOpen(container: RefObject<HTMLElement | null>) {
   }, [container]);
 }
 
-const FAN_PAIR = new Set(['FAULT_F01', 'FAULT_F07']);
 /** Same text as the engine's fan pair test (analysis/checks.py, FAN_PAIR_TEST). */
 export const FAN_PAIR_TEST =
   'Fan arızalarını ayırmak için fan komutunu kısa süre değiştirin (örneğin %60 → %80): geri ' +
@@ -240,6 +274,15 @@ export const FAN_STEP_RESULT =
   'önceki geri bildirim/komut oranıyla orantılı olup olmadığına bakmak 80/80 ayırdı. İkizde geri ' +
   'bildirim gürültüsüzdür ve ayrım kısmen kurgu gereğidir; sahada doğrulanmadı.';
 
+/** Which part of an uploaded file the analysis read: only the last rows reach the engine. */
+export function uploadNote(upload: Schema['UploadMetadata']) {
+  const total = upload.total_rows.toLocaleString('tr-TR');
+  const analyzed = upload.analyzed_rows.toLocaleString('tr-TR');
+  return upload.analyzed_rows < upload.total_rows
+    ? `Kaynak dosya: ${upload.file_name}. Dosyadaki ${total} satırdan yalnız son ${analyzed} satır incelendi; önceki satırlar teşhise girmedi.`
+    : `Kaynak dosya: ${upload.file_name}. Dosyadaki ${total} satırın tamamı incelendi.`;
+}
+
 export function ResultBrief({
   record,
   onPrint = () => window.print(),
@@ -250,12 +293,14 @@ export function ResultBrief({
   const report = record.result.report!;
   const [top, second] = report.hypotheses;
   const probability = top ? candidateProbability(record, top) : undefined;
+  const topCapped = top ? fanConfidenceCapped(report.hypotheses, top) : false;
   const onset = chartMarkers(record).find((marker) => marker.kind === 'detected');
   const first = record.request.window.samples[0];
   const fanPair = report.hypotheses.some((item) => FAN_PAIR.has(item.fault_code));
   // The pair test is shown in the fan note; the check list keeps the other checks.
   const checks = (report.next_checks ?? []).filter((check) => !fanPair || check !== FAN_PAIR_TEST);
   const capacity = report.observations.find((item) => item.code === 'COOLING_CAPACITY_LIMIT');
+  const measuredOnly = report.observations.some((item) => item.code.startsWith('MEASURED_'));
   const section = useRef<HTMLElement>(null);
   usePrintOpen(section);
   return (
@@ -273,6 +318,15 @@ export function ResultBrief({
           </button>
         </div>
       </div>
+      {record.upload && (
+        <p
+          className={`notice source-notice ${
+            record.upload.analyzed_rows < record.upload.total_rows ? 'warn' : 'neutral'
+          }`}
+        >
+          {uploadNote(record.upload)}
+        </p>
+      )}
       <div className="brief-grid">
         <div>
           <h3>Ne oldu?</h3>
@@ -291,15 +345,20 @@ export function ResultBrief({
               <p>
                 <strong>{label(top.fault_code)}</strong>
                 {probability !== undefined && (
-                  <> · {confidenceLevel(probability)} güven (simülasyonda eğitildi)</>
+                  <> · {confidenceLevel(probability, topCapped)} güven (simülasyonda eğitildi)</>
                 )}
               </p>
-              {probability !== undefined && <ConfidenceDetail probability={probability} />}
+              {probability !== undefined && (
+                <ConfidenceDetail probability={probability} capped={topCapped} />
+              )}
               {second && (
                 <small>
                   İkinci aday: {label(second.fault_code)}
                   {candidateProbability(record, second) !== undefined &&
-                    ` (${confidenceLevel(candidateProbability(record, second)!)} güven)`}
+                    ` (${confidenceLevel(
+                      candidateProbability(record, second)!,
+                      fanConfidenceCapped(report.hypotheses, second),
+                    )} güven)`}
                 </small>
               )}
             </>
@@ -309,6 +368,11 @@ export function ResultBrief({
                 <strong>{likelyCause(report.status, null, true)}</strong> · arıza adayı değil
               </p>
               <small>{capacity.message.replace(/^[^:]*:\s*/, '')}</small>
+              {measuredOnly && (
+                <small>
+                  Kaynak teşhis için gereken kanalları ölçmediğinden başka bir neden dışlanamadı.
+                </small>
+              )}
             </>
           ) : (
             <p>
@@ -316,7 +380,9 @@ export function ResultBrief({
                 ? 'Arıza adayı yok.'
                 : report.status === 'insufficient_data'
                   ? 'Veri yetersiz: ölçümler fiziksel bir neden çıkarmaya yetmiyor.'
-                  : 'Kanıtla desteklenen bir aday üretilemedi.'}
+                  : measuredOnly
+                    ? 'Neden belirlenemedi: kaynak teşhis için gereken kanalları ölçmüyor.'
+                    : 'Kanıtla desteklenen bir aday üretilemedi.'}
             </p>
           )}
           {fanPair && (
@@ -344,17 +410,22 @@ export function ResultBrief({
               ))}
             </ol>
           ) : (
-            <p>
-              {report.status === 'clear'
-                ? 'Rutin izlemeye devam edin.'
-                : 'Aday nedenlerin kanıtlarını inceleyin.'}
-            </p>
+            <p>{fallbackCheck(report)}</p>
           )}
         </div>
       </div>
       <small>{report.summary} Karar desteğidir; kesin fiziksel teşhis değildir.</small>
     </section>
   );
+}
+
+/** What to do when the engine listed no check: never "review the candidates" without any. */
+export function fallbackCheck(report: NonNullable<RecordAnalysis['result']['report']>) {
+  if (report.status === 'clear') return 'Rutin izlemeye devam edin.';
+  if (report.hypotheses.length) return 'Aday nedenlerin kanıtlarını inceleyin.';
+  if (report.status === 'insufficient_data')
+    return 'Gözlemlerde belirtilen veri sorunlarını giderip analizi yeniden çalıştırın.';
+  return 'Gözlemleri yerinde doğrulayın; kanıtları aşağıda inceleyin.';
 }
 
 export function EnergyIndicator({ record }: { record: RecordAnalysis }) {
@@ -423,7 +494,7 @@ export function CoverageFold({ coverage }: { coverage: Schema['ChannelCoverage']
       <p>
         Bu pencerede {coverage.measured.length}/11 kanal ölçülüyor.
         {!coverage.physical_diagnosis &&
-          ' Bu motor sürümü fiziksel teşhis için 11 kanalın hepsini ister; eksik kanal varken yalnız veri kalitesi sınıfları teşhis edilir.'}
+          ' Bu motor sürümü fiziksel teşhis için 11 kanalın hepsini ister; eksik kanal varken yalnız veri kalitesi sınıfları teşhis edilir. Ölçülen giriş sıcaklığındaki artış veya yüksek değer, neden belirtilmeden bildirilir.'}
       </p>
       <div className="coverage-grid">
         <div>
@@ -508,6 +579,7 @@ export function ReportView({
           <div className="hypotheses">
             {report.hypotheses.map((hypothesis, index) => {
               const probability = candidateProbability(record, hypothesis);
+              const capped = fanConfidenceCapped(report.hypotheses, hypothesis);
               const review = reviews.get(hypothesis.fault_code);
               const standing = candidateStanding(hypothesis.assessment, review?.verdict);
               return (
@@ -521,9 +593,9 @@ export function ReportView({
                   {probability !== undefined && (
                     <div className="confidence">
                       <p>
-                        Güven: <b>{confidenceLevel(probability)}</b>
+                        Güven: <b>{confidenceLevel(probability, capped)}</b>
                       </p>
-                      <ConfidenceDetail probability={probability} />
+                      <ConfidenceDetail probability={probability} capped={capped} />
                     </div>
                   )}
                   <p>{explanationText(hypothesis.explanation, probability !== undefined)}</p>

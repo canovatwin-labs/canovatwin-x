@@ -13,6 +13,7 @@ from datetime import datetime
 from math import isfinite
 from pathlib import Path
 from statistics import median
+from zoneinfo import ZoneInfo
 
 from ..analysis.quality import BOUNDS
 from ..coverage import CHANNEL_LABELS
@@ -58,7 +59,7 @@ def _convert(value: float, unit: str) -> float:
     return value
 
 
-def _timestamp(value: str, partition_id: str, row: int) -> datetime:
+def _timestamp(value: str, partition_id: str, row: int, zone: ZoneInfo | None = None) -> datetime:
     try:
         result = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
@@ -67,26 +68,62 @@ def _timestamp(value: str, partition_id: str, row: int) -> datetime:
             f"{row}. satırdaki zaman damgası ISO 8601 biçiminde değil (örnek: 2026-01-01T08:00:00+03:00).",
         ) from None
     if result.utcoffset() is None:
+        if zone is not None:
+            # A wall-clock time read in the site's zone; one that carries an offset keeps it.
+            return result.replace(tzinfo=zone)
         raise IntakeError(
             f"{partition_id} row {row}: timestamp needs a UTC offset",
-            f"{row}. satırdaki zaman damgasında saat dilimi yok; sonuna +03:00 veya Z ekleyin.",
+            f"{row}. satırdaki zaman damgasında saat dilimi yok; sonuna +03:00 veya Z ekleyin ya da "
+            "yüklerken saat dilimini seçin.",
         )
     return result
 
 
+def _number(raw: str, decimal: str) -> float:
+    """A cell as a float. With a decimal comma, "22,5" is 22.5; a dot is then refused, so a
+    thousands separator ("1.234,5") cannot silently change a value."""
+    if decimal == ",":
+        if "." in raw:
+            raise ValueError(raw)
+        raw = raw.replace(",", ".")
+    return float(raw)
+
+
 def parse_csv(
-    data: bytes, timestamp_column: str, channels: dict[str, Channel], label: str = "upload"
+    data: bytes,
+    timestamp_column: str,
+    channels: dict[str, Channel],
+    label: str = "upload",
+    *,
+    delimiter: str = ",",
+    decimal: str = ".",
+    zone: ZoneInfo | None = None,
 ) -> ParsedCSV:
     """Check and normalize every row: header, column count, ISO 8601 time with an offset,
     strictly increasing time, numeric and finite values, unit conversion.
 
     Out-of-range values are counted, not rejected: the analysis quality gate reports them.
+    The dataset command keeps the defaults (comma, decimal point, offsets required); the
+    panel upload may choose a semicolon, a decimal comma and a zone for offset-less times.
     """
+    if delimiter not in (",", ";") or decimal not in (".", ",") or delimiter == decimal:
+        raise IntakeError(
+            "Unsupported delimiter and decimal separator",
+            "Sütun ayırıcı virgül veya noktalı virgül olmalı; ondalık virgül yalnız noktalı virgülle "
+            "ayrılmış dosyada kullanılabilir.",
+        )
     parsed = ParsedCSV(missing=dict.fromkeys(channels, 0), invalid=dict.fromkeys(channels, 0))
     content_hash = hashlib.sha256()
     try:
-        reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
+        reader = csv.DictReader(
+            io.StringIO(data.decode("utf-8-sig"), newline=""), delimiter=delimiter, strict=True
+        )
         header = reader.fieldnames
+        if delimiter == "," and header is not None and len(header) == 1 and ";" in header[0]:
+            raise IntakeError(
+                "CSV columns look semicolon-separated",
+                "Sütunlar noktalı virgülle ayrılmış görünüyor; sütun ayırıcı olarak noktalı virgülü seçin.",
+            )
         if header is None or len(header) != len(set(header)):
             raise IntakeError(
                 "CSV header is missing or repeated",
@@ -109,7 +146,7 @@ def parse_csv(
                     f"row {row_number}: inconsistent CSV column count",
                     f"{row_number}. satırdaki sütun sayısı başlık satırıyla aynı değil.",
                 )
-            current = _timestamp(record[timestamp_column], label, row_number)
+            current = _timestamp(record[timestamp_column], label, row_number, zone)
             if parsed.timestamps:
                 gap = (current - parsed.timestamps[-1]).total_seconds()
                 if gap <= 0:
@@ -128,12 +165,17 @@ def parse_csv(
                     normalized_row[name] = None
                     continue
                 try:
-                    value = float(raw)
+                    value = _number(raw, decimal)
                 except ValueError:
+                    example = (
+                        "virgül, örnek 22,5; binlik ayırıcı kullanmayın"
+                        if decimal == ","
+                        else "nokta, örnek 22.5"
+                    )
                     raise IntakeError(
                         f"{label} row {row_number}: nonnumeric {name}",
                         f"{row_number}. satırdaki {CHANNEL_LABELS[name]} değeri sayı değil "
-                        "(ondalık ayırıcı nokta olmalı, örnek 22.5).",
+                        f"(ondalık ayırıcı {example}).",
                     ) from None
                 if not isfinite(value):
                     raise IntakeError(
@@ -151,7 +193,7 @@ def parse_csv(
     except (UnicodeError, csv.Error) as exc:
         raise IntakeError(
             f"{label}: invalid UTF-8 or CSV: {exc}",
-            "Dosya UTF-8 kodlu, virgülle ayrılmış geçerli bir CSV değil.",
+            "Dosya UTF-8 kodlu ve seçilen ayırıcıyla ayrılmış geçerli bir CSV değil.",
         ) from None
     if len(parsed.timestamps) < 3:
         raise IntakeError(f"{label}: at least three rows are required", "CSV en az 3 veri satırı içermeli.")

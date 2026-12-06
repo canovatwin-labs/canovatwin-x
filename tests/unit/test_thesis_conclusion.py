@@ -36,8 +36,19 @@ def test_productisation_section_has_at_most_ten_items_covering_the_buyer_topics(
         "Çoklu ünite ve veritabanı",
         "Pilot kabul ölçütleri",
         "Kalibrasyon",
+        "Yönetici özeti ve sağlık puanı",
+        "Geri bildirimden doğruluk raporu",
     ):
         assert topic in titles
+    # Buyer round 2 (C11-C17): the named protocols and tools are written down.
+    for name in (
+        "BACnet/IP, Modbus TCP veya OPC UA",
+        "Microsoft Teams",
+        "ServiceNow, Jira",
+        "TimescaleDB",
+        "Docker",
+    ):
+        assert name in body
 
 
 def test_pilot_criteria_are_marked_as_the_buyers_unmeasured_proposal():
@@ -45,7 +56,13 @@ def test_pilot_criteria_are_marked_as_the_buyers_unmeasured_proposal():
     pilot = body[body.index("**Pilot kabul ölçütleri.**") :]
     pilot = pilot[: pilot.index("\n8. ")]
     assert "Alıcı şu hedefleri önerdi; hiçbiri ölçülmedi" in pilot
-    for target in ("%60", "haftada en fazla 1 yanlış alarm", "%70", "3 ay"):
+    for target in (
+        "%60",
+        "haftada en fazla 1 yanlış alarm",
+        "%70",
+        "3 ay, 10 ünite, veri alıcının kendi BMS dışa aktarımından",
+        "teknisyenden önce bildirilir",
+    ):
         assert target in pilot
 
 
@@ -77,3 +94,41 @@ def test_lbnl_coverage_and_mixed_resolution_results_are_written_down():
     )
     assert "| Ekipman ayarında bildirilen 1 °C (motor 0.9.0) | 0 | 0 / 0 |" in TEXT
     assert "`scripts/experiments/review_conditions.py mixed`" in TEXT
+
+
+def test_buyer_round_two_measurements_are_written_with_their_script():
+    """The A1 and A2 tables are printed by review_conditions.py partial / fanband."""
+    review = section("3. Dış incelemenin diğer bulguları (motor 0.7.0–0.10.0)")
+    assert "| Normal | 0/20 / 0/20 | 20/20 / 13/20 |" in review
+    assert "| Eksik sensör verisi | 0/20 / 0/20 | 0/20 / 0/20 |" in review
+    assert "`scripts/experiments/review_conditions.py partial`" in review
+    fan = section("2. Bilinen sınır: fan kaybı ve fan uyumsuzluğu (yaklaşık %81)")
+    assert (
+        "| Fan kaybı, zor koşul ve %80'de başlangıç | uyumsuzluk Yüksek 14, Orta 6 | uyumsuzluk Orta 20 |"
+        in fan
+    )
+    assert "doğru fan uyumsuzluğu teşhisleri de (60/60)" in fan
+    assert "`scripts/experiments/review_conditions.py fanband`" in fan
+    lbnl = section("4. Gerçek bina verisi: 44 arızalı günün 0'ında teşhis")
+    assert "44\narızalı günün 1'inde" in lbnl and "18 arızasız günün\n0'ında" in lbnl
+
+
+def test_future_work_and_limits_carry_the_buyer_items():
+    future = section("7. Sahaya geçmek ve gelecek çalışma")
+    for item in (
+        "Kanal sayısına göre kademeli teşhis",
+        "pencere pencere taranması",
+        '"kapat ve geri bildirim ver"',
+        '"Teknik" başlığı altında',
+    ):
+        assert item in future, item
+    limits = section("6. Modelin ve kapsamın sınırları")
+    for item in (
+        "Yalnız simülasyonla eğitildi",
+        "Fan kaybı ile fan uyumsuzluğu karışabilir",
+        "0,5 °C sensör sapması yakalanmaz, 1 °C yakalanır",
+        "Donma kontrolü yalnız iki sıcaklık sensöründe",
+        "Olasılıklar kalibre edilmedi",
+        "yalnız son\n   3–600 satır incelenir",
+    ):
+        assert item in limits, item

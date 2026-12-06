@@ -7,6 +7,72 @@ import { useLoad } from './hooks';
 import { date, number } from './labels';
 import { TelemetryChart } from './Telemetry';
 
+type Analysis = Schema['AssetAnalysis'];
+/** Engine defaults for the per-site analysis settings (policy.py, docs/ASSETS.md);
+ * tests/api/test_panel_contract.py keeps them equal to the policy. */
+export const ANALYSIS_DEFAULTS = {
+  nominal_cooling_kw: 10,
+  nominal_airflow_m3s: 2.5,
+  temperature_resolution_c: null,
+  high_inlet_c: 27,
+  temperature_rise_c: 1,
+  sensor_disagreement_c: 2,
+  capacity_use_ratio: 0.7,
+} as const satisfies Required<Analysis>;
+const SETTINGS: [keyof Analysis, string, (value: number) => string][] = [
+  ['nominal_cooling_kw', 'Soğutma kapasitesi', (v) => `${number(v)} kW`],
+  ['temperature_resolution_c', 'Sıcaklık çözünürlüğü', (v) => `${number(v)} °C`],
+  ['nominal_airflow_m3s', 'Anma hava debisi', (v) => `${number(v)} m³/sn`],
+  ['high_inlet_c', 'Yüksek giriş eşiği', (v) => `${number(v)} °C`],
+  ['temperature_rise_c', 'Anlamlı sıcaklık artışı', (v) => `${number(v)} °C`],
+  ['sensor_disagreement_c', 'İzinli sensör farkı', (v) => `${number(v)} °C`],
+  ['capacity_use_ratio', 'Kapasite notu eşiği', (v) => `%${number(v * 100, 0)} yük`],
+];
+const COMPACT: (keyof Analysis)[] = ['nominal_cooling_kw', 'temperature_resolution_c'];
+
+/** The analysis settings an asset's records are judged with, and where each comes from. */
+export function SiteSettings({
+  definition,
+  compact = false,
+}: {
+  definition: Schema['AssetDefinition'];
+  compact?: boolean;
+}) {
+  const rows = compact ? SETTINGS.filter(([key]) => COMPACT.includes(key)) : SETTINGS;
+  return (
+    <div role="group" aria-label={`${definition.name} analiz ayarları`}>
+      <dl className="site-settings">
+        {rows.map(([key, name, show]) => {
+          const own = definition.analysis[key];
+          const value = own ?? ANALYSIS_DEFAULTS[key];
+          return (
+            <div key={key}>
+              <dt>{name}</dt>
+              <dd>
+                {value == null ? 'tanımsız' : show(value)}
+                <small>{own != null ? ' · tesis ayarı' : ' · motor varsayılanı'}</small>
+              </dd>
+            </div>
+          );
+        })}
+        <div>
+          <dt>Saat dilimi</dt>
+          <dd>
+            {definition.timezone ?? 'tanımsız'}
+            <small>
+              {definition.timezone ? ' · ofsetsiz CSV zamanları için' : ' · CSV yüklerken seçilir'}
+            </small>
+          </dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+const CONFIGURED_ONLY =
+  'Ekipman eklemek veya ayarlarını değiştirmek panelden yapılamaz: API yapılandırma dosyasının ' +
+  '"assets" alanına yazılır ve sunucu yeniden başlatılınca yüklenir (docs/ASSETS.md).';
+
 export function AssetSelector({
   api,
   value,
@@ -109,6 +175,7 @@ export function AssetList({ api }: { api: ApiClient }) {
                   </h2>
                   <p className="mono muted">{item.asset_id}</p>
                   <p>{item.definition?.location ?? 'Konum ve fiziksel model tanımlanmamış'}</p>
+                  {item.definition && <SiteSettings definition={item.definition} compact />}
                   <div className="asset-counts">
                     <span>
                       <b>{item.incident_count}</b> olay
@@ -138,7 +205,7 @@ export function AssetList({ api }: { api: ApiClient }) {
       <p className="notice neutral">
         Her sentetik ünite aynı tek bölgeli modelin bağımsız koşumudur. Üniteler arasında ısıl
         etkileşim veya gerçek PLC bağlantısı kurulmaz. Geçmişte gözlenen bir kimlik, fiziksel
-        ekipman kaydı olarak doğrulanmış sayılmaz.
+        ekipman kaydı olarak doğrulanmış sayılmaz. {CONFIGURED_ONLY}
       </p>
     </>
   );
@@ -247,6 +314,17 @@ export function AssetWorkspace({ session, id }: { session: Session; id: string }
                 <Empty>Bu ekipman için henüz kaydedilmiş bir ölçüm penceresi yok.</Empty>
               )}
             </section>
+            {asset.definition && (
+              <section className="card asset-section" aria-labelledby="site-settings-title">
+                <h2 id="site-settings-title">Analiz ayarları</h2>
+                <p className="muted">
+                  Bu ekipmana yüklenen veya gönderilen saha verisi bu değerlerle incelenir. Her
+                  kayıt kullandığı ayarları saklar; ayar sonradan değişse de yeniden analiz
+                  kayıttakini kullanır. {CONFIGURED_ONLY}
+                </p>
+                <SiteSettings definition={asset.definition} />
+              </section>
+            )}
             <section className="card asset-section">
               <h2>Ölçüm sözleşmesi ve son pencere</h2>
               <p className="muted">

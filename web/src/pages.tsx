@@ -6,7 +6,7 @@ import { Badge, Empty, ErrorNotice, Loading, PageHeading, Pager } from './compon
 import { useLoad } from './hooks';
 import { agentName, date, groups, likelyCause, outcomes, scenarios } from './labels';
 import { ConditionsForm, ExperimentGuide, defaultConditions } from './Experiment';
-import { AssetSelector } from './Assets';
+import { AssetSelector, SiteSettings } from './Assets';
 import { CsvUpload } from './CsvUpload';
 
 export function IncidentList({ api }: { api: ApiClient }) {
@@ -112,6 +112,11 @@ export function IncidentList({ api }: { api: ApiClient }) {
                               {item.incident_id}
                             </a>
                             <small>{item.asset_id}</small>
+                            {item.latest_source_name && (
+                              <small className="source-name" title={item.latest_source_name}>
+                                Dosya: {item.latest_source_name}
+                              </small>
+                            )}
                           </td>
                           <td>
                             <Badge value={item.status} />
@@ -212,9 +217,11 @@ export function NewAnalysis({
   const [count, setCount] = useState('360');
   const [dynamic, setDynamic] = useState(true);
   const [conditions, setConditions] = useState(defaultConditions);
+  const [definition, setDefinition] = useState<Schema['AssetDefinition']>();
   const selectAsset = useCallback((asset: Schema['AssetDefinition']) => {
     setAssetId(asset.asset_id);
     setConditions(asset.default_conditions);
+    setDefinition(asset);
   }, []);
   const [seed, setSeed] = useState('42');
   const [busy, setBusy] = useState(false);
@@ -282,27 +289,42 @@ export function NewAnalysis({
   }
   return (
     <>
-      <PageHeading kicker="SENTETİK TELEMETRİ" title="Yeni analiz">
-        Bir senaryo oluşturun; uzmanlar yalnızca ihtiyaç duyulan adımlarda çalışsın.
+      <PageHeading kicker="ANALİZ" title="Yeni analiz">
+        Tesisten dışa aktarılan bir CSV dosyasını yükleyin ya da sentetik bir senaryo çalıştırın.
+        Her iki yol da seçili ekipmanın analiz ayarlarıyla kaydedilir.
       </PageHeading>
       {!writer && (
         <p className="notice warn">
           Salt okunur oturum. Analiz başlatmak için yazma yetkisiyle bağlanın.
         </p>
       )}
+      <section className="card asset-picker" aria-labelledby="asset-picker-title">
+        <h2 id="asset-picker-title">Ekipman ve analiz ayarları</h2>
+        <p className="muted">
+          Kayıt bu ekipmanın kimliğiyle saklanır. Ekipman ve ayarları API yapılandırmasından gelir;
+          panelden eklenemez.
+        </p>
+        <AssetSelector
+          api={session.api}
+          value={assetId}
+          onSelect={selectAsset}
+          onReady={setAssetReady}
+          disabled={!writer || busy}
+        />
+        {assetReady && definition?.asset_id === assetId && <SiteSettings definition={definition} />}
+      </section>
+      <CsvUpload
+        session={session}
+        assetId={assetId}
+        assetReady={assetReady}
+        timezone={definition?.asset_id === assetId ? definition.timezone : undefined}
+      />
       <div className="form-layout">
         <section className="card">
-          <h2>Analiz yapılandırması</h2>
+          <h2>Sentetik senaryo</h2>
           <p className="muted">Tek termal bölge · 1 sn örnekleme · Kayıtlı deney</p>
           {error !== undefined && <ErrorNotice error={error} />}
           <form onSubmit={submit}>
-            <AssetSelector
-              api={session.api}
-              value={assetId}
-              onSelect={selectAsset}
-              onReady={setAssetReady}
-              disabled={!writer || busy}
-            />
             <fieldset disabled={!writer || busy || !assetReady}>
               <label htmlFor="model">Simülasyon modeli</label>
               <select
@@ -378,7 +400,6 @@ export function NewAnalysis({
           conditions={conditions}
         />
       </div>
-      <CsvUpload session={session} assetId={assetId} assetReady={assetReady} />
     </>
   );
 }

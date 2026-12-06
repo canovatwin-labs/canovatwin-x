@@ -2,11 +2,12 @@
 
 from typing import Literal
 
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, Field, field_validator
 
 from .analysis.quality import BOUNDS
 from .contracts import Contract, Identifier
 from .operating import OperatingConditions
+from .timezones import TIMEZONE_PATTERN, load_zone
 
 DEFAULT_ASSET = "synthetic-unit-01"
 
@@ -43,6 +44,16 @@ class AssetDefinition(Contract):
     expected_interval_s: Literal[1] = 1
     default_conditions: OperatingConditions = OperatingConditions()
     analysis: AssetAnalysis = AssetAnalysis()
+    # The site's zone for CSV timestamps exported without an offset, e.g. "Europe/Istanbul".
+    # The panel pre-selects it on upload; None leaves the choice to the person uploading.
+    timezone: str | None = Field(default=None, pattern=TIMEZONE_PATTERN, max_length=64)
+
+    @field_validator("timezone")
+    @classmethod
+    def known_zone(cls, value: str | None) -> str | None:
+        if value is not None:
+            load_zone(value)
+        return value
 
 
 DEFAULT_ASSETS = (

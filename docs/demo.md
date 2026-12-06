@@ -55,8 +55,10 @@ değiştirmez." **Ajan kataloğu** sol menünün en altında, "TEKNİK" başlı�
 
 ### 0:30 – 1:00 · Yeni analiz
 
-Sol menüden **Yeni analiz**'e tıklayın. Form zaten bu senaryoya ayarlıdır; hiçbir alanı
-değiştirmeyin:
+Sol menüden **Yeni analiz**'e tıklayın. Sayfanın üstünde seçili ekipman ve analiz
+ayarları, altında **CSV dosyasından analiz** kartı vardır; sınırlar kartta yazar. Demoda
+kullanmayın, yalnız gösterin. **Sentetik senaryo** kartına kaydırın. Form zaten bu
+senaryoya ayarlıdır; hiçbir alanı değiştirmeyin:
 
 | Alan | Değer |
 |---|---|
@@ -66,9 +68,6 @@ değiştirmeyin:
 | Uzman profili | mvp12 · 12 uygulanmış uzman |
 | Örnek sayısı | 360 (6 dakikalık pencere, saniyede bir ölçüm) |
 | Rastgelelik tohumu | 42 |
-
-Aynı sayfanın altında **CSV dosyasından analiz** kartı vardır; sınırlar kartta yazar.
-Demoda kullanmayın, yalnız gösterin.
 
 **Analizi başlat ve kaydet**'e tıklayın. Olay ayrıntısı hemen açılır (ölçülen: analiz
 isteği 54 ms).
