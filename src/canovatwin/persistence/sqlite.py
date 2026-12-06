@@ -46,7 +46,8 @@ _SUMMARY_SQL = """SELECT i.*, (SELECT COUNT(*) FROM analysis_runs a WHERE a.inci
     r.run_id AS latest_run_id, r.status AS latest_analysis_status, r.report_status AS latest_report_status,
     json_extract(r.payload, '$.result.report.hypotheses[0].fault_code') AS latest_fault_code,
     EXISTS (SELECT 1 FROM json_each(r.payload, '$.result.report.observations') o
-        WHERE json_extract(o.value, '$.code') = 'COOLING_CAPACITY_LIMIT') AS latest_capacity_limit
+        WHERE json_extract(o.value, '$.code') = 'COOLING_CAPACITY_LIMIT') AS latest_capacity_limit,
+    json_extract(r.payload, '$.upload.file_name') AS latest_source_name
     FROM incidents i JOIN analysis_runs r ON r.sequence =
     (SELECT MAX(a.sequence) FROM analysis_runs a WHERE a.incident_id=i.incident_id)"""
 

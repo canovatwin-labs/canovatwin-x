@@ -1,10 +1,11 @@
 """Data quality remains reportable even when physical diagnosis is impossible."""
 
 from itertools import pairwise
+from statistics import fmean
 
 from ..contracts import Observation, QualityResult
 from ..state import AnalysisContext
-from .shared import evidence_for
+from .shared import capacity_note, evidence_for
 
 # Illustrative sensor operating bounds; not manufacturer limits.
 BOUNDS = {
@@ -146,9 +147,93 @@ def quality_metrics(ctx: AnalysisContext) -> dict[str, tuple[float, str]]:
     }
 
 
+def measured_trend_metrics(ctx: AnalysisContext) -> dict[str, tuple[float, str]]:
+    """Inlet rise and peak (and load change) on a partial source's own channels.
+
+    The same statistics A03 computes on a complete window: the last third's mean minus the
+    first third's. Empty unless the rule is on, the source declares channels unmeasured and
+    it measures the inlet.
+    """
+    window = ctx.request.window
+    measured = measured_channels(ctx)
+    if not ctx.policy.measured_only_anomaly or not window.unmeasured or "inlet_c" not in measured:
+        return {}
+    samples = window.samples
+    inlet = [s.inlet_c for s in samples]
+    if any(value is None for value in inlet):
+        return {}
+    n = max(1, len(samples) // 3)
+    metrics = {
+        "inlet_rise_c": (fmean(inlet[-n:]) - fmean(inlet[:n]), "degC"),
+        "inlet_max_c": (max(inlet), "degC"),
+    }
+    load = [s.it_load_kw for s in samples]
+    if "it_load_kw" in measured and None not in load:
+        metrics["load_increase_kw"] = (fmean(load[-n:]) - fmean(load[:n]), "kW")
+        if ctx.policy.capacity_use_ratio is not None:
+            metrics["cooling_capacity_use"] = (fmean(load[-n:]) / ctx.policy.nominal_cooling_kw, "ratio")
+    return metrics
+
+
+def _duration(seconds: float) -> str:
+    minutes = seconds / 60
+    return f"{minutes:.0f} dakikalık" if minutes < 120 else f"{minutes / 60:.0f} saatlik"
+
+
+def measured_anomalies(ctx, metrics, by_metric) -> tuple[Observation, ...]:
+    """Anomalies on the measured channels of a source that is unusable only because it
+    declares channels unmeasured. They say what changed, never why."""
+    p = ctx.policy
+    if "inlet_rise_c" not in metrics:
+        return ()
+    span = metrics["window_span_s"][0]
+    rise, peak = metrics["inlet_rise_c"][0], metrics["inlet_max_c"][0]
+    found = []
+    if rise >= p.temperature_rise_c:
+        found.append(
+            Observation(
+                code="MEASURED_TEMPERATURE_RISE",
+                message=f"Giriş sıcaklığı {_duration(span)} pencerede ortalama {_decimal(round(rise, 1))} °C "
+                "yükseldi (ilk üçte birden son üçte bire). Ölçülmeyen kanallar yüzünden neden belirlenemedi.",
+                evidence_ids=(by_metric["inlet_rise_c"], by_metric["window_span_s"]),
+            )
+        )
+    if peak >= p.high_inlet_c:
+        found.append(
+            Observation(
+                code="MEASURED_HIGH_TEMPERATURE",
+                message=f"Giriş sıcaklığı {_decimal(round(peak, 1))} °C'ye ulaştı (örnek eşik "
+                f"{_decimal(p.high_inlet_c)} °C). Ölçülmeyen kanallar yüzünden neden belirlenemedi.",
+                evidence_ids=(by_metric["inlet_max_c"],),
+            )
+        )
+    load = metrics.get("load_increase_kw", (None,))[0]
+    capacity = metrics.get("cooling_capacity_use", (None,))[0]
+    if found and capacity is not None and capacity >= p.capacity_use_ratio:
+        # The same context the full engine gives (diagnosis.investigate), from measured load.
+        found.append(
+            Observation(
+                code="COOLING_CAPACITY_LIMIT",
+                message=capacity_note(capacity),
+                evidence_ids=(by_metric["cooling_capacity_use"],),
+            )
+        )
+    if found and load is not None and load >= p.load_increase_kw:
+        found.append(
+            Observation(
+                code="MEASURED_LOAD_INCREASE",
+                message=f"Aynı sürede BT yükü ortalama {_decimal(round(load, 1))} kW arttı; ısınma yük "
+                "artışından da kaynaklanabilir.",
+                evidence_ids=(by_metric["load_increase_kw"],),
+            )
+        )
+    return tuple(found)
+
+
 def check_quality(ctx: AnalysisContext) -> QualityResult:
     metrics = quality_metrics(ctx)
-    evidence = evidence_for(ctx, "A02", metrics)
+    trend = measured_trend_metrics(ctx)
+    evidence = evidence_for(ctx, "A02", metrics | trend)
     by_metric = {e.metric: e.evidence_id for e in evidence}
     p = ctx.policy
     checks = (
@@ -208,7 +293,11 @@ def check_quality(ctx: AnalysisContext) -> QualityResult:
         for metric, failed, message in checks
         if failed
     )
-    return QualityResult(usable=not issues, issues=issues, evidence=evidence)
+    # Only a source that is otherwise clean: a gap, a frozen sensor or a bad value is
+    # reported as such, not read as a temperature trend.
+    only_unmeasured = [issue.code for issue in issues] == ["QUALITY_UNMEASURED_CHANNELS"]
+    anomalies = measured_anomalies(ctx, metrics | trend, by_metric) if only_unmeasured else ()
+    return QualityResult(usable=not issues, issues=issues, evidence=evidence, measured_anomalies=anomalies)
 
 
 def _decimal(value: float) -> str:

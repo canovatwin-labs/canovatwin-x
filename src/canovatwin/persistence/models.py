@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, Field, StringConstraints, field_validator, model_validator
 
 from ..contracts import AnalysisRequest, AnalysisRun, Contract, FaultCode, Identifier, VerificationResult
+from ..dataset_intake.models import UploadMetadata
 from ..identity import incident_identifier
 from ..operating import GenerationMetadata
 from ..policy import Policy
@@ -34,6 +35,8 @@ class RecordedAnalysis(Contract):
     replay_of: Identifier | None = None
     generation: GenerationMetadata | None = None
     stream_experiment: StreamExperiment | None = None
+    # A panel CSV upload: file name, rows in the file and rows analysed (application 0.24.0).
+    upload: UploadMetadata | None = None
 
     @field_validator("recorded_at")
     @classmethod
@@ -44,6 +47,11 @@ class RecordedAnalysis(Contract):
     def coherent_identity(self):
         if self.generation is not None and self.generation.asset_id != self.request.window.asset_id:
             raise ValueError("Generation metadata belongs to a different asset")
+        if self.upload is not None and (
+            self.request.window.source != "declared_external"
+            or self.upload.analyzed_rows != len(self.request.window.samples)
+        ):
+            raise ValueError("Upload metadata does not describe the analyzed window")
         if self.stream_experiment is not None:
             if self.generation is not None:
                 raise ValueError("Stream generation belongs inside its transport recipe")
@@ -121,6 +129,8 @@ class IncidentSummary(Contract):
     # The latest report's leading candidate and capacity note, so lists can name a cause.
     latest_fault_code: FaultCode | None = None
     latest_capacity_limit: bool = False
+    # The uploaded file behind the latest run, when it came from the panel's CSV card.
+    latest_source_name: str | None = None
 
 
 class RunSummary(Contract):

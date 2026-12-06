@@ -66,7 +66,9 @@ def verify(ctx: AnalysisContext) -> VerificationResult:
     known_ids = {e.evidence_id for e in ctx.evidence}
     references = []
     if ctx.quality:
-        references.extend(ref for issue in ctx.quality.issues for ref in issue.evidence_ids)
+        references.extend(
+            ref for issue in ctx.quality.issues + ctx.quality.measured_anomalies for ref in issue.evidence_ids
+        )
     if ctx.anomaly:
         references.extend(ref for item in ctx.anomaly.observations for ref in item.evidence_ids)
     if ctx.diagnosis:

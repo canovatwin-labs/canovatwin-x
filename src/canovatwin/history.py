@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from .contracts import AnalysisRequest, AnalysisRun
+from .dataset_intake.models import UploadMetadata
 from .operating import GenerationMetadata
 from .persistence.errors import ReplayIncompatible
 from .persistence.models import RecordedAnalysis, ReplayOutcome
@@ -36,6 +37,7 @@ class HistoryService:
         replay_of: str | None = None,
         generation: GenerationMetadata | None = None,
         stream_experiment: StreamExperiment | None = None,
+        upload: UploadMetadata | None = None,
     ) -> RecordedAnalysis:
         policy = policy or default_policy(request)
         result = Supervisor(policy).run(request)
@@ -50,6 +52,7 @@ class HistoryService:
             replay_of=replay_of,
             generation=generation,
             stream_experiment=stream_experiment,
+            upload=upload,
         )
         return self.repository.save(record)
 
@@ -67,6 +70,7 @@ class HistoryService:
             replay_of=run_id,
             generation=original.generation,
             stream_experiment=original.stream_experiment,
+            upload=original.upload,
         )
         differences = compare_results(original.result, record.result)
         return ReplayOutcome(record=record, matches=not differences, differences=differences)

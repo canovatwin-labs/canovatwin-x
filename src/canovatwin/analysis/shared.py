@@ -21,3 +21,11 @@ def evidence_for(
         )
         for key, (value, unit) in metrics.items()
     )
+
+
+def capacity_note(ratio: float) -> str:
+    """Context for a warming unit whose IT load is near its rated cooling capacity."""
+    return (
+        "Soğutma kapasitesi sınırda: son bölümde BT yükünün anma soğutma kapasitesine "
+        f"oranı %{ratio * 100:.0f}. Isınma, yükün kapasiteye yaklaşmasından kaynaklanabilir."
+    )

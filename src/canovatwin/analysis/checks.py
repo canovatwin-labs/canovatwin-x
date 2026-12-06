@@ -58,24 +58,51 @@ CAPACITY_CHECK = (
     "yaklaşıp yaklaşmadığına bakın; yük kalıcı olarak yüksekse yükü dağıtmayı veya ek soğutma "
     "kapasitesini değerlendirin."
 )
+CONFIRM_TEMPERATURE_CHECK = (
+    "Sıcaklığı yerinde doğrulayın: kabin önünde bağımsız bir termometreyle ölçün ve BT yükünde "
+    "planlı bir artış olup olmadığını sorun."
+)
+UNMEASURED_SIDE_CHECK = (
+    "Ölçülmeyen tarafı yerinde kontrol edin: fan dönüyor mu ve hızı komuta uyuyor mu; soğutma "
+    "ünitesi (kompresör, valf, soğutma suyu sıcaklığı) çalışıyor mu; filtre ve damperler açık mı."
+)
+UNMEASURED_CHANNELS_CHECK = (
+    "Teşhis için eksik kanalları (fan komutu ve geri bildirimi, hava debisi, soğutma gücü) veri "
+    "toplayıcıdan dışa aktarıp yeniden yükleyin; yoksa ölçüm eklemeyi değerlendirin."
+)
 # Observations that call for a check of their own, after the candidates' checks.
 OBSERVATION_CHECKS = {
     "QUALITY_INLET_UNCHANGED_S": UNCHANGED_SENSOR_CHECK,
     "QUALITY_REFERENCE_INLET_UNCHANGED_S": UNCHANGED_SENSOR_CHECK,
     "COOLING_CAPACITY_LIMIT": CAPACITY_CHECK,
+    "MEASURED_TEMPERATURE_RISE": CONFIRM_TEMPERATURE_CHECK,
+    "MEASURED_HIGH_TEMPERATURE": CONFIRM_TEMPERATURE_CHECK,
 }
 
 MAX_CHECKS = 4
 
 
 def next_checks(
-    hypotheses: tuple[Hypothesis, ...], observations: tuple[Observation, ...] = ()
+    hypotheses: tuple[Hypothesis, ...],
+    observations: tuple[Observation, ...] = (),
+    *,
+    partial_source: bool = False,
 ) -> tuple[str, ...]:
-    """Checks in candidate order; the fan discrimination test leads when both fan faults remain."""
+    """Checks in candidate order; the fan discrimination test leads when both fan faults remain.
+
+    ``partial_source`` (engine 0.10.0) adds checks for a source that does not measure every
+    channel: the unmeasured side when its measured channels show an anomaly, and how to
+    complete the data. Older engines' records replay without them.
+    """
     codes = [hypothesis.fault_code for hypothesis in hypotheses]
     checks = []
     if FaultCode.FAN_LOSS in codes and FaultCode.FAN_MISMATCH in codes:
         checks.append(FAN_PAIR_TEST)
     checks.extend(CHECKS[code] for code in dict.fromkeys(codes))
     checks.extend(OBSERVATION_CHECKS[o.code] for o in observations if o.code in OBSERVATION_CHECKS)
+    codes = {o.code for o in observations}
+    if partial_source and "QUALITY_UNMEASURED_CHANNELS" in codes:
+        if any(code.startswith("MEASURED_") for code in codes):
+            checks.append(UNMEASURED_SIDE_CHECK)
+        checks.append(UNMEASURED_CHANNELS_CHECK)
     return tuple(dict.fromkeys(checks))[:MAX_CHECKS]

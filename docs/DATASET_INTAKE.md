@@ -62,6 +62,11 @@ out-of-range counts. CSV input is limited to 10 MB and 100,000 rows per file;
 the manifest to 1 MB and 100 partitions. Reports never overwrite an existing
 file. No CSV measurements are exported in the report.
 
+This command reads comma-separated files with a decimal point and offset-carrying
+timestamps only. The panel's CSV upload uses the same validator with three extra
+options (application 0.24.0): a semicolon delimiter, a decimal comma, and an IANA
+time zone for timestamps exported without an offset ([API.md](API.md)).
+
 `isolation="asset"` rejects any asset shared across splits. For a longitudinal
 study, `isolation="time"` permits the same asset only when split intervals are
 separated by **more than** `embargo_s`. Exact normalized sensor sequences copied

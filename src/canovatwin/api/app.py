@@ -3,12 +3,14 @@
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from hmac import compare_digest
+from pathlib import PurePosixPath
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 
 from ..assets import AssetDefinition, AssetDetail, AssetSummary
@@ -16,7 +18,7 @@ from ..comparison import ComparisonConflict, RunComparison, compare_runs
 from ..contracts import AnalysisRequest, ResearchInputs
 from ..coverage import ChannelCoverage, channel_coverage
 from ..dataset_intake.models import IntakeError
-from ..dataset_intake.upload import intake_limits, upload_window
+from ..dataset_intake.upload import intake_limits, read_upload
 from ..history import HistoryService
 from ..knowledge import demo_documents
 from ..operating import GenerationMetadata, OperatingConditions, generate_operating_case
@@ -485,20 +487,29 @@ def create_app(settings: APISettings) -> FastAPI:
         """Analyse an uploaded site CSV; rejections carry a Turkish message for the panel."""
         configured_asset(body.asset_id)
         try:
-            window = upload_window(
+            window, upload = read_upload(
                 body.csv.encode("utf-8"),
                 timestamp_column=body.timestamp_column,
                 channels=body.channels,
                 asset_id=body.asset_id,
                 count=body.count,
+                delimiter=body.delimiter,
+                decimal=body.decimal,
+                timezone=body.timezone,
+                # The browser's name for the file; a path from another client keeps its last part.
+                file_name=PurePosixPath(body.file_name.replace("\\", "/")).name or None
+                if body.file_name
+                else None,
             )
         except IntakeError as error:
             raise APIProblem(422, "CSV_REJECTED", error.turkish) from None
+        except ValidationError:
+            raise APIProblem(422, "CSV_REJECTED", "Dosya adı geçersiz.") from None
         request = AnalysisRequest(window=window, as_of=window.samples[-1].timestamp)
         base = analysis_policy(request) or default_policy(request)
         policy = Policy.model_validate(base.model_dump() | intake_limits(body.expected_interval_s, window))
         with SQLiteRepository(settings.database) as repo:
-            return HistoryService(repo).analyze(request, policy=policy, actor=user.actor)
+            return HistoryService(repo).analyze(request, policy=policy, actor=user.actor, upload=upload)
 
     @app.post(
         "/api/v1/incidents/{incident_id}/status",

@@ -31,15 +31,40 @@ const UNIT_NAMES: Record<string, string> = {
 };
 /** Same numbers the API enforces (dataset_intake/upload.py). */
 export const CSV_MAX_BYTES = 1_000_000;
+export const CSV_MAX_ANALYZED = 600;
 const TIME_NAMES = ['timestamp', 'time', 'zaman', 'tarih', 'datetime', 'zaman_damgasi'];
+type Delimiter = ',' | ';';
+type Decimal = '.' | ',';
+/** Zone the panel offers when the asset names none: the buyer's sites export Istanbul wall-clock time. */
+export const DEFAULT_ZONE = 'Europe/Istanbul';
+
+function firstLine(text: string) {
+  return text.replace(/^\uFEFF/, '').split(/\r?\n/, 1)[0] ?? '';
+}
 
 /** Column names from the first CSV line; quotes and a byte-order mark are removed. */
-export function csvHeader(text: string) {
-  const first = text.replace(/^\uFEFF/, '').split(/\r?\n/, 1)[0] ?? '';
-  return first
-    .split(',')
+export function csvHeader(text: string, delimiter: Delimiter = ',') {
+  return firstLine(text)
+    .split(delimiter)
     .map((name) => name.trim().replace(/^"(.*)"$/, '$1'))
     .filter(Boolean);
+}
+
+/** A Turkish spreadsheet saves semicolon-separated columns and decimal commas. */
+export function detectFormat(text: string): { delimiter: Delimiter; decimal: Decimal } {
+  const header = firstLine(text);
+  const semicolons = header.split(';').length - 1;
+  return semicolons > header.split(',').length - 1
+    ? { delimiter: ';', decimal: ',' }
+    : { delimiter: ',', decimal: '.' };
+}
+
+/** Data lines after the header; the server counts exactly and the record keeps its count. */
+export function dataRows(text: string) {
+  return text
+    .split(/\r?\n/)
+    .slice(1)
+    .filter((line) => line.trim()).length;
 }
 
 /** Pre-select a column whose name is the channel's own or its Turkish label. */
@@ -60,10 +85,13 @@ export function CsvUpload({
   session,
   assetId,
   assetReady,
+  timezone,
 }: {
   session: Session;
   assetId: string;
   assetReady: boolean;
+  /** The selected asset's zone for offset-less timestamps, if its configuration names one. */
+  timezone?: string | null;
 }) {
   const writer = session.principal.role === 'writer';
   const [text, setText] = useState('');
@@ -79,7 +107,12 @@ export function CsvUpload({
       >,
   );
   const [interval, setIntervalS] = useState('1');
-  const [count, setCount] = useState('600');
+  const [count, setCount] = useState(String(CSV_MAX_ANALYZED));
+  const [delimiter, setDelimiter] = useState<Delimiter>(',');
+  const [decimal, setDecimal] = useState<Decimal>('.');
+  const [zone, setZone] = useState(timezone ?? DEFAULT_ZONE);
+  useEffect(() => setZone(timezone ?? DEFAULT_ZONE), [timezone]);
+  const zones = [...new Set([timezone ?? DEFAULT_ZONE, DEFAULT_ZONE, 'UTC'])];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const mounted = useRef(true);
@@ -89,6 +122,26 @@ export function CsvUpload({
       mounted.current = false;
     };
   }, []);
+
+  function readHeader(content: string, separator: Delimiter) {
+    const header = csvHeader(content, separator);
+    if (header.length < 2) {
+      setError(
+        new Error(
+          "CSV'nin ilk satırı virgül veya noktalı virgülle ayrılmış sütun adlarını içermeli " +
+            '(en az iki sütun).',
+        ),
+      );
+      setColumns([]);
+      return false;
+    }
+    const guess = guessMapping(header);
+    setError(undefined);
+    setColumns(header);
+    setTimestamp(guess.timestamp);
+    setMapping(guess.channels);
+    return true;
+  }
 
   async function choose(file: File | undefined) {
     setError(undefined);
@@ -101,31 +154,29 @@ export function CsvUpload({
       return;
     }
     const content = await file.text();
-    const header = csvHeader(content);
-    if (header.length < 2) {
-      setError(
-        new Error(
-          "CSV'nin ilk satırı virgülle ayrılmış sütun adlarını içermeli (en az iki sütun).",
-        ),
-      );
-      return;
-    }
-    const guess = guessMapping(header);
+    const format = detectFormat(content);
+    setDelimiter(format.delimiter);
+    setDecimal(format.decimal);
     setText(content);
-    setColumns(header);
-    setTimestamp(guess.timestamp);
-    setMapping(guess.channels);
+    readHeader(content, format.delimiter);
+  }
+
+  function chooseDelimiter(value: Delimiter) {
+    setDelimiter(value);
+    // The two separators cannot be the same character.
+    setDecimal(value === ';' ? ',' : '.');
+    if (text) readHeader(text, value);
   }
 
   const mapped = CSV_CHANNELS.filter(([id]) => mapping[id]);
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || !writer || !assetReady || !text) return;
+    if (busy || !writer || !assetReady || !text || columns.length < 2) return;
     const rows = Number(count);
     const seconds = Number(interval);
     if (!timestamp) return setError(new Error('Zaman damgası sütununu seçin.'));
     if (!mapped.length) return setError(new Error('En az bir kanalı bir CSV sütunuyla eşleyin.'));
-    if (!Number.isSafeInteger(rows) || rows < 3 || rows > 600)
+    if (!Number.isSafeInteger(rows) || rows < 3 || rows > CSV_MAX_ANALYZED)
       return setError(new Error('İncelenecek satır sayısı 3 ile 600 arasında olmalı.'));
     if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 3600)
       return setError(new Error('Örnekleme aralığı 0 ile 3600 saniye arasında olmalı.'));
@@ -141,6 +192,10 @@ export function CsvUpload({
         ),
         expected_interval_s: seconds,
         count: rows,
+        delimiter,
+        decimal,
+        timezone: zone || null,
+        file_name: fileName || null,
       });
       if (mounted.current) window.location.hash = `/incidents/${record.result.incident_id}`;
     } catch (issue) {
@@ -150,24 +205,37 @@ export function CsvUpload({
     }
   }
 
+  const total = text ? dataRows(text) : 0;
+  const analyzed = Math.min(total, Number(count) || 0);
   return (
     <section className="card csv-upload" aria-labelledby="csv-title">
       <h2 id="csv-title">CSV dosyasından analiz</h2>
       <p className="muted">
         Tesisten dışa aktarılan ölçümleri yükleyin. Dosya, veri seti komutuyla aynı doğrulayıcıdan
-        geçer; seçili ekipman ({assetId}) ve onun analiz ayarlarıyla incelenir.
+        geçer; seçili ekipman ({assetId}) ve onun analiz ayarlarıyla incelenir ve o ekipmanın kaydı
+        olarak saklanır.
       </p>
       <ul className="limits">
-        <li>En fazla 1 MB, UTF-8, virgülle ayrılmış; ilk satır sütun adları.</li>
         <li>
-          Zaman damgası ISO 8601 ve saat dilimiyle (örnek 2026-01-01T08:00:00+03:00); satırlar artan
-          zamanda, aynı zaman tekrar etmez.
+          En fazla 1 MB, UTF-8; sütunlar virgül ya da noktalı virgülle ayrılmış; ilk satır sütun
+          adları.
         </li>
-        <li>Ondalık ayırıcı nokta (22.5). Boş hücre eksik ölçüm sayılır.</li>
-        <li>Dosyanın tamamı denetlenir (en çok 100.000 satır); son 3–600 satır incelenir.</li>
         <li>
-          Eşlenmeyen kanal "ölçülmüyor" sayılır. 11 kanalın hepsi yoksa fiziksel teşhis yapılmaz;
-          rapor yalnız veri kalitesini ve kanal kapsamını gösterir.
+          Zaman damgası ISO 8601 (örnek 2026-01-01T08:00:00+03:00). Ofseti olmayan zamanlar seçilen
+          saat diliminde okunur. Satırlar artan zamanda, aynı zaman tekrar etmez.
+        </li>
+        <li>
+          Ondalık ayırıcı nokta (22.5) ya da virgül (22,5); binlik ayırıcı kullanılmaz. Boş hücre
+          eksik ölçüm sayılır.
+        </li>
+        <li>
+          Dosyanın tamamı biçim için denetlenir (en çok 100.000 satır), ama analizde yalnız son
+          3–600 satır incelenir. Daha eski satırlar teşhise girmez.
+        </li>
+        <li>
+          Eşlenmeyen kanal "ölçülmüyor" sayılır. 11 kanalın hepsi yoksa fiziksel teşhis yapılmaz:
+          ölçülen giriş sıcaklığında artış veya yüksek değer varsa "neden belirlenemedi" diye
+          bildirilir, neden adayı üretilmez.
         </li>
       </ul>
       {error !== undefined && <ErrorNotice error={error} />}
@@ -180,11 +248,62 @@ export function CsvUpload({
             accept=".csv,text/csv"
             onChange={(event) => void choose(event.target.files?.[0])}
           />
+          {text && (
+            <div className="form-row">
+              <div>
+                <label htmlFor="csv-delimiter">Sütun ayırıcı</label>
+                <select
+                  id="csv-delimiter"
+                  value={delimiter}
+                  onChange={(event) => chooseDelimiter(event.target.value as Delimiter)}
+                >
+                  <option value=",">Virgül (,)</option>
+                  <option value=";">Noktalı virgül (;)</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="csv-decimal">Ondalık ayırıcı</label>
+                <select
+                  id="csv-decimal"
+                  value={decimal}
+                  onChange={(event) => setDecimal(event.target.value as Decimal)}
+                >
+                  <option value=".">Nokta (22.5)</option>
+                  <option value="," disabled={delimiter === ','}>
+                    Virgül (22,5)
+                  </option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="csv-zone">Ofsetsiz zamanların saat dilimi</label>
+                <select
+                  id="csv-zone"
+                  value={zone}
+                  onChange={(event) => setZone(event.target.value)}
+                >
+                  {zones.map((name) => (
+                    <option key={name} value={name}>
+                      {name === timezone ? `${name} (ekipman ayarı)` : name}
+                    </option>
+                  ))}
+                  <option value="">Yok: her zaman damgası ofset taşımalı</option>
+                </select>
+              </div>
+            </div>
+          )}
           {columns.length > 0 && (
             <>
               <p className="hint">
-                {fileName}: {columns.length} sütun okundu. Her kanal için bir sütun seçin.
+                {fileName}: {columns.length} sütun, {total.toLocaleString('tr-TR')} veri satırı
+                okundu. Her kanal için bir sütun seçin.
               </p>
+              {total > analyzed && (
+                <p className="notice warn source-notice" role="status">
+                  Dosyadaki {total.toLocaleString('tr-TR')} satırdan yalnız son{' '}
+                  {analyzed.toLocaleString('tr-TR')} satır incelenecek. Önceki satırlar yalnız biçim
+                  için denetlenir; dosyanın tamamını pencere pencere tarama bu sürümde yok.
+                </p>
+              )}
               <label htmlFor="csv-timestamp">Zaman damgası sütunu</label>
               <select
                 id="csv-timestamp"
@@ -278,7 +397,10 @@ export function CsvUpload({
               </div>
             </>
           )}
-          <button className="primary wide" disabled={!writer || busy || !assetReady || !text}>
+          <button
+            className="primary wide"
+            disabled={!writer || busy || !assetReady || !text || columns.length < 2}
+          >
             {busy ? 'CSV doğrulanıyor ve analiz ediliyor…' : 'CSV dosyasını analiz et'}
           </button>
         </fieldset>

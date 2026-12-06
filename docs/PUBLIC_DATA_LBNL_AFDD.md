@@ -119,6 +119,20 @@ yanlış bir arıza da iddia etmiyor ve nedenini doğru söylüyor: "kaynak gere
 ölçmüyor". Hava sıcaklığı sırası kontrolü değiştirilmedi. Mesajı soğutma modunu ve sensör
 eşlemesini incelemeyi zaten söyler ve aday üretmez.
 
+### Ölçülen kanallarda anormallik (motor 0.10.0)
+
+Motor 0.10.0, eksik kanallı kaynakta ölçülen giriş sıcaklığının artışını (ilk üçte
+birden son üçte bire en az 1 °C) veya yüksek değerini (en az 27 °C) neden belirtmeden
+"inceleme gerekli" diye bildirir. Aynı 62 gün yeniden çalıştırıldı:
+
+- Sıkı eşleme: giriş sıcaklığı kanalı yok; sonuç değişmedi (62 gün "veri yetersiz").
+- Vekil eşleme, core6 ve mvp12: 44 arızalı günün 1'i "inceleme gerekli" (SZVAV,
+  2017-09-15, ısıtma serpantini vanası %50'de takılı; besleme havası 27 °C'ye ulaştı),
+  18 arızasız günün 0'ı. Eşik yöntemi 0/44.
+- Besleme havasının ilk üçte birden son üçte bire değişimi arızasız günlerde −3,05 ile
+  0,84 °C (ortanca −0,06), arızalı günlerde −5,21 ile 0,81 °C (ortanca −0,27). Kontrolör
+  telafi ettiği için 1 °C artış hiçbir günde görülmedi.
+
 ### Kanal kapsamı (motor 0.9.0)
 
 Aynı 62 gün motor 0.9.0 ile yeniden çalıştırıldı ve her pencere için kanal kapsama

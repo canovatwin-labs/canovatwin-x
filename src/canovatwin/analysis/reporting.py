@@ -16,7 +16,18 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
     if ctx.critique:
         weak = {review.fault_code for review in ctx.critique.reviews if review.verdict == "weak"}
         hypotheses = tuple(hypothesis for hypothesis in hypotheses if hypothesis.fault_code not in weak)
-    if not ctx.quality.usable:
+    if not ctx.quality.usable and ctx.quality.measured_anomalies:
+        status = "needs_review"
+        summary = (
+            "Ölçülen kanallarda anormallik var; kaynak teşhis için gereken kanalları ölçmediğinden "
+            "neden belirlenemedi."
+        )
+        observations = (
+            ctx.quality.measured_anomalies
+            + ctx.quality.issues
+            + (ctx.missing_data.observations if ctx.missing_data else ())
+        )
+    elif not ctx.quality.usable:
         status = "insufficient_data"
         summary = "Veri kalitesi fiziksel arıza teşhisine yeterli değil; belirtilen ölçümler incelenmeli."
         observations = ctx.quality.issues + (ctx.missing_data.observations if ctx.missing_data else ())
@@ -53,12 +64,16 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
             "Hipotezler deterministik adaylardır; doğrulanmış arıza veya olasılık tahmini değildir.",
         )
     if status == "needs_review" and not hypotheses:
+        if ctx.quality.measured_anomalies:
+            limitations += (
+                "Yalnız ölçülen kanallara bakıldı; neden adayı üretilmedi. Bu bir arıza teşhisi değildir.",
+            )
         if any(o.code == "COOLING_CAPACITY_LIMIT" for o in observations):
             limitations += (
                 "Arıza adayı yok; ısınma, BT yükünün soğutma kapasitesine yaklaşmasıyla açıklanabilir. "
                 "Bu bir arıza teşhisi değildir.",
             )
-        else:
+        elif not ctx.quality.measured_anomalies:
             limitations += ("Mevcut kurallar bu belirti için destekli bir kök neden adayı üretemedi.",)
     research = None
     if ctx.request.research is not None:
@@ -98,5 +113,5 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
         limitations=limitations,
         human_review_required=external or status != "clear",
         research=research,
-        next_checks=next_checks(hypotheses, observations),
+        next_checks=next_checks(hypotheses, observations, partial_source=ctx.policy.measured_only_anomaly),
     )

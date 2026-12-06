@@ -2,6 +2,8 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { RecordAnalysis } from '../src/api/types';
+
+type Hypothesis = NonNullable<RecordAnalysis['result']['report']>['hypotheses'][number];
 import { energySummary } from '../src/energy';
 import {
   candidateStanding,
@@ -12,13 +14,20 @@ import {
   groupMatches,
   probabilityText,
   confidenceLevel,
+  fallbackCheck,
+  FAN_CAP_NOTE,
   ReportView,
   ResultBrief,
   TraceView,
+  uploadNote,
   whatHappened,
 } from '../src/Report';
 import { seriesSegments, TemperatureChart } from '../src/Telemetry';
 import { data } from './fixtures';
+import partialFixture from './fixtures/partial.json';
+
+/** Real engine 0.10.0 record: a 4-channel cooling-loss CSV (240 rows, last 180 analysed). */
+const partial = partialFixture as unknown as RecordAnalysis;
 
 /** Secondary sections are folded on screen; open one the way a reader would. */
 async function openFold(title: string) {
@@ -119,7 +128,8 @@ describe('plain-language result brief', () => {
     const brief = screen.getByRole('region', { name: 'Özet' });
     expect(within(brief).getByText('Ne oldu?')).toBeVisible();
     expect(within(brief).getByText('Fan komutu / geri bildirim uyumsuzluğu')).toBeVisible();
-    expect(within(brief).getByText(/Yüksek güven \(simülasyonda eğitildi\)/)).toBeVisible();
+    // Fan mismatch leads with fan loss second: the band stops at "Orta" (buyer round 2, A2).
+    expect(within(brief).getByText(/Orta güven \(simülasyonda eğitildi\)/)).toBeVisible();
     expect(within(brief).getByText(/İkinci aday: Fan performans kaybı/)).toBeVisible();
     expect(
       within(brief)
@@ -140,7 +150,7 @@ describe('plain-language result brief', () => {
     const labels = [...cards[0]!.querySelectorAll('.section-heading .badge')];
     expect(labels.map((item) => item.textContent)).toEqual(['Belirsiz aday']);
     expect(within(cards[0]!).queryByText('Sonuçsuz')).toBeNull();
-    expect(cards[0]!.querySelector('.confidence b')).toHaveTextContent('Yüksek');
+    expect(cards[0]!.querySelector('.confidence b')).toHaveTextContent('Orta');
     expect(within(cards[0]!).getByText(/Model olasılığı %83/)).not.toBeVisible();
     expect(screen.getByText(/Eleştiri sonrası elenen: IT yükü artışı \(Zayıf\)/)).toBeVisible();
   });
@@ -368,10 +378,11 @@ describe('candidate card says each thing once', () => {
       .find((item) => item.closest('.hypotheses') && item.textContent?.includes('1.'))!;
     expect(card.textContent!.match(/> %99/g)).toHaveLength(1);
     expect(within(card).queryByRole('meter')).toBeNull();
-    expect(within(card).getByText('Yüksek')).toBeVisible();
+    expect(within(card).getByText('Orta')).toBeVisible();
     const number = within(card).getByText(/Model olasılığı > %99/);
     expect(number).not.toBeVisible();
     expect(number).toHaveTextContent('kalibre edilmedi');
+    expect(number).toHaveTextContent(FAN_CAP_NOTE);
     await userEvent.click(within(card).getByText('Sayısal değer'));
     expect(number).toBeVisible();
     expect(
@@ -410,7 +421,7 @@ describe('probability text', () => {
     record.result.report!.hypotheses[1]!.supporting_evidence.push(second.evidence_id);
     render(<ResultBrief record={record} />);
     const brief = screen.getByRole('region', { name: 'Özet' });
-    const lead = within(brief).getByText(/Yüksek güven/);
+    const lead = within(brief).getByText(/Orta güven \(simülasyonda/);
     expect(lead.closest('p')!.textContent).not.toMatch(/%/);
     expect(within(brief).getByText(/İkinci aday: Fan performans kaybı/).textContent).toMatch(
       /\(Orta güven\)$/,
@@ -606,5 +617,102 @@ describe('channel coverage section', () => {
   it('is left out when the page did not load it', () => {
     render(<ReportView record={data.record} />);
     expect(screen.queryByText('Kanal kapsamı')).toBeNull();
+  });
+});
+
+/** The reviewed record with its two candidates replaced, the top one at the given probability. */
+function leading(top: string, second: string, probability = 0.9) {
+  const record = reviewed();
+  const [first, next] = record.result.report!.hypotheses as [Hypothesis, Hypothesis];
+  first.fault_code = top as Hypothesis['fault_code'];
+  next.fault_code = second as Hypothesis['fault_code'];
+  record.result.evidence.find((item) => item.metric === 'signature_p_fan_mismatch')!.value =
+    probability;
+  return record;
+}
+
+describe('fan confidence stops at medium (buyer round 2, A2)', () => {
+  it.each([
+    ['fan loss leading, mismatch second', 'FAULT_F01', 'FAULT_F07', 'Orta'],
+    ['mismatch leading, fan loss second', 'FAULT_F07', 'FAULT_F01', 'Orta'],
+    // Engine measurement: 14 of 20 late fan losses under hard conditions came out as
+    // mismatch at high probability with no fan-loss candidate, so mismatch alone is capped too.
+    ['mismatch alone', 'FAULT_F07', 'FAULT_F05', 'Orta'],
+    ['fan loss alone', 'FAULT_F01', 'FAULT_F05', 'Yüksek'],
+    ['another cause', 'FAULT_F05', 'FAULT_F01', 'Yüksek'],
+  ])('%s → %s', (_, top, second, band) => {
+    render(<ResultBrief record={leading(top, second)} />);
+    const brief = screen.getByRole('region', { name: 'Özet' });
+    expect(within(brief).getByText(new RegExp(`${band} güven \\(simülasyonda`))).toBeVisible();
+    const note = within(brief).queryByText(new RegExp(FAN_CAP_NOTE.slice(0, 40)));
+    expect(note !== null).toBe(band === 'Orta');
+  });
+  it('leaves a medium or low probability where it was', () => {
+    render(<ResultBrief record={leading('FAULT_F07', 'FAULT_F01', 0.6)} />);
+    const brief = screen.getByRole('region', { name: 'Özet' });
+    expect(within(brief).getByText(/Orta güven/)).toBeVisible();
+    expect(within(brief).queryByText(new RegExp(FAN_CAP_NOTE.slice(0, 40)))).toBeNull();
+    expect(confidenceLevel(0.3, true)).toBe('Düşük');
+  });
+});
+
+describe('a partial CSV with an anomaly on its own channels (engine 0.10.0, A1)', () => {
+  it('says what the measured channels show and that no cause could be named', () => {
+    expect(partial.engine_version).toBe('0.10.0');
+    render(<ResultBrief record={partial} />);
+    const brief = screen.getByRole('region', { name: 'Özet' });
+    expect(
+      within(brief).getByText(
+        'Giriş sıcaklığı 3 dakikalık pencerede ortalama 2 °C yükseldi (ilk üçte birden son ' +
+          'üçte bire). Ölçülmeyen kanallar yüzünden neden belirlenemedi.',
+      ),
+    ).toBeVisible();
+    expect(
+      within(brief).getByText(
+        'Neden belirlenemedi: kaynak teşhis için gereken kanalları ölçmüyor.',
+      ),
+    ).toBeVisible();
+    const checks = within(brief)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+    expect(checks).toEqual(partial.result.report!.next_checks);
+    expect(checks[0]).toMatch(/^Sıcaklığı yerinde doğrulayın/);
+    expect(within(brief).queryByText('Aday nedenlerin kanıtlarını inceleyin.')).toBeNull();
+  });
+  it('never asks to review candidates that do not exist', () => {
+    const report = structuredClone(partial.result.report!);
+    report.next_checks = [];
+    expect(fallbackCheck(report)).toBe(
+      'Gözlemleri yerinde doğrulayın; kanıtları aşağıda inceleyin.',
+    );
+    expect(fallbackCheck({ ...report, status: 'insufficient_data' })).toBe(
+      'Gözlemlerde belirtilen veri sorunlarını giderip analizi yeniden çalıştırın.',
+    );
+    expect(fallbackCheck({ ...report, status: 'clear' })).toBe('Rutin izlemeye devam edin.');
+    expect(fallbackCheck(data.record.result.report!)).toBe(
+      'Aday nedenlerin kanıtlarını inceleyin.',
+    );
+  });
+});
+
+describe('uploaded file notice (A6)', () => {
+  it('says in the summary that only the last rows of the file were analysed', () => {
+    render(<ResultBrief record={partial} />);
+    expect(
+      screen.getByText(
+        'Kaynak dosya: unite-3-ocak.csv. Dosyadaki 240 satırdan yalnız son 180 satır incelendi; ' +
+          'önceki satırlar teşhise girmedi.',
+      ),
+    ).toHaveClass('notice', 'warn');
+  });
+  it('says the whole file was read when it was, and is absent for other sources', () => {
+    expect(uploadNote({ ...partial.upload!, total_rows: 180 })).toBe(
+      'Kaynak dosya: unite-3-ocak.csv. Dosyadaki 180 satırın tamamı incelendi.',
+    );
+    expect(uploadNote({ ...partial.upload!, total_rows: 100000, analyzed_rows: 600 })).toMatch(
+      /Dosyadaki 100\.000 satırdan yalnız son 600 satır/,
+    );
+    render(<ResultBrief record={data.record} />);
+    expect(screen.queryByText(/Kaynak dosya:/)).toBeNull();
   });
 });

@@ -28,6 +28,27 @@ class Channel(Contract):
     unit: str = Field(min_length=1, max_length=16)
 
 
+class UploadMetadata(Contract):
+    """What a panel upload was: the analysis keeps only its window, the record keeps this.
+
+    Saved with the run so the incident list can name the file and the report can say how
+    much of it was analysed. The file name is the browser's, never a path on this machine.
+    """
+
+    file_name: str | None = Field(default=None, pattern=r"^[^\x00-\x1f\x7f/\\]{1,200}$")
+    total_rows: int = Field(ge=3, le=100_000)
+    analyzed_rows: int = Field(ge=3, le=600)
+    delimiter: Literal[",", ";"] = ","
+    decimal: Literal[".", ","] = "."
+    timezone: str | None = Field(default=None, max_length=64)
+
+    @model_validator(mode="after")
+    def coherent(self):
+        if self.analyzed_rows > self.total_rows:
+            raise ValueError("Cannot analyse more rows than the file holds")
+        return self
+
+
 class IntakeError(ValueError):
     """A rejected CSV. ``str()`` is the English text; ``turkish`` is shown in the panel."""
 

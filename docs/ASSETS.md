@@ -24,7 +24,7 @@ Mevcut anahtarları değiştirmeden yalnızca `assets` alanı eklenebilir:
 }
 ```
 
-### Tesis başına analiz ayarları (motor 0.9.0)
+### Tesis başına analiz ayarları (motor 0.9.0) ve saat dilimi
 
 Her tanım isteğe bağlı bir `analysis` bloğu taşıyabilir. Verilen değer o ekipmanın
 analizlerinde motor varsayılanının yerine geçer; verilmeyen değer varsayılanda kalır.
@@ -41,8 +41,14 @@ Blok yoksa analiz önceki sürümle birebir aynıdır.
 | `capacity_use_ratio` | 0,7 | BT yükü / kapasite oranı; bunun üstünde "kapasite sınırda" notu |
 
 ```json
-{"asset_id":"site-crac-03","name":"CRAC 3","location":"Salon B","analysis":{"nominal_cooling_kw":40,"temperature_resolution_c":0.5,"high_inlet_c":25}}
+{"asset_id":"site-crac-03","name":"CRAC 3","location":"Salon B","timezone":"Europe/Istanbul","analysis":{"nominal_cooling_kw":40,"temperature_resolution_c":0.5,"high_inlet_c":25}}
 ```
+
+İsteğe bağlı `timezone` (IANA adı, ör. `Europe/Istanbul` veya `UTC`) panelde CSV
+yüklerken ofseti olmayan zaman damgaları için önceden seçilen saat dilimidir;
+tanınmayan ad başlangıçta reddedilir. Verilmezse panel Europe/Istanbul'u önerir.
+Panel bu ayarları ekipman kartında, ekipman sayfasında ve yeni analiz sayfasında, her
+değerin tesis ayarı mı motor varsayılanı mı olduğunu belirterek gösterir.
 
 Kullanılan politika her kayıtta saklanır; replay ayarlar sonradan değişse de kayıttaki
 politikayı kullanır. Sentetik ikiz 10 kW'lık tek bölgedir: sentetik bir ünitede

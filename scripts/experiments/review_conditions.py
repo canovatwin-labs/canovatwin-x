@@ -2,10 +2,11 @@
 
 Prints the numbers quoted in docs/THESIS_CONCLUSION.md: frozen temperature sensors,
 coarse sensor resolution, normal operation near cooling capacity, fan loss under hard
-conditions, and small inlet sensor offsets. Synthetic data only; nothing here is a
-field result.
+conditions, small inlet sensor offsets, a four-channel site export (engine 0.10.0) and the
+panel's fan confidence band. Synthetic data only; nothing here is a field result.
 
-    .venv/bin/python scripts/experiments/review_conditions.py [frozen|resolution|mixed|capacity|fan|bias ...]
+    .venv/bin/python scripts/experiments/review_conditions.py \
+        [frozen|resolution|mixed|capacity|fan|bias|partial|fanband ...]
 """
 
 import sys
@@ -16,6 +17,8 @@ from statistics import fmean
 
 from canovatwin.analysis.quality import unchanged_metrics, unchanged_s
 from canovatwin.contracts import AnalysisRequest, ResearchInputs, TelemetryWindow
+from canovatwin.dataset_intake.models import Channel
+from canovatwin.dataset_intake.upload import intake_limits, upload_window
 from canovatwin.knowledge import demo_documents
 from canovatwin.operating import (
     ExperimentVariation,
@@ -24,7 +27,7 @@ from canovatwin.operating import (
     generate_experiment_case,
     generate_operating_case,
 )
-from canovatwin.policy import Policy
+from canovatwin.policy import Policy, default_policy
 from canovatwin.supervisor import Supervisor
 from canovatwin.telemetry import Scenario, generate_case
 from canovatwin.version import ENGINE_VERSION
@@ -35,9 +38,9 @@ HARSH = OperatingConditions(workload="batch", baseline_load_kw=7.5, ambient_c=39
 PAIRS = (("inlet_c", "reference_inlet_c"), ("reference_inlet_c", "inlet_c"))
 
 
-def case(scenario, seed, conditions=None, variation=None):
+def case(scenario, seed, conditions=None, variation=None, count=360):
     metadata = GenerationMetadata(
-        scenario=scenario, count=360, seed=seed, start=START, conditions=conditions or OperatingConditions()
+        scenario=scenario, count=count, seed=seed, start=START, conditions=conditions or OperatingConditions()
     )
     return generate_experiment_case(metadata, variation) if variation else generate_operating_case(metadata)
 
@@ -253,6 +256,113 @@ def bias():
         print(f"+{offset} C, seeds 0-19: {dict(statuses)}; top {dict(top)}")
 
 
+# The four channels a typical site export carries, read through the panel's CSV path.
+SITE_EXPORT = {"inlet_c": "degC", "return_c": "degC", "supply_c": "degC", "it_load_kw": "kW"}
+
+
+def site_export(window):
+    """Analyse the window as a CSV with only SITE_EXPORT, the way the CSV route does."""
+    lines = ["zaman," + ",".join(SITE_EXPORT)]
+    lines += [
+        s.timestamp.isoformat()
+        + ","
+        + ",".join("" if getattr(s, c) is None else repr(getattr(s, c)) for c in SITE_EXPORT)
+        for s in window.samples
+    ]
+    upload = upload_window(
+        ("\n".join(lines) + "\n").encode(),
+        timestamp_column="zaman",
+        channels={name: Channel(column=name, unit=unit) for name, unit in SITE_EXPORT.items()},
+        asset_id=window.asset_id,
+    )
+    request = AnalysisRequest(window=upload, as_of=upload.samples[-1].timestamp)
+    policy = Policy.model_validate(default_policy(request).model_dump() | intake_limits(1.0, upload))
+    return Supervisor(policy).run(request).report
+
+
+def partial():
+    print("## Four-channel site export: inlet, return, supply, IT load (seeds 0-19)")
+    for label, conditions in (("default", None), ("hard", HARSH)):
+        for count in (360, 600):
+            for scenario in Scenario:
+                statuses, notes, full, both = Counter(), Counter(), Counter(), 0
+                for seed in range(20):
+                    c = case(scenario, seed, conditions, count=count)
+                    r = site_export(c.window)
+                    statuses[r.status] += 1
+                    codes = {o.code for o in r.observations}
+                    notes.update(
+                        code
+                        for code in codes
+                        if code.startswith("MEASURED_") or code == "COOLING_CAPACITY_LIMIT"
+                    )
+                    if scenario is Scenario.NORMAL:
+                        # The same window with all 11 channels: does a site export flag what it would not?
+                        status = report(c.window, c.observation_time).status
+                        full[status] += 1
+                        both += status == r.status == "needs_review"
+                extra = (
+                    f"; all 11 channels {dict(full)}, both 'needs_review' {both}"
+                    if scenario is Scenario.NORMAL
+                    else ""
+                )
+                print(
+                    f"{label}, {count} rows, {scenario.value}: {dict(statuses)}; notes {dict(notes)}{extra}"
+                )
+
+
+def probability(run, hypothesis):
+    evidence = {e.evidence_id: e for e in run.evidence}
+    values = [
+        evidence[i].value
+        for i in hypothesis.supporting_evidence
+        if evidence[i].metric.startswith("signature_p_")
+    ]
+    return max(values) if values else None
+
+
+def band(p, capped):
+    """web/src/Report.tsx confidenceLevel."""
+    if p is None:
+        return "-"
+    return ("Orta" if capped else "Yüksek") if p >= 0.8 else "Orta" if p >= 0.5 else "Düşük"
+
+
+def fanband():
+    print("## Top candidate band before and after the panel's fan cap (seeds 0-19)")
+    late = ExperimentVariation(onset_fraction=0.8)
+    rows = (
+        ("hard", {"conditions": HARSH}),
+        ("onset 80%", {"variation": late}),
+        ("hard + onset 80%", {"conditions": HARSH, "variation": late}),
+    )
+    for scenario in (Scenario.FAN_LOSS, Scenario.FAN_MISMATCH):
+        for label, options in rows:
+            before, after = Counter(), Counter()
+            for seed in range(20):
+                c = case(scenario, seed, **options)
+                run = Supervisor().run(
+                    AnalysisRequest(
+                        window=c.window,
+                        as_of=c.observation_time,
+                        research=ResearchInputs(documents=DOCUMENTS),
+                    )
+                )
+                hypotheses = run.report.hypotheses
+                if not hypotheses:
+                    before["-"] += 1
+                    after["-"] += 1
+                    continue
+                top = hypotheses[0].fault_code.value
+                lead = {h.fault_code.value for h in hypotheses[:2]}
+                # web/src/Report.tsx fanConfidenceCapped
+                capped = top == "FAULT_F07" or (top == "FAULT_F01" and {"FAULT_F01", "FAULT_F07"} <= lead)
+                p = probability(run, hypotheses[0])
+                before[(top, band(p, False))] += 1
+                after[(top, band(p, capped))] += 1
+            print(f"{scenario.value}, {label}: before {dict(before)}; after {dict(after)}")
+
+
 SECTIONS = {
     "frozen": frozen,
     "resolution": resolution,
@@ -260,6 +370,8 @@ SECTIONS = {
     "capacity": capacity,
     "fan": fan,
     "bias": bias,
+    "partial": partial,
+    "fanband": fanband,
 }
 
 if __name__ == "__main__":

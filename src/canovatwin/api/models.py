@@ -13,9 +13,10 @@ from ..persistence.models import IncidentStatus, Outcome, Reason
 from ..policy import Policy
 from ..stream_experiment import Delivery
 from ..telemetry import Scenario
+from ..timezones import TIMEZONE_PATTERN
 
 API_VERSION = "1.0"
-APPLICATION_VERSION = "0.23.1"
+APPLICATION_VERSION = "0.24.0"
 
 
 class AnalyzeBody(Contract):
@@ -87,6 +88,18 @@ class CSVBody(Contract):
     channels: dict[MeasurementChannel, Channel] = Field(min_length=1, max_length=11)
     expected_interval_s: float = Field(default=1.0, gt=0, le=3600)
     count: int = Field(default=MAX_WINDOW_ROWS, ge=MIN_ROWS, le=MAX_WINDOW_ROWS)
+    # Turkish site exports: semicolon columns with a decimal comma, and wall-clock times
+    # without an offset read in the site's zone. Defaults keep the original format.
+    delimiter: Literal[",", ";"] = ","
+    decimal: Literal[".", ","] = "."
+    timezone: str | None = Field(default=None, pattern=TIMEZONE_PATTERN, max_length=64)
+    file_name: str | None = Field(default=None, min_length=1, max_length=200)
+
+    @model_validator(mode="after")
+    def separators_differ(self):
+        if self.delimiter == self.decimal:
+            raise ValueError("A decimal comma needs semicolon-separated columns")
+        return self
 
 
 class ReplayBody(Contract):
