@@ -82,7 +82,8 @@ def test_partial_cooling_loss_reports_the_rise_without_a_cause():
 
 
 def test_partial_normal_window_stays_insufficient_with_a_completion_check():
-    report = run(partial(case(Scenario.NORMAL).window)).report
+    """Engine 0.10.0's rules; engine 0.11.0 adds PARTIAL_CLEAR (test_engine_0110_rules)."""
+    report = run(partial(case(Scenario.NORMAL).window), Policy(partial_clear=False)).report
     assert report.status == "insufficient_data"
     assert codes(report) == ["QUALITY_UNMEASURED_CHANNELS"]
     assert report.next_checks == (UNMEASURED_CHANNELS_CHECK,)

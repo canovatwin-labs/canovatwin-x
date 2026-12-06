@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.25.0 — Alıcı turu 3: inceleme kuyruğu, kısmi kapsamda belirti yok, saha ekipmanı (motor 0.11.0)
+
+Her madde önce eski davranışla yeniden üretildi. Sınıflandırıcı yeniden eğitilmedi. Kod
+bu turdan sonra donduruldu; kalan öneriler [THESIS_CONCLUSION.md](docs/THESIS_CONCLUSION.md)
+bölüm 6, 7 ve 8'de sınır, gelecek çalışma ve ürünleşme maddesi olarak yazıldı.
+
+- **İnceleme kuyruğu (A1).** Belirti bulunmayan sonuç (arıza bulunmadı ya da kısmi
+  kapsamda belirti yok) yine olay olarak kaydedilir ama kapalı açılır; denetim izi bunu
+  "otomatik kapatıldı" diye yazar. İnceleme gerekli, veri yetersiz ve tamamlanmayan
+  analizler açık açılır. Sonraki analizler ve yeniden oynatma durumu değiştirmez; bu
+  sürümden önce açılmış olaylar kendiliğinden kapanmaz. `GET /api/v1/incidents?pending=true`
+  yalnız açık ve incelenen olayları listeler; panelin olay listesi bununla açılır. Olay
+  özeti `auto_closed` ve `latest_observation_codes` taşır. Teknisyen geri bildiriminde
+  otomatik kapananlar `auto_closed` olarak ayrı sayılır; `closed` artık yalnız bir kişinin
+  kapattıklarıdır. Demoda kuyrukta 5 değil 3 olay kalır.
+- **Motor 0.11.0 — kısmi kapsamda belirti yok (A2).** 11 kanalın hepsi olmayan bir
+  kaynakta ölçülen kanallarda anormallik yoksa rapor "veri yetersiz" kalır ama
+  `PARTIAL_CLEAR` gözlemini taşır: "Ölçülen kanallarda belirti yok", giriş sıcaklığının
+  değişimi, en yüksek değeri ve eşikler. Panel bunu sarı "Veri yetersiz" yerine gri
+  "Belirti yok (kısmi kapsam)" gösterir ve otomatik kapatır. Rapor sınırı her seferinde
+  yazar: belirti olmaması ölçülmeyen taraftaki arızayı dışlamaz, küçük arızalar eşiğe
+  ulaşmayabilir. Bedeli ölçüldü: dört kanallı dosyada haberleşme kaybı ve kontrol
+  salınımı 20/20, şiddeti 0,4 ve altındaki soğutma kaybı 20/20, 0,5'te 5/20 bu sonucu
+  alır (11 kanalda hepsi 20/20 "inceleme gerekli"); LBNL vekil eşlemede 44 arızalı günün
+  35'i ve 18 arızasız günün 18'i. 22 vakalık değerlendirmenin 66 satırı, diğer inceleme
+  ölçümleri ve LBNL skorları 0.10.0 ile aynı. Motor 0.10.0 ve öncesinin kayıtları kural
+  kapalı birebir yeniden oynatılır (dört kanallı normal bir gerçek 0.10.0 kaydıyla test
+  edildi).
+- **Ölçülen yükle açıklama (A3).** Eksik kanallı dosyada IT yükü ölçülüyorsa "Ne oldu?"
+  ısınmayı yükle ilişkilendirir: yük pencere içinde arttıysa "artış yük artışıyla
+  uyumlu", kapasiteye yakınsa yük oranı; başka bir nedenin dışlanamadığını da yazar. Olası
+  neden "Yük artışıyla uyumlu · arıza adayı değil" olur. Yalnız panel ifadesi; rapor
+  durumu değişmedi.
+- **Liste raporla aynı dili konuşur (A4).** Eksik kanallı dosyada olay listesi ve
+  operasyon merkezi "Destekli aday yok" yerine "Neden belirlenemedi (kısmi kapsam)",
+  "Yük artışıyla uyumlu" ya da "Belirti yok (kısmi kapsam)" yazar.
+- **Saha ekipmanı (A5).** Varsayılan katalogda modeli olmayan "Saha verisi (yüklenen)"
+  (`site-upload-01`, `source: "site"`) var. CSV yüklemesinin varsayılan hedefi odur ve
+  tanımsız ekipmana yükleme reddedilir; sentetik senaryo ve akış deneyi saha ekipmanına
+  kaydedilmez. Yeni analiz sayfasında yükleme ve senaryo ayrı ekipman seçer.
+- **Tez.** Bölüm 3'e kısmi kapsamda belirti yok, kuyruk ve eksik kanalda küçük arıza
+  ölçümü (B6); bölüm 4'e LBNL 0.11.0; bölüm 5 ve 6'ya sınırlar (simülasyonla eğitim, LBNL
+  11 kanalın 3–5'i ve 10 sınıfın 2'si, fan "Orta" sınırı, 0,5 °C sapma, iki sensörlü
+  donma, kalibre edilmemiş olasılıklar); bölüm 7'ye panelden ekipman ve ayar, bütün
+  dosyanın zaman çizelgesiyle taranması, tek adımda "Kapat ve geri bildirim ver"; bölüm
+  8'e kurumsal giriş ve roller, haftalık rapor ve sağlık puanı, "3 ayda 40 uyarı, 28'i
+  doğru" biçiminde doğruluk raporu ve alıcının pilot ölçütleri (ölçülmedi).
+- **LBNL betiği.** `report.json` yöntem başına `observation_days`, `days.csv` her gün
+  için `observations` sütunu taşır.
+
 ## 0.24.0 — Alıcı turu 2: eksik kanalda anormallik, fan güven sınırı, Türkçe CSV (motor 0.10.0)
 
 Her madde önce eski davranışla yeniden üretildi. Sınıflandırıcı yeniden eğitilmedi.

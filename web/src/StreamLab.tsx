@@ -129,6 +129,7 @@ export function StreamLab({ session, initialAsset }: { session: Session; initial
               onSelect={selectAsset}
               onReady={setAssetReady}
               disabled={!writer || busy}
+              source="synthetic"
             />
             <fieldset disabled={busy || !writer || !assetReady}>
               <label htmlFor="stream-scenario">Fiziksel senaryo</label>

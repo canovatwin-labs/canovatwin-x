@@ -41,28 +41,32 @@ mv .local/demo .local/demo-eski   # yalnızca daha önce demo çalıştırdıysa
 
 İlk açılan ekran budur; yalnızca iki blok vardır. Gösterin:
 
-- **Ekipman filosu:** "2 ekipman · 5 kayıtlı analiz". `synthetic-unit-01` ve
-  `synthetic-unit-02` sanal ünitelerdir; ikisinin de kaydı vardır.
-- **Son olaylar:** "Son 5 olay · 5 açık veya inceleniyor · 0 kapalı". Her satırda olası
+- **Ekipman filosu:** "3 ekipman · 5 kayıtlı analiz". `synthetic-unit-01` ve
+  `synthetic-unit-02` sanal ünitelerdir; ikisinin de kaydı vardır. "Saha verisi
+  (yüklenen)" panelden yüklenen dosyaların ekipmanıdır; demoda kaydı yoktur.
+- **Son olaylar:** "Son 5 olay · 3 açık veya inceleniyor · 2 kapalı". Her satırda olası
   neden yazar: Fan performans kaybı, Soğutma kaybı, Eksik sensör verisi, Arıza bulunmadı
-  (iki kez). Söyleyin: "Bunlar sentetik pilot kayıtlarıdır; gerçek tesise bağlı değil."
+  (iki kez). "Arıza bulunmadı" olayları otomatik kapanmıştır. Söyleyin: "Bunlar sentetik
+  pilot kayıtlarıdır; gerçek tesise bağlı değil."
 
-**Olay incelemeleri** sayfası doğrudan inceleme kuyruğuyla açılır; aynı bilgi "Olası
-neden" sütunundadır. Kuyruğun altındaki **Teknisyen geri bildirimi** kartında demoda
-bütün sayılar 0'dır, çünkü kapatılmış olay yoktur. Söyleyin: "Teknisyen olayı kapatırken
+**Olay incelemeleri** sayfası doğrudan inceleme kuyruğuyla açılır ve yalnız inceleme
+bekleyen 3 olayı gösterir; aynı bilgi "Olası neden" sütunundadır. Belirti bulunmayan iki
+sonuç otomatik kapandı; "Tüm durumlar" seçilince "Otomatik · incelenecek bulgu yok"
+notuyla görünürler. Kuyruğun altındaki **Teknisyen geri bildirimi** kartında "Otomatik
+kapanan" 2, diğer sayılar 0'dır, çünkü bir kişinin kapattığı olay yoktur. Söyleyin: "Teknisyen olayı kapatırken
 doğru teşhis, yanlış alarm, başka neden veya bilinmiyor seçer; burada sayılır, analizi
 değiştirmez." **Ajan kataloğu** sol menünün en altında, "TEKNİK" başlığı altındadır.
 
 ### 0:30 – 1:00 · Yeni analiz
 
-Sol menüden **Yeni analiz**'e tıklayın. Sayfanın üstünde seçili ekipman ve analiz
-ayarları, altında **CSV dosyasından analiz** kartı vardır; sınırlar kartta yazar. Demoda
-kullanmayın, yalnız gösterin. **Sentetik senaryo** kartına kaydırın. Form zaten bu
+Sol menüden **Yeni analiz**'e tıklayın. Sayfanın üstünde dosyaların kaydedileceği saha
+ekipmanı ("Saha verisi (yüklenen)") ve analiz ayarları, altında **CSV dosyasından analiz**
+kartı vardır; sınırlar kartta yazar. Demoda kullanmayın, yalnız gösterin. **Sentetik senaryo** kartına kaydırın. Form zaten bu
 senaryoya ayarlıdır; hiçbir alanı değiştirmeyin:
 
 | Alan | Değer |
 |---|---|
-| Ekipman | `synthetic-unit-01` |
+| Sentetik ünite | `synthetic-unit-01` |
 | Simülasyon modeli | Dinamik işletim · Gecikme ve değişken yük |
 | Senaryo | Fan performans kaybı |
 | Uzman profili | mvp12 · 12 uygulanmış uzman |

@@ -134,7 +134,7 @@ def test_new_policy_fields_leave_incident_identity_unchanged(request_factory):
 def test_engine_061_records_replay_exactly(tmp_path, name, status_now, code_now):
     raw = (FIXTURES / f"engine_061_{name}_record.json").read_text()
     original = RecordedAnalysis.model_validate_json(raw)
-    assert original.engine_version == "0.6.1" and ENGINE_VERSION == "0.10.0"
+    assert original.engine_version == "0.6.1" and ENGINE_VERSION == "0.11.0"
     with SQLiteRepository(tmp_path / "history.sqlite3", create=True) as repo:
         repo.save(original)
         service = HistoryService(repo)

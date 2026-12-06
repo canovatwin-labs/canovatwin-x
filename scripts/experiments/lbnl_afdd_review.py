@@ -350,6 +350,8 @@ def main(argv: list[str] | None = None) -> int:
                 "by_file": {name: score([r for r in subset if r["file"] == name]) for name in FILES},
                 "candidates": dict(Counter(c for r in subset for c in r["candidates"])),
                 "quality_issues": dict(Counter(q for r in subset for q in r.get("quality_issues", []))),
+                # Days per report observation code, e.g. PARTIAL_CLEAR (engine 0.11.0).
+                "observation_days": dict(Counter(o for r in subset for o in set(r.get("observations", [])))),
             }
     args.output_dir.mkdir(parents=True)
     report = {
@@ -366,11 +368,28 @@ def main(argv: list[str] | None = None) -> int:
     }
     (args.output_dir / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False))
     with (args.output_dir / "days.csv").open("w", newline="") as stream:
-        fields = ["file", "day", "label", "fault", "family", "mapping", "method", "status", "candidates"]
+        fields = [
+            "file",
+            "day",
+            "label",
+            "fault",
+            "family",
+            "mapping",
+            "method",
+            "status",
+            "candidates",
+            "observations",
+        ]
         writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
         for row in scored:
-            writer.writerow({**row, "candidates": " ".join(row["candidates"])})
+            writer.writerow(
+                {
+                    **row,
+                    "candidates": " ".join(row["candidates"]),
+                    "observations": " ".join(row.get("observations", [])),
+                }
+            )
     print(json.dumps({k: v["all"] for k, v in summary.items()}, indent=1))
     for key, entry in coverage.items():
         print(f"\n## {key} ({entry['days']} gün, farklı kapsamlı gün {entry['days_with_other_coverage']})")

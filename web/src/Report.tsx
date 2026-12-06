@@ -11,6 +11,7 @@ import {
   number,
   observationClauses,
   observationTitle,
+  reportState,
   whatIfName,
 } from './labels';
 import { TelemetryChart, type ChartMarker } from './Telemetry';
@@ -92,15 +93,38 @@ export function chartMarkers(record: RecordAnalysis): ChartMarker[] {
 
 /** One plain Turkish sentence for "Ne oldu?", not a list of labels. */
 const NO_CAUSE = ' Ölçülmeyen kanallar yüzünden neden belirlenemedi.';
+const NOT_EXCLUDED = ' Ölçülmeyen kanallar yüzünden başka bir neden dışlanamadı.';
+const LOAD_MAYBE = '; ısınma yük artışından da kaynaklanabilir.';
+
+/** The load share of capacity the engine's capacity note quotes, e.g. "%72". */
+function capacityShare(message: string) {
+  return /%\d+/.exec(message)?.[0];
+}
 
 export function whatHappened(record: RecordAnalysis) {
   const report = record.result.report!;
   if (report.status === 'clear') return 'Bu zaman penceresinde anormallik bulunmadı.';
+  // Engine 0.11.0: a partial source checked on its own channels, nothing found.
+  const calm = report.observations.find((item) => item.code === 'PARTIAL_CLEAR');
+  if (calm && report.status === 'insufficient_data') return calm.message;
   // Engine 0.10.0: a partial source's own channels changed; the engine's sentences carry
-  // the numbers, and say once that no cause could be named.
+  // the numbers. Measured load says what the rise fits (buyer round 3, A3); otherwise the
+  // sentence says once that no cause could be named.
   const measured = report.observations.filter((item) => item.code.startsWith('MEASURED_'));
-  if (measured.length)
-    return measured.map((item) => item.message.replace(NO_CAUSE, '')).join(' ') + NO_CAUSE;
+  if (measured.length) {
+    const capacity = report.observations.find((item) => item.code === 'COOLING_CAPACITY_LIMIT');
+    const load = measured.some((item) => item.code === 'MEASURED_LOAD_INCREASE');
+    const sentences = measured.map((item) =>
+      item.message.replace(NO_CAUSE, '').replace(LOAD_MAYBE, '; artış yük artışıyla uyumlu.'),
+    );
+    if (capacity) {
+      const share = capacityShare(capacity.message);
+      sentences.push(
+        `Isınma, BT yükünün soğutma kapasitesine yaklaşmasıyla uyumlu${share ? ` (son bölümde ${share})` : ''}.`,
+      );
+    }
+    return sentences.join(' ') + (capacity || load ? NOT_EXCLUDED : NO_CAUSE);
+  }
   const clauses = [
     ...new Set(
       report.observations.map(
@@ -301,18 +325,19 @@ export function ResultBrief({
   const checks = (report.next_checks ?? []).filter((check) => !fanPair || check !== FAN_PAIR_TEST);
   const capacity = report.observations.find((item) => item.code === 'COOLING_CAPACITY_LIMIT');
   const measuredOnly = report.observations.some((item) => item.code.startsWith('MEASURED_'));
+  const load = report.observations.find((item) => item.code === 'MEASURED_LOAD_INCREASE');
+  const state = reportState(
+    report.status,
+    report.observations.map((item) => item.code),
+  );
   const section = useRef<HTMLElement>(null);
   usePrintOpen(section);
   return (
-    <section
-      ref={section}
-      className={`result-brief ${report.status}`}
-      aria-labelledby="brief-title"
-    >
+    <section ref={section} className={`result-brief ${state}`} aria-labelledby="brief-title">
       <div className="section-heading">
         <h2 id="brief-title">Özet</h2>
         <div className="actions">
-          <Badge value={report.status} />
+          <Badge value={state} />
           <button className="secondary no-print" type="button" onClick={onPrint}>
             PDF olarak kaydet
           </button>
@@ -373,6 +398,27 @@ export function ResultBrief({
                   Kaynak teşhis için gereken kanalları ölçmediğinden başka bir neden dışlanamadı.
                 </small>
               )}
+            </>
+          ) : report.status === 'needs_review' && load ? (
+            <>
+              <p>
+                <strong>{likelyCause(report.status, null, false, [load.code])}</strong> · arıza
+                adayı değil
+              </p>
+              <small>{load.message.replace(LOAD_MAYBE, '.')}</small>
+              <small>
+                Kaynak teşhis için gereken kanalları ölçmediğinden başka bir neden dışlanamadı.
+              </small>
+            </>
+          ) : state === 'partial_clear' ? (
+            <>
+              <p>
+                <strong>Arıza belirtisi yok</strong> · yalnız ölçülen kanallara bakıldı
+              </p>
+              <small>
+                Ölçülmeyen taraftaki bir arıza dışlanamaz; küçük arızalar ölçülen kanallarda eşiğe
+                ulaşmayabilir.
+              </small>
             </>
           ) : (
             <p>

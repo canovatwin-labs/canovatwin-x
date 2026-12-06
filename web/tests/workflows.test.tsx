@@ -228,8 +228,10 @@ describe('operator workflows', () => {
     const user = userEvent.setup();
     render(<IncidentList api={current.api} />);
     await screen.findByText('Sayfa 1 · Bu sayfada 10 kayıt');
+    // The queue opens on incidents that wait for review (buyer round 3, A1).
+    expect(list).toHaveBeenCalledWith('pending', 0);
     await user.click(screen.getByRole('button', { name: 'Sonraki' }));
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith('', 10));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith('pending', 10));
     await user.selectOptions(screen.getByLabelText('Durum filtresi'), 'closed');
     await waitFor(() => expect(list).toHaveBeenLastCalledWith('closed', 0));
     expect(screen.getByText('Sayfa 1 · Bu sayfada 10 kayıt')).toBeVisible();

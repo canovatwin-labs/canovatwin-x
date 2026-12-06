@@ -796,6 +796,9 @@ details.report-fold > summary h3 {
 .result-brief.clear {
   border-left-color: #45d5aa;
 }
+.result-brief.partial_clear {
+  border-left-color: #6aaaf9;
+}
 .result-brief h2 {
   margin: 0;
 }

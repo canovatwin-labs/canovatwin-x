@@ -13,7 +13,11 @@ from canovatwin.stream_experiment import StreamExperiment
 def test_configured_catalog_is_read_only_and_empty_assets_are_visible(api, reader):
     assert api.get("/api/v1/assets").status_code == 401
     page = api.get("/api/v1/assets", headers=reader).json()
-    assert [a["asset_id"] for a in page["items"]] == ["synthetic-unit-01", "synthetic-unit-02"]
+    assert [a["asset_id"] for a in page["items"]] == [
+        "site-upload-01",
+        "synthetic-unit-01",
+        "synthetic-unit-02",
+    ]
     assert all(a["run_count"] == 0 and a["latest_run_id"] is None for a in page["items"])
     detail = api.get("/api/v1/assets/detail", headers=reader, params={"asset_id": "synthetic-unit-02"}).json()
     assert len(detail["channels"]) == 11
@@ -80,7 +84,7 @@ def test_legacy_observed_asset_and_sql_characters_are_not_lost_or_interpreted(ap
     assert detail.status_code == 200
     assert detail.json()["asset"]["definition"] is None
     configured = api.get("/api/v1/assets", headers=reader, params={"configured_only": True}).json()
-    assert len(configured["items"]) == 2
+    assert len(configured["items"]) == 3
     page = api.get("/api/v1/incidents", headers=reader, params={"asset_id": identifier}).json()
     assert len(page["items"]) == 1 and page["items"][0]["asset_id"] == identifier
     assert (
@@ -124,9 +128,9 @@ def test_retired_configuration_keeps_history_visible_after_restart(api, api_sett
 def test_catalog_pagination_and_per_asset_operating_defaults(api, writer):
     pages = [
         api.get("/api/v1/assets", headers=writer, params={"limit": 1, "offset": offset}).json()["items"]
-        for offset in (0, 1, 2)
+        for offset in (0, 1, 2, 3)
     ]
-    assert [len(page) for page in pages] == [1, 1, 0]
+    assert [len(page) for page in pages] == [1, 1, 1, 0]
     record = api.post(
         "/api/v1/analyses/stream",
         headers=writer,
@@ -135,3 +139,38 @@ def test_catalog_pagination_and_per_asset_operating_defaults(api, writer):
     conditions = record["stream_experiment"]["recipe"]["generation"]["conditions"]
     assert conditions["baseline_load_kw"] == 6 and conditions["workload"] == "batch"
     assert conditions["ambient_c"] == 32
+
+
+def test_uploads_have_their_own_site_asset_and_scenarios_stay_synthetic(api, reader, writer):
+    """Buyer round 3, A5: site files no longer land on the synthetic pilot unit."""
+    site = api.get("/api/v1/assets/detail", headers=reader, params={"asset_id": "site-upload-01"}).json()
+    definition = site["asset"]["definition"]
+    assert definition["name"] == "Saha verisi (yüklenen)"
+    assert definition["source"] == "site" and definition["model"] is None
+    for route in ("scenario", "stream"):
+        refused = api.post(f"/api/v1/analyses/{route}", headers=writer, json={"asset_id": "site-upload-01"})
+        assert refused.status_code == 422
+        assert refused.json()["error"]["message"] == "Synthetic experiments require a synthetic asset"
+    synthetic = api.post("/api/v1/analyses/scenario", headers=writer, json={}).json()
+    request = synthetic["request"]
+    request["window"]["asset_id"] = "site-upload-01"
+    refused = api.post("/api/v1/analyses", headers=writer, json={"request": request})
+    assert refused.status_code == 422
+    assert refused.json()["error"]["message"] == "A site asset accepts only declared external data"
+    assert (
+        api.get("/api/v1/incidents", headers=reader, params={"asset_id": "site-upload-01"}).json()["items"]
+        == []
+    )
+
+
+def test_an_asset_has_a_twin_model_only_when_synthetic():
+    from canovatwin.assets import AssetDefinition
+
+    site = AssetDefinition(asset_id="site-a", name="Saha A", location="Bina 1", source="site")
+    assert site.model is None
+    with pytest.raises(ValidationError, match="site asset has none"):
+        AssetDefinition(
+            asset_id="site-b", name="Saha B", location="Bina 1", source="site", model="single-zone-10kW"
+        )
+    with pytest.raises(ValidationError, match="synthetic asset needs the twin model"):
+        AssetDefinition(asset_id="unit-c", name="Ünite C", location="Bina 1", model=None)

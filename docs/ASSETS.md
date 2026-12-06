@@ -1,7 +1,7 @@
 # Varlık kataloğu ve ekipman çalışma alanı
 
-Katalog, **yapılandırılmış sentetik üniteleri** ve **yalnızca geçmişte gözlenen
-kimlikleri** birlikte listeler. İkinci grup için konum veya fiziksel model
+Katalog, **yapılandırılmış sentetik üniteleri**, **yüklenen saha verisinin
+ekipmanlarını** ve **yalnızca geçmişte gözlenen kimlikleri** birlikte listeler. İkinci grup için konum veya fiziksel model
 uydurulmaz. Olay, açık/incelemede olay ve çalışma sayıları seçilen ekipmanın
 tüm kalıcı kayıtlarından hesaplanır. Son çalışma, kayıt sırasına göre belirlenir;
 bu zaman bir canlı cihaz bağlantısının göstergesi değildir.
@@ -10,9 +10,26 @@ bu zaman bir canlı cihaz bağlantısının göstergesi değildir.
 
 API yapılandırmasının isteğe bağlı `assets` alanı, başlangıçta doğrulanan
 1–100 tanım içerir. Yapılandırma dosyasının mevcut 16 KB sınırı da geçerlidir.
-Varsayılanlar iki sentetik ünitedir. Her ikisi aynı tek bölgeli 10 kW modelin
-bağımsız koşumudur; ikinci ünitenin önerilen yükü 6 kW / `batch`, birincininki
-4,2 kW / `cyclic` olarak tanımlıdır. Aralarında ısıl etkileşim modellenmez.
+Varsayılanlar iki sentetik ünite ve bir saha ekipmanıdır. İki sentetik ünite aynı tek
+bölgeli 10 kW modelin bağımsız koşumudur; ikinci ünitenin önerilen yükü 6 kW / `batch`,
+birincininki 4,2 kW / `cyclic` olarak tanımlıdır. Aralarında ısıl etkileşim modellenmez.
+
+### Saha ekipmanı (uygulama 0.25.0)
+
+`"source": "site"` olan bir tanım yalnız saha verisini tutar: panelden yüklenen CSV
+dosyaları. İkiz modeli yoktur (`model` boş kalır); hazır senaryo ve aktarım deneyi bu
+ekipmanda reddedilir (422), genel `/analyses` yoluna sentetik pencere de gönderilemez.
+Böylece saha ve sentetik kayıtlar aynı ekipmanda karışmaz. Varsayılan saha ekipmanı
+`site-upload-01`, "Saha verisi (yüklenen)" adını taşır; CSV yükleme yolu `asset_id`
+verilmezse ona yazar ve panelin CSV kartı onu önceden seçer. Yapılandırmada saha ekipmanı
+yoksa panel dosyayı seçilen herhangi bir üniteye kaydeder ve bunu kartta yazar.
+
+```json
+{"asset_id":"site-crac-03","name":"CRAC 3","location":"Salon B","source":"site","timezone":"Europe/Istanbul"}
+```
+
+Yapılandırmada `assets` alanı verilirse varsayılanların yerine geçer: saha ekipmanı
+istenirse bu listeye de yazılmalıdır.
 
 Mevcut anahtarları değiştirmeden yalnızca `assets` alanı eklenebilir:
 
@@ -41,7 +58,7 @@ Blok yoksa analiz önceki sürümle birebir aynıdır.
 | `capacity_use_ratio` | 0,7 | BT yükü / kapasite oranı; bunun üstünde "kapasite sınırda" notu |
 
 ```json
-{"asset_id":"site-crac-03","name":"CRAC 3","location":"Salon B","timezone":"Europe/Istanbul","analysis":{"nominal_cooling_kw":40,"temperature_resolution_c":0.5,"high_inlet_c":25}}
+{"asset_id":"site-crac-03","name":"CRAC 3","location":"Salon B","source":"site","timezone":"Europe/Istanbul","analysis":{"nominal_cooling_kw":40,"temperature_resolution_c":0.5,"high_inlet_c":25}}
 ```
 
 İsteğe bağlı `timezone` (IANA adı, ör. `Europe/Istanbul` veya `UTC`) panelde CSV
@@ -60,8 +77,8 @@ içindir. Ölçüm: çözünürlük ayarının etkisi
 Bu örnek tek başına tam API yapılandırması değildir; mevcut `database`,
 `read_token` ve `write_token` korunmalıdır. Tanım değişiklikleri sunucu yeniden
 başlatılınca yüklenir. Kimlikler benzersiz ve URL güvenli olmalıdır; eski
-istemciler için `synthetic-unit-01` tanımı zorunludur. Kaynak yalnızca
-`synthetic` olabilir; URL, PLC adresi veya kontrol komutu kabul edilmez.
+istemciler için `synthetic-unit-01` tanımı zorunludur. Kaynak `synthetic` ya da
+`site` olabilir; URL, PLC adresi veya kontrol komutu kabul edilmez.
 Tanımlar panelden değiştirilemez; kişisel kullanıcı/izin sistemi veya
 konfigürasyon değişikliği denetim geçmişi bu sürüme dahil değildir.
 
@@ -80,7 +97,8 @@ Kaydedilen üretim koşulları ve analiz girdileri ise değişmez.
   etiketi, birimi ve örnek kalite aralığı. Özel karakterli eski kimlikler için
   sorgu değeri URL kodlanır; SQL değerleri parametre olarak bağlanır.
 - `GET /api/v1/incidents?asset_id=...`: aynı ekipmana ait sayfalanmış olaylar;
-  isteğe bağlı mevcut `status` filtresiyle birlikte çalışır.
+  isteğe bağlı mevcut `status` ve `pending` filtreleriyle birlikte çalışır. "Açık /
+  incelenen" sayacı, açılışta otomatik kapatılan "belirti yok" olaylarını saymaz.
 
 Okuma anahtarı bu yolları kullanabilir. Hazır senaryo ve aktarım API'leri yazma
 anahtarı ve yapılandırılmış `asset_id` ister; alan atlanırsa eski varsayılan

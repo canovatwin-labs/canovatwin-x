@@ -78,13 +78,19 @@ def test_demo_samples_end_in_the_past(tmp_path):
         for incident in incidents:
             record = repo.get_run(incident.latest_run_id)
             assert record.request.window.samples[-1].timestamp <= datetime.now(UTC)
-        # Every catalog asset has a record, so no asset card opens empty.
+        # Every synthetic catalog asset has a record; the site asset waits for an upload.
         inventory = {
             item.asset_id: item for item in repo.asset_inventory(("synthetic-unit-01", "synthetic-unit-02"))
         }
         assert inventory["synthetic-unit-01"].run_count == 4 and inventory["synthetic-unit-02"].run_count == 1
         second = repo.list_incidents(asset_id="synthetic-unit-02")[0]
         assert second.latest_report_status == "clear"
+        # Buyer round 3 (A1): the two clear samples are closed on creation, so the queue
+        # holds only the three that need a look.
+        queue = repo.list_incidents(limit=10, pending=True)
+        assert len(queue) == 3 and all(item.latest_report_status != "clear" for item in queue)
+        assert all(item.auto_closed for item in incidents if item.latest_report_status == "clear")
+        assert repo.feedback_summary().auto_closed == 2
         assert repo.get_run(second.latest_run_id).generation.conditions.workload == "batch"
         # The fan loss is recorded last and leads the lists, with its cause named.
         assert incidents[0].latest_fault_code == "FAULT_F01"

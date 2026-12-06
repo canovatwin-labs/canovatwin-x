@@ -235,7 +235,12 @@ export function CsvUpload({
         <li>
           Eşlenmeyen kanal "ölçülmüyor" sayılır. 11 kanalın hepsi yoksa fiziksel teşhis yapılmaz:
           ölçülen giriş sıcaklığında artış veya yüksek değer varsa "neden belirlenemedi" diye
-          bildirilir, neden adayı üretilmez.
+          bildirilir, neden adayı üretilmez; yoksa "ölçülen kanallarda belirti yok (kısmi kapsam)"
+          denir. Küçük arızalar ölçülen kanallarda eşiğe ulaşmayabilir.
+        </li>
+        <li>
+          Belirti bulunmayan sonuçlar inceleme kuyruğuna girmez: olay otomatik kapatılır ve
+          istenirse yeniden açılır.
         </li>
       </ul>
       {error !== undefined && <ErrorNotice error={error} />}

@@ -32,7 +32,7 @@ def test_replay_reuses_input_policy_and_preserves_original(repo, request_factory
 
 def test_replay_does_not_reopen_closed_incident(repo, request_factory):
     service = HistoryService(repo)
-    original = service.analyze(request_factory())
+    original = service.analyze(request_factory(Scenario.FAN_LOSS))
     incident_id = original.result.incident_id
     repo.transition(
         Transition(

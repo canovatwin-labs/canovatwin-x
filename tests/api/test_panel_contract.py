@@ -93,3 +93,33 @@ def test_panel_partial_fixture_is_a_real_replayable_upload(tmp_path):
     with SQLiteRepository(tmp_path / "fixture.sqlite3", create=True) as repo:
         repo.save(record)
         assert HistoryService(repo).replay(record.run_id).matches
+
+
+def test_panel_partial_site_fixtures_are_real_replayable_uploads(tmp_path):
+    """web/tests/fixtures/partial-site.json: three 4-channel site files (180 rows each) that
+    came out of the 0.11.0 engine through the CSV route, onto the default site asset."""
+    from canovatwin.history import HistoryService
+    from canovatwin.persistence.sqlite import SQLiteRepository
+
+    fixture = json.loads((ROOT / "web/tests/fixtures/partial-site.json").read_text())
+    expected = {
+        "calm": ("insufficient_data", ["PARTIAL_CLEAR", "QUALITY_UNMEASURED_CHANNELS"]),
+        "capacity": (
+            "needs_review",
+            ["MEASURED_TEMPERATURE_RISE", "COOLING_CAPACITY_LIMIT", "QUALITY_UNMEASURED_CHANNELS"],
+        ),
+        "load": (
+            "needs_review",
+            ["MEASURED_TEMPERATURE_RISE", "MEASURED_LOAD_INCREASE", "QUALITY_UNMEASURED_CHANNELS"],
+        ),
+    }
+    assert sorted(fixture) == sorted(expected)
+    with SQLiteRepository(tmp_path / "fixture.sqlite3", create=True) as repo:
+        for key, (status, codes) in expected.items():
+            record = RecordedAnalysis.model_validate_json(json.dumps(fixture[key]))
+            assert record.engine_version == "0.11.0" and record.request.window.asset_id == "site-upload-01"
+            assert record.upload.total_rows == record.upload.analyzed_rows == 180
+            assert record.result.report.status == status and record.result.report.hypotheses == ()
+            assert [o.code for o in record.result.report.observations] == codes
+            repo.save(record)
+            assert HistoryService(repo).replay(record.run_id).matches

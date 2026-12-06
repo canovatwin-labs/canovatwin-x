@@ -98,7 +98,7 @@ def test_lbnl_coverage_and_mixed_resolution_results_are_written_down():
 
 def test_buyer_round_two_measurements_are_written_with_their_script():
     """The A1 and A2 tables are printed by review_conditions.py partial / fanband."""
-    review = section("3. Dış incelemenin diğer bulguları (motor 0.7.0–0.10.0)")
+    review = section("3. Dış incelemenin diğer bulguları (motor 0.7.0–0.11.0)")
     assert "| Normal | 0/20 / 0/20 | 20/20 / 13/20 |" in review
     assert "| Eksik sensör verisi | 0/20 / 0/20 | 0/20 / 0/20 |" in review
     assert "`scripts/experiments/review_conditions.py partial`" in review
@@ -116,19 +116,48 @@ def test_buyer_round_two_measurements_are_written_with_their_script():
 def test_future_work_and_limits_carry_the_buyer_items():
     future = section("7. Sahaya geçmek ve gelecek çalışma")
     for item in (
+        "Kod bu turdan sonra donduruldu (uygulama 0.25.0, motor 0.11.0)",
         "Kanal sayısına göre kademeli teşhis",
         "pencere pencere taranması",
+        "zaman\n   çizelgesinde",
         '"kapat ve geri bildirim ver"',
         '"Teknik" başlığı altında',
+        "Ekipman eklemek ve analiz ayarlarını değiştirmek panelden yapılabilmeli",
     ):
         assert item in future, item
     limits = section("6. Modelin ve kapsamın sınırları")
     for item in (
         "Yalnız simülasyonla eğitildi",
+        "11 kanalın 3–5'i var ve 10 sınıftan yalnız 2'si",
         "Fan kaybı ile fan uyumsuzluğu karışabilir",
+        'güveni en fazla "Orta" gösterir',
         "0,5 °C sensör sapması yakalanmaz, 1 °C yakalanır",
         "Donma kontrolü yalnız iki sıcaklık sensöründe",
         "Olasılıklar kalibre edilmedi",
+        "Güven bantları sabit eşiklerden gelir",
         "yalnız son\n   3–600 satır incelenir",
+        "Eksik kanalda küçük arıza kaçar",
     ):
         assert item in limits, item
+
+
+def test_buyer_round_three_is_written_with_its_measurements():
+    """The B6 table is printed by review_conditions.py severity; the C items are named."""
+    review = section("3. Dış incelemenin diğer bulguları (motor 0.7.0–0.11.0)")
+    for row in (
+        "| 1,0 | 20/20 | 20/20 |",
+        "| 0,5 | 15/20 | 20/20 |",
+        "| 0,4 | 0/20 | 20/20 |",
+        "| 0,3 | 0/20 | 20/20 |",
+    ):
+        assert row in review, row
+    assert "`scripts/experiments/review_conditions.py severity`" in review
+    assert "haberleşme kaybı ve kontrol salınımı 20/20" in review
+    product = section("8. Ürünleşme için gerekenler")
+    for item in (
+        "haftalık rapor",
+        "3 ayda 40\n    uyarı, 28'i doğru",
+        "paylaşılan anahtar kalkar",
+        '"veri gelmiyor"',
+    ):
+        assert item in product, item

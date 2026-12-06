@@ -594,10 +594,17 @@
             "type": "string"
           },
           "model": {
-            "const": "single-zone-10kW",
+            "anyOf": [
+              {
+                "const": "single-zone-10kW",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "default": "single-zone-10kW",
-            "title": "Model",
-            "type": "string"
+            "title": "Model"
           },
           "name": {
             "maxLength": 100,
@@ -606,8 +613,11 @@
             "type": "string"
           },
           "source": {
-            "const": "synthetic",
             "default": "synthetic",
+            "enum": [
+              "synthetic",
+              "site"
+            ],
             "title": "Source",
             "type": "string"
           },
@@ -923,7 +933,7 @@
         "description": "A site CSV from the panel. The text is checked by the dataset intake validator.",
         "properties": {
           "asset_id": {
-            "default": "synthetic-unit-01",
+            "default": "site-upload-01",
             "pattern": "^[A-Za-z0-9_-]{1,100}$",
             "title": "Asset Id",
             "type": "string"
@@ -1765,8 +1775,14 @@
       },
       "FeedbackSummary": {
         "additionalProperties": false,
-        "description": "Latest technician outcome of each currently closed incident.",
+        "description": "Latest technician outcome of each incident a person closed.\n\n``closed`` counts incidents a person closed; ``auto_closed`` (application 0.25.0) those\nthe service closed on creation because nothing needed review. They carry no feedback.",
         "properties": {
+          "auto_closed": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Auto Closed",
+            "type": "integer"
+          },
           "closed": {
             "minimum": 0.0,
             "title": "Closed",
@@ -1904,7 +1920,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.24.0",
+            "default": "0.25.0",
             "title": "Application Version",
             "type": "string"
           },
@@ -2218,6 +2234,11 @@
             "title": "Asset Id",
             "type": "string"
           },
+          "auto_closed": {
+            "default": false,
+            "title": "Auto Closed",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -2251,6 +2272,14 @@
                 "type": "null"
               }
             ]
+          },
+          "latest_observation_codes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Latest Observation Codes",
+            "type": "array"
           },
           "latest_report_status": {
             "anyOf": [
@@ -2719,6 +2748,11 @@
             "title": "Nominal Cooling Kw",
             "type": "number"
           },
+          "partial_clear": {
+            "default": true,
+            "title": "Partial Clear",
+            "type": "boolean"
+          },
           "sensor_disagreement_c": {
             "default": 2.0,
             "exclusiveMinimum": 0,
@@ -2826,6 +2860,14 @@
             "title": "Measured Anomalies",
             "type": "array"
           },
+          "measured_clear": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            },
+            "title": "Measured Clear",
+            "type": "array"
+          },
           "usable": {
             "title": "Usable",
             "type": "boolean"
@@ -2852,7 +2894,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.24.0",
+            "default": "0.25.0",
             "title": "Application Version",
             "type": "string"
           },
@@ -4543,7 +4585,7 @@
   },
   "info": {
     "title": "CanovaTwin X",
-    "version": "0.24.0"
+    "version": "0.25.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6228,6 +6270,18 @@
                 }
               ],
               "title": "Asset Id"
+            }
+          },
+          {
+            "description": "Only open and investigating incidents: the review queue.",
+            "in": "query",
+            "name": "pending",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only open and investigating incidents: the review queue.",
+              "title": "Pending",
+              "type": "boolean"
             }
           }
         ],

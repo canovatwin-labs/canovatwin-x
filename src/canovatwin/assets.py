@@ -1,8 +1,8 @@
-"""Versioned synthetic asset definitions and observed history inventory contracts."""
+"""Versioned asset definitions (synthetic twins and site data) and history inventory contracts."""
 
 from typing import Literal
 
-from pydantic import AwareDatetime, Field, field_validator
+from pydantic import AwareDatetime, Field, field_validator, model_validator
 
 from .analysis.quality import BOUNDS
 from .contracts import Contract, Identifier
@@ -10,6 +10,8 @@ from .operating import OperatingConditions
 from .timezones import TIMEZONE_PATTERN, load_zone
 
 DEFAULT_ASSET = "synthetic-unit-01"
+# Application 0.25.0: where uploaded site files go unless another site asset is chosen.
+SITE_ASSET = "site-upload-01"
 
 
 class AssetAnalysis(Contract):
@@ -39,8 +41,12 @@ class AssetDefinition(Contract):
     asset_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,100}$")
     name: str = Field(min_length=1, max_length=100)
     location: str = Field(min_length=1, max_length=100)
-    source: Literal["synthetic"] = "synthetic"
-    model: Literal["single-zone-10kW"] = "single-zone-10kW"
+    # "synthetic": the twin generates the data and synthetic scenarios run on it. "site"
+    # (application 0.25.0): data comes only from CSV uploads or the API; synthetic scenarios
+    # and streams are refused, so site and synthetic records never share an asset. A site
+    # asset has no twin model.
+    source: Literal["synthetic", "site"] = "synthetic"
+    model: Literal["single-zone-10kW"] | None = "single-zone-10kW"
     expected_interval_s: Literal[1] = 1
     default_conditions: OperatingConditions = OperatingConditions()
     analysis: AssetAnalysis = AssetAnalysis()
@@ -55,6 +61,19 @@ class AssetDefinition(Contract):
             load_zone(value)
         return value
 
+    @model_validator(mode="before")
+    @classmethod
+    def site_without_twin(cls, data):
+        if isinstance(data, dict) and data.get("source") == "site":
+            return {"model": None, **data}
+        return data
+
+    @model_validator(mode="after")
+    def twin_only_for_synthetic(self):
+        if (self.source == "site") != (self.model is None):
+            raise ValueError("A synthetic asset needs the twin model; a site asset has none")
+        return self
+
 
 DEFAULT_ASSETS = (
     AssetDefinition(asset_id=DEFAULT_ASSET, name="Pilot soğutma ünitesi 01", location="Sentetik pilot alan"),
@@ -63,6 +82,12 @@ DEFAULT_ASSETS = (
         name="Pilot soğutma ünitesi 02",
         location="Sentetik pilot alan",
         default_conditions=OperatingConditions(workload="batch", baseline_load_kw=6),
+    ),
+    AssetDefinition(
+        asset_id=SITE_ASSET,
+        name="Saha verisi (yüklenen)",
+        location="Panelden yüklenen CSV dosyaları",
+        source="site",
     ),
 )
 

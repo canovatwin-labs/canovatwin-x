@@ -6,7 +6,15 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, Field, StringConstraints, field_validator, model_validator
 
-from ..contracts import AnalysisRequest, AnalysisRun, Contract, FaultCode, Identifier, VerificationResult
+from ..contracts import (
+    PARTIAL_CLEAR,
+    AnalysisRequest,
+    AnalysisRun,
+    Contract,
+    FaultCode,
+    Identifier,
+    VerificationResult,
+)
 from ..dataset_intake.models import UploadMetadata
 from ..identity import incident_identifier
 from ..operating import GenerationMetadata
@@ -21,6 +29,23 @@ class IncidentStatus(StrEnum):
     OPEN = "open"
     INVESTIGATING = "investigating"
     CLOSED = "closed"
+
+
+def needs_attention(result: AnalysisRun) -> bool:
+    """Whether a new incident joins the review queue (application 0.25.0).
+
+    A blocked analysis and a report that needs review do. Nothing found on a complete
+    source, or on the channels a partial source measures, does not: that incident is
+    created closed, and a person can reopen it.
+    """
+    report = result.report
+    if result.status != "completed" or report is None:
+        return True
+    if report.status == "clear":
+        return False
+    return not (
+        report.status == "insufficient_data" and any(o.code == PARTIAL_CLEAR for o in report.observations)
+    )
 
 
 class RecordedAnalysis(Contract):
@@ -131,6 +156,11 @@ class IncidentSummary(Contract):
     latest_capacity_limit: bool = False
     # The uploaded file behind the latest run, when it came from the panel's CSV card.
     latest_source_name: str | None = None
+    # Application 0.25.0: the latest report's observation codes, so a list can say why
+    # there is no cause, and whether the service closed the incident because nothing
+    # needed review (no person has closed it since).
+    latest_observation_codes: tuple[str, ...] = ()
+    auto_closed: bool = False
 
 
 class RunSummary(Contract):
@@ -159,7 +189,11 @@ class AuditEvent(Contract):
 
 
 class FeedbackSummary(Contract):
-    """Latest technician outcome of each currently closed incident."""
+    """Latest technician outcome of each incident a person closed.
+
+    ``closed`` counts incidents a person closed; ``auto_closed`` (application 0.25.0) those
+    the service closed on creation because nothing needed review. They carry no feedback.
+    """
 
     closed: int = Field(ge=0)
     confirmed: int = Field(ge=0)
@@ -167,6 +201,7 @@ class FeedbackSummary(Contract):
     other_cause: int = Field(ge=0)
     unknown: int = Field(ge=0)
     without_feedback: int = Field(ge=0)
+    auto_closed: int = Field(default=0, ge=0)
 
 
 class ReplayOutcome(Contract):

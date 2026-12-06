@@ -279,3 +279,32 @@ def test_an_asset_may_name_its_time_zone():
     for bad in ("Istanbul", "Europe/Nowhere", "../zoneinfo/UTC"):
         with pytest.raises(ValidationError):
             AssetDefinition(asset_id="site-1", name="Ünite", location="İstanbul", timezone=bad)
+
+
+def test_a_clean_four_channel_site_file_is_a_calm_closed_result(api, writer, reader):
+    """Buyer round 3, A1 and A2: the clean 4-channel file the buyer uploaded was always
+    "insufficient data" in an open incident."""
+    four = ("inlet_c", "return_c", "supply_c", "it_load_kw")
+    response = upload(api, writer, site_csv(channels=four), channels=four)
+    assert response.status_code == 201, response.text
+    report = response.json()["result"]["report"]
+    assert report["status"] == "insufficient_data"
+    assert [o["code"] for o in report["observations"]] == ["PARTIAL_CLEAR", "QUALITY_UNMEASURED_CHANNELS"]
+    assert report["summary"].startswith("Ölçülen kanallarda belirti yok (kısmi kapsam)")
+    incident = api.get(f"/api/v1/incidents/{report['incident_id']}", headers=reader).json()
+    assert incident["status"] == "closed" and incident["auto_closed"] is True
+    assert incident["latest_observation_codes"] == ["PARTIAL_CLEAR", "QUALITY_UNMEASURED_CHANNELS"]
+    assert api.get("/api/v1/incidents?pending=true", headers=reader).json()["items"] == []
+
+
+def test_uploads_default_to_the_site_asset_and_unknown_assets_are_refused_in_turkish(api, writer):
+    """Buyer round 3, A5."""
+    record = upload(api, writer, site_csv()).json()
+    assert record["request"]["window"]["asset_id"] == "site-upload-01"
+    refused = upload(api, writer, site_csv(), asset_id="unknown-unit")
+    assert refused.status_code == 422
+    assert refused.json()["error"] == {
+        "code": "CSV_REJECTED",
+        "message": "Ekipman yapılandırmada tanımlı değil: unknown-unit.",
+        "issues": [],
+    }

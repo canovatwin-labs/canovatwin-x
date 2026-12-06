@@ -138,7 +138,8 @@ def test_huge_offsets_are_rejected_before_reaching_sqlite(api, reader, route):
 
 
 def test_stale_revision_and_illegal_transition_are_conflicts(api, writer):
-    record = api.post("/api/v1/analyses/scenario", headers=writer, json={}).json()
+    # A fault window: a clear one is created closed and starts elsewhere in the lifecycle.
+    record = api.post("/api/v1/analyses/scenario", headers=writer, json={"scenario": "fan_loss"}).json()
     base = "/api/v1/incidents/" + record["result"]["incident_id"]
     assert (
         api.post(

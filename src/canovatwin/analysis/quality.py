@@ -3,7 +3,7 @@
 from itertools import pairwise
 from statistics import fmean
 
-from ..contracts import Observation, QualityResult
+from ..contracts import PARTIAL_CLEAR, Observation, QualityResult
 from ..state import AnalysisContext
 from .shared import capacity_note, evidence_for
 
@@ -230,6 +230,29 @@ def measured_anomalies(ctx, metrics, by_metric) -> tuple[Observation, ...]:
     return tuple(found)
 
 
+def measured_clear(ctx, metrics, by_metric) -> tuple[Observation, ...]:
+    """Engine 0.11.0: the measured channels were checked and showed nothing.
+
+    Only when the rules above ran on them and found nothing; no claim about the channels
+    the source does not measure.
+    """
+    p = ctx.policy
+    if not p.partial_clear or "inlet_rise_c" not in metrics:
+        return ()
+    span = metrics["window_span_s"][0]
+    rise, peak = metrics["inlet_rise_c"][0], metrics["inlet_max_c"][0]
+    return (
+        Observation(
+            code=PARTIAL_CLEAR,
+            message=f"Ölçülen kanallarda belirti yok: giriş sıcaklığı {_duration(span)} pencerede ortalama "
+            f"{_decimal(round(rise, 1))} °C değişti, en yüksek {_decimal(round(peak, 1))} °C oldu (eşikler "
+            f"{_decimal(p.temperature_rise_c)} °C artış ve {_decimal(p.high_inlet_c)} °C). Ölçülmeyen "
+            "kanallar yüzünden tam teşhis yapılamadı.",
+            evidence_ids=(by_metric["inlet_rise_c"], by_metric["inlet_max_c"], by_metric["window_span_s"]),
+        ),
+    )
+
+
 def check_quality(ctx: AnalysisContext) -> QualityResult:
     metrics = quality_metrics(ctx)
     trend = measured_trend_metrics(ctx)
@@ -297,7 +320,14 @@ def check_quality(ctx: AnalysisContext) -> QualityResult:
     # reported as such, not read as a temperature trend.
     only_unmeasured = [issue.code for issue in issues] == ["QUALITY_UNMEASURED_CHANNELS"]
     anomalies = measured_anomalies(ctx, metrics | trend, by_metric) if only_unmeasured else ()
-    return QualityResult(usable=not issues, issues=issues, evidence=evidence, measured_anomalies=anomalies)
+    clear = measured_clear(ctx, metrics | trend, by_metric) if only_unmeasured and not anomalies else ()
+    return QualityResult(
+        usable=not issues,
+        issues=issues,
+        evidence=evidence,
+        measured_anomalies=anomalies,
+        measured_clear=clear,
+    )
 
 
 def _decimal(value: float) -> str:
