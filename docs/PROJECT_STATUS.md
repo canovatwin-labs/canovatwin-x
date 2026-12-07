@@ -1,6 +1,6 @@
 # CanovaTwin X — Güncel yetenek ve tamamlanma durumu
 
-**6 Aralık 2026 · Uygulama 0.25.0 / Motor 0.11.0 · Öğrenilmiş arıza imzası ve dış inceleme düzeltmeleri geliştirme dalı**
+**7 Aralık 2026 · Uygulama 0.25.1 / Motor 0.11.0 · Öğrenilmiş arıza imzası ve dış inceleme düzeltmeleri geliştirme dalı**
 
 Dış inceleme düzeltmeleri: model hatası artık analiz modelinin bilmediği tesise
 karşı ölçülür (`dynamic-1.1`); komut satırının referans üreteci ve `dynamic-1.0` modelle aynı denklemi kullandığından bu kayıtlar "öz-tutarlılık, doğrulama değil" olarak etiketlenir; üretilen veriler

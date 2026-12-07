@@ -131,6 +131,17 @@ export const observationClauses: Record<string, string> = {
 };
 
 /**
+ * What kind of equipment a catalog entry is (application 0.25.1): a synthetic twin unit,
+ * the site asset that holds uploaded files, or an identifier seen only in past records.
+ */
+export function assetKind(
+  definition?: { source?: string } | null,
+): 'synthetic' | 'site' | 'observed' {
+  if (!definition) return 'observed';
+  return definition.source === 'site' ? 'site' : 'synthetic';
+}
+
+/**
  * The report's state for badges and colours: a partial source with nothing on its measured
  * channels (engine 0.11.0, PARTIAL_CLEAR) is a calm result of its own, not "Veri yetersiz".
  */

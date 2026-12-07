@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Incident, RecordAnalysis, Schema } from '../src/api/types';
 import { auditReason, likelyCause } from '../src/labels';
+import { AssetList } from '../src/Assets';
 import { Operations } from '../src/Operations';
 import { IncidentList, NewAnalysis } from '../src/pages';
 import { ResultBrief, whatHappened } from '../src/Report';
@@ -254,5 +255,58 @@ describe('uploads have their own site asset (A5)', () => {
     ).toBeVisible();
     const page: Schema['AssetSummary'][] = assetPage.items;
     expect(page.every((item) => item.definition?.source === 'synthetic')).toBe(true);
+  });
+});
+
+describe('the site asset is labelled as site data (final buyer review, A1)', () => {
+  function catalog() {
+    const page = structuredClone(assetPage);
+    const upload = structuredClone(page.items[0]!);
+    upload.asset_id = 'site-upload-01';
+    upload.definition = {
+      ...upload.definition!,
+      asset_id: 'site-upload-01',
+      name: 'Saha verisi (yüklenen)',
+      location: 'Panelden yüklenen CSV dosyaları',
+      source: 'site',
+      model: null,
+    };
+    page.items.unshift(upload);
+    page.items.push({
+      ...structuredClone(page.items[1]!),
+      asset_id: 'legacy-01',
+      definition: null,
+    });
+    return page;
+  }
+
+  it('names the kind of each card on the operations center', async () => {
+    const api = session().api;
+    vi.mocked(api.assets).mockResolvedValue(catalog());
+    vi.spyOn(api, 'incidents').mockResolvedValue({ items: [], limit: 10, offset: 0 });
+    const { container } = render(<Operations api={api} />);
+    await screen.findByRole('heading', { name: 'Ekipman filosu' });
+    const kinds = [...container.querySelectorAll('.fleet-unit .unit-model')].map(
+      (item) => item.textContent,
+    );
+    expect(kinds).toEqual(['SAHA VERİSİ', 'SANAL ÜNİTE', 'SANAL ÜNİTE', 'GÖZLENEN KİMLİK']);
+    expect(screen.getByText(/saha verisi kartı panelden yüklenen dosyaları toplar/)).toBeVisible();
+    expect(screen.queryByText(/^Kartlar sanal modellerdir/)).toBeNull();
+  });
+
+  it('names the kind of each card on the asset list', async () => {
+    const api = session().api;
+    vi.mocked(api.assets).mockResolvedValue(catalog());
+    const { container } = render(<AssetList api={api} />);
+    await screen.findByRole('link', { name: 'Saha verisi (yüklenen)' });
+    const kinds = [...container.querySelectorAll('.asset-card .eyebrow')].map(
+      (item) => item.textContent,
+    );
+    expect(kinds).toEqual([
+      'SAHA VERİSİ',
+      'YAPILANDIRILMIŞ / SENTETİK',
+      'YAPILANDIRILMIŞ / SENTETİK',
+      'YALNIZCA GEÇMİŞTE GÖZLENDİ',
+    ]);
   });
 });
