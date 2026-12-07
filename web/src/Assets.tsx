@@ -4,8 +4,14 @@ import type { Schema } from './api/types';
 import type { Session } from './App';
 import { Badge, Empty, ErrorNotice, Loading, PageHeading, Pager, Stat } from './components';
 import { useLoad } from './hooks';
-import { date, number, reportState } from './labels';
+import { assetKind, date, number, reportState } from './labels';
 import { TelemetryChart } from './Telemetry';
+
+const CARD_KIND = {
+  synthetic: 'YAPILANDIRILMIŞ / SENTETİK',
+  site: 'SAHA VERİSİ',
+  observed: 'YALNIZCA GEÇMİŞTE GÖZLENDİ',
+} as const;
 
 type Analysis = Schema['AssetAnalysis'];
 /** Engine defaults for the per-site analysis settings (policy.py, docs/ASSETS.md);
@@ -186,11 +192,7 @@ export function AssetList({ api }: { api: ApiClient }) {
               {loaded.data.items.map((item) => (
                 <article className="card asset-card" key={item.asset_id}>
                   <div className="section-heading">
-                    <span className="eyebrow">
-                      {item.definition
-                        ? 'YAPILANDIRILMIŞ / SENTETİK'
-                        : 'YALNIZCA GEÇMİŞTE GÖZLENDİ'}
-                    </span>
+                    <span className="eyebrow">{CARD_KIND[assetKind(item.definition)]}</span>
                     <span className="badge neutral">
                       {item.run_count ? 'Kayıt var' : 'Henüz ölçüm yok'}
                     </span>

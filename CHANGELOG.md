@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.25.1 — Nihai alıcı değerlendirmesi: saha ekipmanı etiketi (motor 0.11.0)
+
+Alıcının nihai değerlendirmesinden yalnız etiket rötuşu koda geçti; motor, model ve kayıt
+biçimi değişmedi. Kod bu sürümde donduruldu.
+
+- **Saha ekipmanı etiketi (A1).** "Saha verisi (yüklenen)" ekipmanı Operasyon merkezinde
+  "SANAL ÜNİTE", Ekipmanlar sayfasında "YAPILANDIRILMIŞ / SENTETİK" etiketiyle
+  görünüyordu. İki ekranda da artık "SAHA VERİSİ" yazar. Operasyon merkezinin notu sanal
+  ünite kartlarını saha verisi kartından ayırır.
+- **Kısmi kapsam kararı (B).** Kısmi kapsamlı temiz sonuçlar otomatik kapanmaya devam eder
+  (alıcının a seçeneği). Bedeli tezde karar olarak yazıldı: "belirti yok" arıza yok demek
+  değildir; LBNL'de 44 arızalı günün 35'i bu sonucu aldı. Ekipman başına "kör nokta"
+  sayacı (b seçeneği) gelecek çalışmadır.
+- **Tez.** Bölüm 6'ya kararın gerekçesi ve fan karışmasının tohum 0–19 sayıları (zor
+  koşulda 16/20, geç başlangıçta 20/20); bölüm 7'ye kör nokta sayacı ve kaba çözünürlükte
+  ve kapasite sınırında normal işletimdeki uyarı sayısının azaltılması; bölüm 8'in pilot
+  ölçütlerine "kısmi kapsamda kaçırılan arıza sayısı ayrıca raporlanır".
+
 ## 0.25.0 — Alıcı turu 3: inceleme kuyruğu, kısmi kapsamda belirti yok, saha ekipmanı (motor 0.11.0)
 
 Her madde önce eski davranışla yeniden üretildi. Sınıflandırıcı yeniden eğitilmedi. Kod

@@ -1,6 +1,6 @@
 # Tez için sonuç
 
-6 Aralık 2026 · Motor 0.11.0 · Sınıflandırıcı `fault-signature-v2`
+7 Aralık 2026 · Motor 0.11.0 · Sınıflandırıcı `fault-signature-v2`
 
 CanovaTwin X, veri merkezi soğutmasındaki arızalar için çok uzmanlı, kanıt izli bir
 inceleme akışıdır. Bütün eğitim ve testler **dijital ikizle üretilmiş sentetik veriyle**
@@ -431,8 +431,8 @@ Bunlar bu turda düzeltilmeye çalışılmadı; tezde sınır olarak yazılır.
    11 kanalın 3–5'i var ve 10 sınıftan yalnız 2'si teşhis edilebilir; 44 arızalı günün
    hiçbirinde teşhis üretilmedi (bölüm 4). Gerçek tesisteki doğruluk ölçülmedi.
 2. **Fan kaybı ile fan uyumsuzluğu karışabilir.** Sentetik testte iki sınıf yaklaşık
-   %81 ayrılır; zor koşulda ve geç başlayan arızada fan kaybı çoğunlukla uyumsuzluk
-   sanılır (bölüm 2). Panel ikisinin karışabileceğini ve ayırt edici fan testini yazar;
+   %81 ayrılır; zor koşulda 20 fan kaybının 16'sı, geç başlayan arızada 20'sinin 20'si
+   ilk adayda uyumsuzluk sanılır (bölüm 2, tohum 0–19). Panel ikisinin karışabileceğini ve ayırt edici fan testini yazar;
    bu durumda güveni en fazla "Orta" gösterir. Fan adım testi ikizde 160/160 ayırdı;
    sahada denenmedi.
 3. **0,5 °C sensör sapması yakalanmaz, 1 °C yakalanır.** 0,3 ve 0,5 °C: 0/20; 1 °C:
@@ -458,11 +458,15 @@ Bunlar bu turda düzeltilmeye çalışılmadı; tezde sınır olarak yazılır.
 7. **Eksik kanalda küçük arıza kaçar.** Dört kanallı dosyada yarım şiddetteki soğutma
    kaybı 20 pencerenin 15'inde, şiddeti 0,4 ve altındaki soğutma kaybı hiçbirinde
    yakalanmadı (eşik 1 °C giriş artışı; 11 kanalla hepsi 20/20). Bu pencereler "ölçülen
-   kanallarda belirti yok" alır (bölüm 3).
+   kanallarda belirti yok" alır ve olay otomatik kapanır (bölüm 3). Gerçek bina verisinde
+   44 arızalı günün 35'i aynı sonucu aldı (bölüm 4). "Belirti yok" arıza yok demek
+   değildir. Bu bilinçli bir karardır: alıcının istediği sakin sonuç ve temiz kuyruk,
+   sessiz kaçırma riskiyle birlikte kabul edildi; risk kodla değil, bu sınırın her raporda
+   ve sunumda yazılmasıyla karşılanır (son alıcı değerlendirmesi, seçenek a).
 
 ## 7. Sahaya geçmek ve gelecek çalışma
 
-Kod bu turdan sonra donduruldu (uygulama 0.25.0, motor 0.11.0). Aşağıdakiler tezde gelecek
+Kod bu turdan sonra donduruldu (uygulama 0.25.1, motor 0.11.0). Aşağıdakiler tezde gelecek
 çalışma olarak kalır.
 
 1. Hedef tesisin kendi kanalları: en azından IT yükü, fan komutu ve fan geri bildirimi,
@@ -486,14 +490,23 @@ Kod bu turdan sonra donduruldu (uygulama 0.25.0, motor 0.11.0). Aşağıdakiler 
 
 Panelde, alıcı değerlendirmesinden kalan küçük işler:
 
-8. Kaba çözünürlüklü sensörle çıkan "inceleme gerekli" sonucunun nedeninin özet kartında
-   açıkça yazılması.
+8. Kaba çözünürlükte ve kapasiteye yakın yükte normal işletimde çıkan adaysız "inceleme
+   gerekli" sayısının azaltılması: artış eşiğinin bildirilen çözünürlüğe göre ayarlanması
+   ve yükle açıklanan artışın ayrı sayılması. Bugün 7 kW'ta 1 °C çözünürlükte 20 normal
+   pencerenin 15–19'u, ham veride toplu iş yükünde 19'u bu sonucu alır (bölüm 3; alıcı
+   18/20 ve 20/20 ölçtü). Kapasite notu nedeni yazar; yuvarlamanın etkisi özet kartında
+   ayrıca yazılmaz.
 9. Tek adımda "kapat ve geri bildirim ver". Bugün açık bir olay önce incelemeye alınır
    (Açık → İnceleniyor), sonra kapatılırken geri bildirim seçilir.
 10. Uzman (ajan) kataloğu menüde "Teknik" başlığı altında kalmalı; bugün de orada, iş
     akışı menüsünden ayrıdır.
 11. Ekipman eklemek ve analiz ayarlarını değiştirmek panelden yapılabilmeli. Bugün ikisi
     de API yapılandırma dosyasına yazılır ve sunucu yeniden başlatılınca yüklenir.
+12. Kısmi kapsamda kör nokta sayacı (alıcının b seçeneği). Kısmi kapsamlı temiz sonuçlar
+    yine otomatik kapanır, ama Operasyon merkezinde ekipman başına "kısmi kapsamda
+    izleniyor, kör nokta var" sayacı görünür: kaç sonucun yalnız ölçülen kanallara
+    dayandığı ve hangi kanalların ölçülmediği. Bugün bu bilgi yalnız olay listesinde
+    ("Tüm durumlar") ve raporun kanal kapsamı bölümündedir.
 
 ## 8. Ürünleşme için gerekenler
 
@@ -527,7 +540,10 @@ izlenebilir sayılar ve açık yazılmış sınırlar.
    - 3 ay, 10 ünite, veri alıcının kendi BMS dışa aktarımından;
    - bakım kaydındaki soğutma arızalarının en az %60'ı teknisyenden önce bildirilir;
    - ünite başına haftada en fazla 1 yanlış alarm;
-   - teknisyenlerin en az %70'i uyarıyı "faydalıydı" diye değerlendirir.
+   - teknisyenlerin en az %70'i uyarıyı "faydalıydı" diye değerlendirir;
+   - kısmi kapsamda kaçırılan arıza sayısı ayrıca raporlanır: bakım kaydındaki bir
+     arızanın zamanını kapsayan ve "ölçülen kanallarda belirti yok" ile otomatik kapanan
+     olaylar.
 
    Bugünkü dört geri bildirim seçeneği "faydalıydı" sorusunu doğrudan sormaz; bu ölçütün
    nasıl sayılacağı ve "teknisyenden önce" anının bakım kaydından nasıl okunacağı önceden

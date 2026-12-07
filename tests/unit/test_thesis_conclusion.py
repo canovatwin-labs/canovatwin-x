@@ -116,7 +116,7 @@ def test_buyer_round_two_measurements_are_written_with_their_script():
 def test_future_work_and_limits_carry_the_buyer_items():
     future = section("7. Sahaya geçmek ve gelecek çalışma")
     for item in (
-        "Kod bu turdan sonra donduruldu (uygulama 0.25.0, motor 0.11.0)",
+        "Kod bu turdan sonra donduruldu (uygulama 0.25.1, motor 0.11.0)",
         "Kanal sayısına göre kademeli teşhis",
         "pencere pencere taranması",
         "zaman\n   çizelgesinde",
@@ -161,3 +161,17 @@ def test_buyer_round_three_is_written_with_its_measurements():
         '"veri gelmiyor"',
     ):
         assert item in product, item
+
+
+def test_final_buyer_review_decision_and_items_are_written():
+    """The partial-coverage trade-off is a written decision, with the alternative kept as work."""
+    limits = section("6. Modelin ve kapsamın sınırları")
+    assert "44 arızalı günün 35'i aynı sonucu aldı" in limits
+    assert '"Belirti yok" arıza yok demek\n   değildir.' in limits
+    assert "seçenek a" in limits
+    assert "zor koşulda 20 fan kaybının 16'sı, geç başlayan arızada 20'sinin 20'si" in limits
+    future = section("7. Sahaya geçmek ve gelecek çalışma")
+    assert "Kısmi kapsamda kör nokta sayacı" in future
+    assert 'adaysız "inceleme\n   gerekli" sayısının azaltılması' in future
+    product = section("8. Ürünleşme için gerekenler")
+    assert "kısmi kapsamda kaçırılan arıza sayısı ayrıca raporlanır" in product

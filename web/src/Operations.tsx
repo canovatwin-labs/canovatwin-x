@@ -2,7 +2,13 @@ import { useState } from 'react';
 import type { ApiClient } from './api/client';
 import { Badge, Empty, ErrorNotice, Loading, PageHeading } from './components';
 import { useLoad } from './hooks';
-import { date, likelyCause, reportState } from './labels';
+import { assetKind, date, likelyCause, reportState } from './labels';
+
+const UNIT_KIND = {
+  synthetic: 'SANAL ÜNİTE',
+  site: 'SAHA VERİSİ',
+  observed: 'GÖZLENEN KİMLİK',
+} as const;
 
 export function Operations({ api }: { api: ApiClient }) {
   const [refresh, setRefresh] = useState(0);
@@ -57,7 +63,8 @@ export function Operations({ api }: { api: ApiClient }) {
                   <a href="#/assets">Tüm ekipmanlar ↗</a>
                 </div>
                 <p className="muted">
-                  Kartlar sanal modellerdir, fiziksel tesis topolojisi değildir.
+                  Sanal ünite kartları dijital ikizin modelleridir; saha verisi kartı panelden
+                  yüklenen dosyaları toplar. Hiçbiri fiziksel tesis topolojisi değildir.
                 </p>
                 {data.assets.items.length ? (
                   <div className="fleet-map">
@@ -73,7 +80,7 @@ export function Operations({ api }: { api: ApiClient }) {
                           />
                           <span>{asset.latest_run_id ? 'KAYIT VAR' : 'ÖLÇÜM BEKLENİYOR'}</span>
                           <span className="unit-model">
-                            {asset.definition ? 'SANAL ÜNİTE' : 'GÖZLENEN KİMLİK'}
+                            {UNIT_KIND[assetKind(asset.definition)]}
                           </span>
                         </div>
                         <div className="rack-visual" aria-hidden="true">
