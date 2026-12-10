@@ -266,6 +266,15 @@ yapıldı:
   istenirse yeniden açılır. Kuyruk "inceleme bekleyenler" süzgeciyle açılır. Teknisyen
   geri bildirimi otomatik kapananları ayrı sayar. Demo 5 kayıtla kuruluyor; kuyrukta 3'ü
   kalır.
+- Uygulama 0.25.2'de sistem denetimi bir kayıt hatası buldu. Bazı ayarlar (sensör
+  çözünürlüğü, kapasite kullanımı) olay kimliğine girmez. Aynı pencere bu ayar
+  değiştikten sonra yeniden analiz edilince aynı olaya eklenir ve olay ilk sonuçta
+  otomatik kapandıysa kapalı kalıyordu. Toplu iş yükünde (6 kW) donmuş giriş sensörüyle
+  20 tohumun 20'sinde ilk analiz 1 °C çözünürlükle "belirti yok" verdi, ikincisi donmayı
+  buldu ("veri yetersiz"), ama olay kapalı kaldı ve kuyruğa girmedi. Artık servisin
+  kapattığı olay, yeniden oynatma olmayan ve bakılması gereken bir sonuçla kendiliğinden
+  yeniden açılır; aynı deneyde 20/20 olay açıldı ve kuyruğa girdi
+  (`tests/integration/test_review_queue.py`). Kişinin kapattığı olay kapalı kalır.
 
 Bedeli ölçüldü. Dört kanallı dosyada bazı arızalar ölçülen kanallarda iz bırakmaz ve
 artık sarı "veri yetersiz" yerine sakin "belirti yok (kısmi kapsam)" alıp kuyruğa
@@ -466,8 +475,9 @@ Bunlar bu turda düzeltilmeye çalışılmadı; tezde sınır olarak yazılır.
 
 ## 7. Sahaya geçmek ve gelecek çalışma
 
-Kod bu turdan sonra donduruldu (uygulama 0.25.1, motor 0.11.0). Aşağıdakiler tezde gelecek
-çalışma olarak kalır.
+Kod bu turdan sonra donduruldu (uygulama 0.25.1, motor 0.11.0). Sistem denetiminden sonra
+yalnız otomatik yeniden açma hatası düzeltildi (uygulama 0.25.2, motor değişmedi).
+Aşağıdakiler tezde gelecek çalışma olarak kalır.
 
 1. Hedef tesisin kendi kanalları: en azından IT yükü, fan komutu ve fan geri bildirimi,
    soğutma gücü ve bağımsız bir referans sıcaklık sensörü.

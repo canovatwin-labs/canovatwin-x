@@ -1920,7 +1920,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.25.1",
+            "default": "0.25.2",
             "title": "Application Version",
             "type": "string"
           },
@@ -2894,7 +2894,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.25.1",
+            "default": "0.25.2",
             "title": "Application Version",
             "type": "string"
           },
@@ -4585,7 +4585,7 @@
   },
   "info": {
     "title": "CanovaTwin X",
-    "version": "0.25.1"
+    "version": "0.25.2"
   },
   "openapi": "3.1.0",
   "paths": {

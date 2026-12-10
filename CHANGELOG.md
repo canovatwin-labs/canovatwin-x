@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.25.2 — Sistem denetimi: otomatik kapanan olay yeniden açılır (motor 0.11.0)
+
+10 Aralık sistem denetiminin 1. bulgusu. Motor, model ve kayıt biçimi değişmedi.
+
+- **Bulgu gizlenmesin.** Sensör çözünürlüğü ve kapasite kullanımı gibi ayarlar olay
+  kimliğine girmez. Aynı pencere bu ayar değiştikten sonra yeniden analiz edilince aynı
+  olaya eklenir. Olay ilk sonuçta otomatik kapandıysa, ikinci sonuç bir bulgu taşısa bile
+  kapalı kalıyor ve kuyruğa girmiyordu. Önce yeniden üretildi: toplu iş yükü (6 kW),
+  giriş sensörü 30. örnekten sonra donmuş, 20 tohumun 20'sinde bulgu gizlendi.
+- **Düzeltme.** Servisin kapattığı (kişinin kapatmadığı) olaya yeniden oynatma olmayan
+  ve bakılması gereken bir sonuç gelirse olay kendiliğinden açılır. Denetim izine aynı
+  analizle `closed → open` ve "otomatik yeniden açıldı" gerekçesi yazılır. Kişinin
+  kapattığı olay kapalı kalır; yeniden oynatma durumu değiştirmez. Aynı deneyde 20/20
+  olay açıldı ve kuyruğa girdi. Eski bir veritabanında bu yolla gizlenmiş olaylar geçişle
+  açılmaz; aynı pencerenin bir sonraki analizi onları açar.
+- **Panel.** Denetim izinde yeni gerekçe Türkçe gösterilir; CSV yükleme notu bunu yazar.
+
 ## 0.25.1 — Nihai alıcı değerlendirmesi: saha ekipmanı etiketi (motor 0.11.0)
 
 Alıcının nihai değerlendirmesinden yalnız etiket rötuşu koda geçti; motor, model ve kayıt

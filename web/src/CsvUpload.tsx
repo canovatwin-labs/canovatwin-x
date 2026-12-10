@@ -240,7 +240,8 @@ export function CsvUpload({
         </li>
         <li>
           Belirti bulunmayan sonuçlar inceleme kuyruğuna girmez: olay otomatik kapatılır ve
-          istenirse yeniden açılır.
+          istenirse yeniden açılır. Aynı pencerenin sonraki bir analizi bulgu verirse olay
+          kendiliğinden yeniden açılır.
         </li>
       </ul>
       {error !== undefined && <ErrorNotice error={error} />}
