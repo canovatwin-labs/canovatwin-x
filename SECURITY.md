@@ -2,7 +2,7 @@
 
 ## Desteklenen kapsam
 
-0.25.x araştırma prototipi yalnızca tek kullanıcılı yerel kullanım içindir:
+0.26.x araştırma prototipi yalnızca tek kullanıcılı yerel kullanım içindir:
 sentetik veriyle ve kullanıcının kendi bilgisayarında yüklediği CSV dosyalarıyla.
 API yalnızca `127.0.0.1` üzerinde dinler. İnternete veya tesis ağına açık üretim
 servisi olarak doğrulanmamıştır. Gerçek PLC adaptörü ve fiziksel komut yürütme

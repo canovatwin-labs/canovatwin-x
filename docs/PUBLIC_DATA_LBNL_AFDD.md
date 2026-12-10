@@ -154,6 +154,24 @@ kapsamda otomatik kapatmanın bedelidir: "belirti yok", "arıza yok" demek deği
 `report.json` yöntem başına `observation_days`, `days.csv` her gün için `observations`
 sütununu taşır.
 
+### Sakin sonucun koşulları (motor 0.12.0)
+
+Motor 0.12.0, "belirti yok" sonucuna koşul ekler: pencere en az 60 s ve 30 örnek olmalı;
+eksik kanallı kaynakta giriş donmamış ya da bütün pencerede tek değer göstermemiş olmalı,
+5 °C'nin altına inmemeli ve dönüş ile besleme havası arasındaki fark ortalama 1 °C'nin
+altında kalmamalı ([THESIS_CONCLUSION.md](THESIS_CONCLUSION.md) bölüm 3). Aynı 62 gün
+yeniden çalıştırıldı; `days.csv`'nin 372 gün/yöntem satırı ve `report.json` (sürüm ve
+süreler dışında) 0.11.0 ile birebir aynıdır. Yukarıdaki tablo değişmez.
+
+Eşikler bu veriye bakılarak da seçildi. Vekil eşlemede (giriş yerine besleme havası) en
+düşük değer 6,67 °C'dir; 5 °C'nin altına inen gün yoktur. 10 °C alt sınır 18 arızalı günü
+işaretlerdi (17'si RTU, 1'i SZVAV); RTU dosyasında arızasız gün olmadığından bu değerlerin
+arızadan mı, olağan besleme sıcaklığından mı geldiği ayırt edilemez. Arızasız günlerde
+dönüş ile besleme arasındaki en küçük ortalama fark 2,05 °C'dir. Girişin donmasını dönüş
+havasına karşı denetlemek 13 arızasız MZVAV-2-1 gününün 10'unu yanlış işaretlerdi; motor
+bu yüzden besleme havasını kullanır. Yeni koşullar 35 kaçırılmış arızalı günün hiçbirini
+yakalamaz.
+
 ### Kanal kapsamı (motor 0.9.0)
 
 Aynı 62 gün motor 0.9.0 ile yeniden çalıştırıldı ve her pencere için kanal kapsama

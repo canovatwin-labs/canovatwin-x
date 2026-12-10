@@ -16,7 +16,7 @@ from ..telemetry import Scenario
 from ..timezones import TIMEZONE_PATTERN
 
 API_VERSION = "1.0"
-APPLICATION_VERSION = "0.25.2"
+APPLICATION_VERSION = "0.26.0"
 
 
 class AnalyzeBody(Contract):

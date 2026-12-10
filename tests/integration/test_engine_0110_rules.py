@@ -17,7 +17,7 @@ from canovatwin.identity import incident_identifier
 from canovatwin.operating import GenerationMetadata, OperatingConditions, generate_operating_case
 from canovatwin.persistence.models import IncidentStatus, RecordedAnalysis
 from canovatwin.persistence.sqlite import SQLiteRepository
-from canovatwin.policy import IDENTITY_EXCLUDED, Policy, replay_policy
+from canovatwin.policy import IDENTITY_EXCLUDED, REPLAYABLE_ENGINE_VERSIONS, Policy, replay_policy
 from canovatwin.supervisor import Supervisor
 from canovatwin.telemetry import Scenario
 from canovatwin.version import ENGINE_VERSION
@@ -56,12 +56,14 @@ def codes(report):
 
 
 def test_engine_version():
-    assert ENGINE_VERSION == "0.11.0"
+    # Engine 0.12.0 adds what a calm result needs (test_engine_0120_rules); 0.11.0 replays.
+    assert ENGINE_VERSION == "0.12.0" and "0.11.0" in REPLAYABLE_ENGINE_VERSIONS
 
 
 @pytest.mark.parametrize("seed", range(5))
 def test_a_clean_four_channel_file_says_nothing_was_found_on_the_measured_channels(seed):
-    result = run(partial(case(Scenario.NORMAL, seed).window))
+    """Engine 0.11.0's rules; engine 0.12.0 adds the air difference to the message."""
+    result = run(partial(case(Scenario.NORMAL, seed).window), replay_policy(Policy(), "0.11.0"))
     report = result.report
     assert result.status == "completed" and report.status == "insufficient_data"
     assert codes(report) == [PARTIAL_CLEAR, "QUALITY_UNMEASURED_CHANNELS"]

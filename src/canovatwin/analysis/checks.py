@@ -70,10 +70,27 @@ UNMEASURED_CHANNELS_CHECK = (
     "Teşhis için eksik kanalları (fan komutu ve geri bildirimi, hava debisi, soğutma gücü) veri "
     "toplayıcıdan dışa aktarıp yeniden yükleyin; yoksa ölçüm eklemeyi değerlendirin."
 )
+# Engine 0.12.0.
+LOW_TEMPERATURE_CHECK = (
+    "Giriş sensörünün birimini (°C, °F, K) ve kanal eşlemesini kontrol edin; kabin önünde bağımsız "
+    "bir termometreyle ölçün."
+)
+AIR_DELTA_CHECK = (
+    "Soğutma ünitesinin çalıştığını (kompresör, valf, soğutma suyu sıcaklığı) ve dönüş ile besleme "
+    "sensörlerinin doğru yerde olup doğru kanala eşlendiğini kontrol edin."
+)
+LONGER_WINDOW_CHECK = (
+    "Daha uzun bir ölçüm penceresi yükleyin (gözlemde yazan en kısa süre ve örnek sayısı kadar) ve "
+    "analizi yeniden çalıştırın."
+)
 # Observations that call for a check of their own, after the candidates' checks.
 OBSERVATION_CHECKS = {
+    "CALM_WINDOW_TOO_SHORT": LONGER_WINDOW_CHECK,
     "QUALITY_INLET_UNCHANGED_S": UNCHANGED_SENSOR_CHECK,
+    "QUALITY_INLET_CONSTANT_S": UNCHANGED_SENSOR_CHECK,
     "QUALITY_REFERENCE_INLET_UNCHANGED_S": UNCHANGED_SENSOR_CHECK,
+    "MEASURED_LOW_TEMPERATURE": LOW_TEMPERATURE_CHECK,
+    "MEASURED_LOW_AIR_DELTA": AIR_DELTA_CHECK,
     "COOLING_CAPACITY_LIMIT": CAPACITY_CHECK,
     "MEASURED_TEMPERATURE_RISE": CONFIRM_TEMPERATURE_CHECK,
     "MEASURED_HIGH_TEMPERATURE": CONFIRM_TEMPERATURE_CHECK,

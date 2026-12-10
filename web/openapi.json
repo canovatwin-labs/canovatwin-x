@@ -1920,7 +1920,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.25.2",
+            "default": "0.26.0",
             "title": "Application Version",
             "type": "string"
           },
@@ -2652,11 +2652,28 @@
             "title": "High Inlet C",
             "type": "number"
           },
+          "inlet_without_reference": {
+            "default": true,
+            "title": "Inlet Without Reference",
+            "type": "boolean"
+          },
           "load_increase_kw": {
             "default": 1.0,
             "exclusiveMinimum": 0,
             "title": "Load Increase Kw",
             "type": "number"
+          },
+          "low_inlet_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 5.0,
+            "title": "Low Inlet C"
           },
           "max_age_s": {
             "default": 60.0,
@@ -2722,12 +2739,51 @@
             "title": "Measured Only Anomaly",
             "type": "boolean"
           },
+          "min_air_delta_c": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 1.0,
+            "title": "Min Air Delta C"
+          },
           "min_airflow_efficiency": {
             "default": 0.8,
             "exclusiveMinimum": 0,
             "maximum": 1,
             "title": "Min Airflow Efficiency",
             "type": "number"
+          },
+          "min_clear_samples": {
+            "anyOf": [
+              {
+                "minimum": 2,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 30,
+            "title": "Min Clear Samples"
+          },
+          "min_clear_span_s": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 60.0,
+            "title": "Min Clear Span S"
           },
           "min_cooling_efficiency": {
             "default": 0.8,
@@ -2832,6 +2888,14 @@
       "QualityResult": {
         "additionalProperties": false,
         "properties": {
+          "calm_limits": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            },
+            "title": "Calm Limits",
+            "type": "array"
+          },
           "evidence": {
             "items": {
               "$ref": "#/components/schemas/Evidence"
@@ -2894,7 +2958,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.25.2",
+            "default": "0.26.0",
             "title": "Application Version",
             "type": "string"
           },
@@ -4585,7 +4649,7 @@
   },
   "info": {
     "title": "CanovaTwin X",
-    "version": "0.25.2"
+    "version": "0.26.0"
   },
   "openapi": "3.1.0",
   "paths": {

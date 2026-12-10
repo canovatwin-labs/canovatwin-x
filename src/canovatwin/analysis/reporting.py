@@ -6,6 +6,11 @@ from ..state import AnalysisContext
 from .checks import next_checks
 from .signature import signature_from
 
+SHORT_WINDOW_SUMMARY = (
+    'Kurallar bir anormallik bulmadı, ama pencere "belirti yok" demek için çok kısa; daha uzun bir '
+    "pencere incelenmeli."
+)
+
 
 def compose_report(ctx: AnalysisContext) -> TechnicalReport:
     if ctx.quality is None or ctx.verification is None or not ctx.verification.passed:
@@ -40,6 +45,16 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
             + ctx.quality.issues
             + (ctx.missing_data.observations if ctx.missing_data else ())
         )
+    elif not ctx.quality.usable and ctx.quality.calm_limits:
+        # Engine 0.12.0: the measured channels showed nothing, but the window is too short
+        # to call that calm.
+        status = "insufficient_data"
+        summary = SHORT_WINDOW_SUMMARY
+        observations = (
+            ctx.quality.calm_limits
+            + ctx.quality.issues
+            + (ctx.missing_data.observations if ctx.missing_data else ())
+        )
     elif not ctx.quality.usable:
         status = "insufficient_data"
         summary = "Veri kalitesi fiziksel arıza teşhisine yeterli değil; belirtilen ölçümler incelenmeli."
@@ -48,6 +63,10 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
         status = "needs_review"
         summary = "Anormallik bulundu; aday nedenler ve karşı kanıtlar mühendis incelemesi gerektiriyor."
         observations = ctx.anomaly.observations
+    elif ctx.quality.calm_limits:
+        status = "insufficient_data"
+        summary = SHORT_WINDOW_SUMMARY
+        observations = ctx.quality.calm_limits
     else:
         status = "clear"
         summary = "Bu zaman penceresinde uygulanan örnek kurallar bir anormallik bulmadı."

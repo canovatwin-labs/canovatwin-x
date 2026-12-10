@@ -2,7 +2,7 @@
 
 **A simulation-first digital twin for investigating data-center cooling faults.**
 
-Application **0.25.2** · analysis engine **0.11.0** · research prototype ·
+Application **0.26.0** · analysis engine **0.12.0** · research prototype ·
 [MIT License](LICENSE)
 
 ## Purpose

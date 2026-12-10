@@ -1,6 +1,6 @@
 # Tez için sonuç
 
-7 Aralık 2026 · Motor 0.11.0 · Sınıflandırıcı `fault-signature-v2`
+10 Aralık 2026 · Motor 0.12.0 · Sınıflandırıcı `fault-signature-v2`
 
 CanovaTwin X, veri merkezi soğutmasındaki arızalar için çok uzmanlı, kanıt izli bir
 inceleme akışıdır. Bütün eğitim ve testler **dijital ikizle üretilmiş sentetik veriyle**
@@ -112,7 +112,7 @@ aralığı payı daraltır. Panel raporu bu ölçümü ve "orantılı mı" okuma
 kayıtlı rapor metni, eski kayıtlar birebir yeniden oynatılsın diye değiştirilmedi.
 Ölçüm: `scripts/experiments/fan_step_test.py`.
 
-## 3. Dış incelemenin diğer bulguları (motor 0.7.0–0.11.0)
+## 3. Dış incelemenin diğer bulguları (motor 0.7.0–0.12.0)
 
 Bütün sayılar `scripts/experiments/review_conditions.py` ile yeniden üretilir (sentetik
 veri, varsayılan koşul, 360 örnek).
@@ -312,18 +312,64 @@ ederken ortanca 1,1 °C yükseldi. Durum değişmedi. Panelin "Ne oldu?" cümles
 arttıysa "artış yük artışıyla uyumlu" der ve olası neden "Yük artışıyla uyumlu · arıza
 adayı değil" olur. Olay listesi de aynı kısa ifadeleri kullanır (A4).
 
+**Sakin sonucun koşulları (motor 0.12.0, sistem denetimi bulgu 2 ve 3).** 10 Aralık
+sistem denetimi, motor 0.11.0'ın bazı hatalı dosyaları da "belirti yok" saydığını buldu:
+kural yalnız giriş sıcaklığının artışına ve en yüksek değerine bakıyordu, pencere süresine
+hiç bakmıyordu. Motor 0.12.0 sakin sonuca dört koşul ekler:
+
+- Eksik kanallı kaynakta, referans sensörü yoksa, giriş sıcaklığı besleme havası en az
+  0,25 °C değişirken 60 s aynı kalmamalı; besleme ölçülmüyorsa bütün pencerede tek değer
+  göstermemeli. Aksi halde donmuş sensör bildirilir ("veri yetersiz").
+- Eksik kanallı kaynakta giriş 5 °C'nin altına inmemeli (ASHRAE A3 ve A4 sınıflarında
+  izin verilen en düşük giriş).
+- Eksik kanallı kaynakta dönüş ile besleme havası arasındaki fark ortalama 1 °C'nin
+  altında kalmamalı. Bu ikisi "inceleme gerekli" verir; neden adayı üretilmez.
+- Her kaynakta pencere en az 60 s ve 30 örnek olmalı. Daha kısa pencerede ne "belirti yok" ne de 11
+  kanallı "arıza bulunmadı" verilir; sonuç "veri yetersiz" kalır. Anormallik bulunursa ne
+  kadar kısa olursa olsun bildirilir.
+
+Aynı dosyalar iki motorla çalıştırıldı (varsayılan normal pencere, dört kanal, CSV yolu,
+tohum 0–19; "belirti yok" alan pencere sayısı):
+
+| Dosya | Motor 0.11.0 | Motor 0.12.0 | Motor 0.12.0 sonucu |
+|---|---|---|---|
+| Değiştirilmemiş | 20/20 | 20/20 | belirti yok |
+| Giriş 30. örnekten sonra donmuş | 20/20 | 0/20 | veri yetersiz (donmuş sensör) |
+| Giriş 28 °C düşük (yaklaşık −5 °C) | 20/20 | 0/20 | inceleme gerekli (düşük sıcaklık) |
+| Besleme = dönüş | 20/20 | 0/20 | inceleme gerekli (fark yok) |
+| İlk 3 satır | 20/20 | 0/20 | veri yetersiz (pencere kısa) |
+| İlk 30 satır (29 s) | 20/20 | 0/20 | veri yetersiz (pencere kısa) |
+| İlk 61 satır (60 s) | 20/20 | 20/20 | belirti yok |
+
+Eşikler ölçümle seçildi. İkizin 11 senaryosunda, iki koşulda, en düşük giriş 21,7 °C ve
+en küçük ortalama dönüş–besleme farkı 4,2 °C oldu. Hiçbir pencerede giriş, besleme
+değişirken 60 s aynı kalmadı. LBNL vekil eşlemesinde (giriş yerine besleme havası) en
+düşük değer 6,7 °C, arızasız günlerde en küçük fark 2,05 °C'dir. 10 °C alt sınır 18
+arızalı günü işaretlerdi (17'si çatı tipi ünitede). O dosyada arızasız gün olmadığı için
+bu düşük değerlerin arızadan mı, olağan besleme sıcaklığından mı geldiği ayırt edilemez;
+kural bir veri merkezi girişi içindir. 5 °C bu verideki hiçbir günü işaretlemez. Dönüş
+havasına karşı donma kontrolü de 0,25 °C şartıyla 13 arızasız MZVAV gününün 10'unu
+yanlış işaretlerdi. Bu yüzden 5 °C ve besleme havası seçildi. 60 s donmuş sensör kuralının süresi, 30 örnek
+API'nin en küçük senaryo penceresidir. Kalan: BT yükü sabit 0 kW olan dosya, giriş
+sıcaklığı değişiyorsa hâlâ "belirti yok" alır; donmuş yük sensörü ile gerçekten boş oda
+bu kanallardan ayırt edilemez. Ölçüm: `scripts/experiments/review_conditions.py calm`;
+testler `tests/integration/test_engine_0120_rules.py`.
+
 **Değişmeyenler ve eski kayıtlar.** 22 vakalık uçtan uca değerlendirmenin bütün vaka
-sonuçları motor 0.6.1, 0.7.0, 0.8.0, 0.9.0, 0.10.0 ve 0.11.0'da aynıdır; yalnız süreler
-değişti (0.10.0 ile 0.11.0 arasında 66 yöntem/vaka satırı karşılaştırıldı). Bu bölümdeki
-donma, çözünürlük, kapasite, fan ve sapma ölçümleri de 0.11.0'da aynıdır (aynı betik iki
-motorda çalıştırıldı; eksik kanal kuralı yalnız ölçülmeyen kanalı olan pencereye, "belirti
-yok" sonucu yalnız ölçülen kanallarda anormallik olmayan böyle bir pencereye uygulanır).
+sonuçları motor 0.6.1, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.11.0 ve 0.12.0'da aynıdır; yalnız
+süreler değişti (0.11.0 ile 0.12.0 arasında 66 yöntem/vaka satırı karşılaştırıldı). Bu
+bölümdeki donma, çözünürlük, kapasite, fan, sapma, dört kanal ve soğutma kaybı şiddeti
+ölçümleri de 0.12.0'da aynıdır (aynı betik iki motorda çalıştırıldı; eksik kanal kuralı
+yalnız ölçülmeyen kanalı olan pencereye, "belirti yok" sonucu yalnız ölçülen kanallarda
+anormallik olmayan böyle bir pencereye uygulanır; ölçümlerin pencereleri 60 s ve 30
+örnekten uzundur).
 Eski kayıtlar, sonradan eklenen kurallar kapalı olarak yeniden oynatılır ve birebir aynı
 sonucu verir: motor 0.6.1 kayıtları üç kural kapalı, motor 0.7.0 kayıtları ölçüm adımı
 kuralı kapalı, motor 0.8.0 kayıtları bildirilen çözünürlük kapalı, motor 0.9.0 kayıtları
-eksik kanal kuralı kapalı, motor 0.10.0 kayıtları "belirti yok" sonucu kapalı (iki gerçek
-0.6.1, bir gerçek 0.7.0, bir gerçek 0.8.0, dört kanallı bir gerçek 0.9.0 ve dört kanallı
-normal bir gerçek 0.10.0 kaydıyla test edildi). Yeniden oynatma olayın durumunu
+eksik kanal kuralı kapalı, motor 0.10.0 kayıtları "belirti yok" sonucu kapalı, motor
+0.11.0 kayıtları sakin sonucun koşulları kapalı (iki gerçek 0.6.1, bir gerçek 0.7.0, bir
+gerçek 0.8.0, dört kanallı bir gerçek 0.9.0, dört kanallı normal bir gerçek 0.10.0 ve
+girişi donmuş dört kanallı bir gerçek 0.11.0 kaydıyla test edildi). Yeniden oynatma olayın durumunu
 değiştirmez; bu sürümden önce açılmış olaylar kendiliğinden kapanmaz.
 
 ## 4. Gerçek bina verisi: 44 arızalı günün 0'ında teşhis
@@ -393,7 +439,10 @@ ve panel bunu her sonuçta yazar. Bina santrali bir veri merkezi ünitesi olmad�
 sayı bir saha kaçırma oranı değildir; ama pilotta ölçülmesi gereken ilk risk budur
 (bölüm 8). Kuyruğa giren günler böylece arızalı günlerin 9/44'ü, arızasız günlerin
 0/18'idir. Ölçüm: `scripts/experiments/lbnl_afdd_review.py`; `report.json` yöntem başına
-`observation_days`, `days.csv` her gün için `observations` sütununu taşır.
+`observation_days`, `days.csv` her gün için `observations` sütununu taşır. Motor 0.12.0
+ile aynı 62 gün yeniden çalıştırıldı; gün gün gözlemler değişmedi (35/44 ve 18/18 "belirti
+yok"). Sakin sonucun yeni koşulları bu verideki 35 kaçırılmış arızalı günün hiçbirini
+yakalamaz: o günlerde ölçülen kanallar düzgündür (bölüm 3).
 
 ## 5. Savunulabilir ve savunulamaz iddialar
 
@@ -447,8 +496,10 @@ Bunlar bu turda düzeltilmeye çalışılmadı; tezde sınır olarak yazılır.
 3. **0,5 °C sensör sapması yakalanmaz, 1 °C yakalanır.** 0,3 ve 0,5 °C: 0/20; 1 °C:
    20/20 (bölüm 3).
 4. **Donma kontrolü yalnız iki sıcaklık sensöründe.** Giriş ve referans sıcaklık
-   sensörü birbirine karşı denetlenir. Fan geri bildirimi, hava debisi, soğutma gücü,
-   IT yükü, nem, üfleme, dönüş ve ortam sıcaklığı donarsa uyarı verilmez. Kaba
+   sensörü birbirine karşı denetlenir; referans yoksa giriş besleme havasına karşı ya da
+   bütün pencerede tek değer gösterip göstermediğine göre denetlenir (motor 0.12.0). Fan
+   geri bildirimi, hava debisi, soğutma gücü, IT yükü, nem, üfleme, dönüş ve ortam
+   sıcaklığı donarsa uyarı verilmez. Kaba
    çözünürlükte iki sıcaklık sensörünün donması da daha az yakalanır (bölüm 3).
 5. **Panelden CSV yükleme dar tutuldu.** Panel bir CSV dosyasını `canovatwin-dataset`
    ile aynı doğrulayıcıdan geçirip analiz eder: en fazla 1 MB, virgül ya da noktalı
@@ -456,9 +507,9 @@ Bunlar bu turda düzeltilmeye çalışılmadı; tezde sınır olarak yazılır.
    dilimi. Dosyanın tamamı biçim için denetlenir (en çok 100.000 satır), ama **yalnız son
    3–600 satır incelenir**; rapor ve panel bunu dosya adıyla birlikte yazar. Eşlenmeyen
    kanal "ölçülmüyor" sayılır; 11 kanalın hepsi yoksa neden teşhisi yapılmaz, yalnız
-   ölçülen giriş sıcaklığındaki anormallik nedensiz bildirilir; anormallik yoksa
-   "ölçülen kanallarda belirti yok (kısmi kapsam)" denir ve olay otomatik kapanır
-   (bölüm 3 ve 4). Dosya elle yüklenir; canlı bağlantı yoktur. Yüklenen dosyalar
+   ölçülen kanallardaki anormallik nedensiz bildirilir; anormallik yoksa ve pencere en az
+   60 s ve 30 satırsa "ölçülen kanallarda belirti yok (kısmi kapsam)" denir ve olay
+   otomatik kapanır (bölüm 3 ve 4). Dosya elle yüklenir; canlı bağlantı yoktur. Yüklenen dosyalar
    varsayılan olarak sentetik ünitelerden ayrı "Saha verisi (yüklenen)" ekipmanına
    kaydedilir.
 6. **Olasılıklar kalibre edilmedi.** Panel güven düzeyini Yüksek (≥ 0,80), Orta
@@ -476,7 +527,9 @@ Bunlar bu turda düzeltilmeye çalışılmadı; tezde sınır olarak yazılır.
 ## 7. Sahaya geçmek ve gelecek çalışma
 
 Kod bu turdan sonra donduruldu (uygulama 0.25.1, motor 0.11.0). Sistem denetiminden sonra
-yalnız otomatik yeniden açma hatası düzeltildi (uygulama 0.25.2, motor değişmedi).
+yalnız otomatik yeniden açma hatası düzeltildi (uygulama 0.25.2, motor değişmedi), sonra
+sakin sonucun koşulları eklendi (uygulama 0.26.0, motor 0.12.0; bölüm 3). Denetimin kalan
+bulguları (ileri tarihli başlangıç, gelecek tarihli CSV, API sınırları, metin) açık kalır.
 Aşağıdakiler tezde gelecek çalışma olarak kalır.
 
 1. Hedef tesisin kendi kanalları: en azından IT yükü, fan komutu ve fan geri bildirimi,

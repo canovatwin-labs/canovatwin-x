@@ -22,6 +22,7 @@ import {
   uploadNote,
   whatHappened,
 } from '../src/Report';
+import { likelyCause, observationTitle } from '../src/labels';
 import { seriesSegments, TemperatureChart } from '../src/Telemetry';
 import { data } from './fixtures';
 import partialFixture from './fixtures/partial.json';
@@ -222,6 +223,38 @@ describe('what happened, in one sentence', () => {
     );
     expect(whatHappened(withObservations('insufficient_data', []))).toBe(
       'Teşhis için veri yeterli değil.',
+    );
+  });
+  it('names the engine 0.12.0 findings in the same sentence (system audit)', () => {
+    expect(
+      whatHappened(
+        withObservations('insufficient_data', [
+          'CALM_WINDOW_TOO_SHORT',
+          'QUALITY_UNMEASURED_CHANNELS',
+        ]),
+      ),
+    ).toBe(
+      'Teşhis için veri yeterli değil: pencere "belirti yok" demek için çok kısa ve kaynak bazı kanalları hiç ölçmüyor.',
+    );
+    expect(
+      whatHappened(
+        withObservations('insufficient_data', [
+          'QUALITY_UNMEASURED_CHANNELS',
+          'QUALITY_INLET_CONSTANT_S',
+        ]),
+      ),
+    ).toBe(
+      'Teşhis için veri yeterli değil: kaynak bazı kanalları hiç ölçmüyor ve giriş sıcaklığı pencere boyunca tek bir değer gösteriyor.',
+    );
+    expect(observationTitle('CALM_WINDOW_TOO_SHORT')).toBe('Pencere çok kısa');
+    expect(observationTitle('QUALITY_INLET_CONSTANT_S')).toBe('Giriş sıcaklığı hiç değişmiyor');
+    expect(observationTitle('MEASURED_LOW_TEMPERATURE')).toBe('Ölçülen kanallarda düşük sıcaklık');
+    expect(observationTitle('MEASURED_LOW_AIR_DELTA')).toBe('Dönüş ile besleme arasında fark yok');
+    expect(likelyCause('needs_review', null, false, ['MEASURED_LOW_AIR_DELTA'])).toBe(
+      'Neden belirlenemedi (kısmi kapsam)',
+    );
+    expect(likelyCause('insufficient_data', null, false, ['CALM_WINDOW_TOO_SHORT'])).toBe(
+      'Veri yetersiz',
     );
   });
 });
