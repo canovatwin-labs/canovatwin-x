@@ -2,8 +2,14 @@
 
 10 Aralık 2026 · Motor 0.12.0 · Sınıflandırıcı `fault-signature-v2`
 
-CanovaTwin X, veri merkezi soğutmasındaki arızalar için çok uzmanlı, kanıt izli bir
-inceleme akışıdır. Bütün eğitim ve testler **dijital ikizle üretilmiş sentetik veriyle**
+CanovaTwin X, veri merkezi soğutmasındaki arızalar için kanıt izli bir inceleme
+akışıdır. Akış 12 uzman rolüne bölünmüştür, ama rollerin hepsi deterministik koddur:
+veri kalitesi, sinyal ve anormallik kuralları, adayları sıralayan tek bir öğrenilmiş
+sınıflandırıcı (`fault-signature-v2`), geçmiş eşleştirme, anahtar sözcükle belge arama,
+what-if hesabı ve kanıt doğrulaması. Dil modeli çağrısı yoktur. Eleştirmen rolü
+adayların sırasını değiştirmez; yalnız karşı kanıtı olan adayı nihai listeden çıkarır.
+22 vakalık değerlendirmede eleştirmen hiçbir adayı çıkarmadı (20 vakadaki 22 adayın
+hepsi "korundu"). Bütün eğitim ve testler **dijital ikizle üretilmiş sentetik veriyle**
 yapıldı. Tek gerçek veri denemesi halka açık bina klima verisidir ve aşağıda ayrı
 raporlanmıştır. Sentetik sonuçlar saha başarısı değildir.
 
@@ -448,19 +454,27 @@ yakalamaz: o günlerde ölçülen kanallar düzgündür (bölüm 3).
 
 Savunulabilir:
 
-- Akış, sentetik ikizde alarmı kaçırmaz. Öğrenilmiş imza, aday sıralamasını kural
+- Sentetik ikizde, 11 kanallı pencerelerde akış arızaların çok büyük kısmında alarm
+  verir: 22 vakalık değerlendirmede 20 arızanın 20'sinde, 4.000 pencerelik testte
+  arızalı 3.546 pencerenin 3.512'sinde (%99,0). Öğrenilmiş imza, aday sıralamasını kural
   tabanlı yönteme göre belirgin biçimde iyileştirir.
+- Sentetik test kümesinde model olasılıkları iyi ayarlıdır: kalibrasyon hatası (ECE, 10
+  aralık) 0,005. Bu yalnız ikizin kendi dağılımında ölçüldü.
 - Her aday ham ölçümden yeniden hesaplanan kanıta bağlıdır. Veri yetersizse sistem
   teşhis uydurmaz, çekimser kalır.
 
 Savunulamaz:
 
+- "Akış sentetik ikizde hiçbir arızayı kaçırmaz." Testte arızalı pencerelerin %1'i
+  alarmsız kaldı (34/3.546). Küçük arızalar kaçar: 0,5 °C sensör sapması 0/20, dört
+  kanallı dosyada şiddeti 0,4 ve altındaki soğutma kaybı 0/20 (bölüm 3).
 - "Sistem gerçek tesiste %95 doğrulukla arıza bulur." Saha doğruluğu hiç ölçülmedi.
 - "Fan kaybı ile fan uyumsuzluğu güvenilir biçimde ayrılır." Pasif ölçümle isabet
   yaklaşık %81'dir. Fan adım testi ikizde 160/160 ayırdı, ama gürültüsüz ikizde ve
   kısmen kurgu gereği; sahada ölçülmedi (bölüm 2).
-- "«Yüksek güven» arızanın gerçek olasılığıdır." Model olasılıkları kalibre edilmedi.
-  Panel bu yüzden Yüksek / Orta / Düşük güven yazar; sayı yalnız açılır ayrıntıda ve
+- "«Yüksek güven» arızanın gerçek olasılığıdır." Model olasılıkları sahada kalibre
+  edilmedi; ayrı bir kalibrasyon adımı da yoktur. Sentetik testteki düşük ECE gerçek
+  tesisteki olasılığı göstermez. Panel bu yüzden Yüksek / Orta / Düşük güven yazar; sayı yalnız açılır ayrıntıda ve
   "kalibre edilmedi" notuyla durur.
 - Komut satırının referans üretecindeki küçük model hatası bir doğrulama değildir. O
   üretici modelle aynı denklemi ve parametreleri kullanır; bu değer yalnızca
@@ -513,9 +527,11 @@ Bunlar bu turda düzeltilmeye çalışılmadı; tezde sınır olarak yazılır.
    otomatik kapanır (bölüm 3 ve 4). Dosya elle yüklenir; canlı bağlantı yoktur. Yüklenen dosyalar
    varsayılan olarak sentetik ünitelerden ayrı "Saha verisi (yüklenen)" ekipmanına
    kaydedilir.
-6. **Olasılıklar kalibre edilmedi.** Panel güven düzeyini Yüksek (≥ 0,80), Orta
-   (0,50–0,80) ve Düşük (< 0,50) diye gösterir. Güven bantları sabit eşiklerden gelir;
-   okumayı kolaylaştırır, sahadaki gerçek olasılığı göstermez.
+6. **Olasılıklar kalibre edilmedi.** Ayrı bir kalibrasyon adımı uygulanmadı;
+   sentetik test kümesinde kalibrasyon hatası (ECE) 0,005 ölçüldü, sahada ölçülmedi.
+   Panel güven düzeyini Yüksek (≥ 0,80), Orta (0,50–0,80) ve Düşük (< 0,50) diye
+   gösterir. Güven bantları sabit eşiklerden gelir; okumayı kolaylaştırır, sahadaki
+   gerçek olasılığı göstermez.
 7. **Eksik kanalda küçük arıza kaçar.** Dört kanallı dosyada yarım şiddetteki soğutma
    kaybı 20 pencerenin 15'inde, şiddeti 0,4 ve altındaki soğutma kaybı hiçbirinde
    yakalanmadı (eşik 1 °C giriş artışı; 11 kanalla hepsi 20/20). Bu pencereler "ölçülen
@@ -531,8 +547,9 @@ Kod bu turdan sonra donduruldu (uygulama 0.25.1, motor 0.11.0). Sistem denetimin
 yalnız otomatik yeniden açma hatası düzeltildi (uygulama 0.25.2, motor değişmedi), sonra
 sakin sonucun koşulları eklendi (uygulama 0.26.0, motor 0.12.0; bölüm 3), sonra API
 sınırları düzeltildi (uygulama 0.26.1: ileri tarihli başlangıç 500 yerine 422 verir,
-sunucu saatinden ileri tarihli CSV ve sentetik üniteye CSV reddedilir). Denetimin kalan
-bulguları (metin ve küçük sınırlar) açık kalır.
+sunucu saatinden ileri tarihli CSV ve sentetik üniteye CSV reddedilir). Uygulama
+0.26.2'de tez ve README metni düzeltildi (alarm iddiası, rollerin ne olduğu, kalibrasyon,
+kısmi kapsam sınırları). Denetimin kalan küçük bulguları (9–12) açık kalır.
 Aşağıdakiler tezde gelecek çalışma olarak kalır.
 
 1. Hedef tesisin kendi kanalları: en azından IT yükü, fan komutu ve fan geri bildirimi,
@@ -595,7 +612,8 @@ izlenebilir sayılar ve açık yazılmış sınırlar.
    ekipman yalnız yapılandırma dosyasından eklenir ve panelde yalnız ayarları görünür.
    Çok sayıda ünite ve eşzamanlı yazma için sunucu veritabanı (PostgreSQL, ölçümler için
    TimescaleDB), tesis–salon–ünite hiyerarşisi, yedekleme ve kayıt saklama süresi gerekir.
-5. **Kalibrasyon.** Model olasılıkları kalibre edilmedi. Sahadan etiketli pencerelerle
+5. **Kalibrasyon.** Model olasılıkları sahada kalibre edilmedi (sentetik testte ECE
+   0,005). Sahadan etiketli pencerelerle
    kalibrasyon ve güvenilirlik eğrisi gerekir; o zamana kadar panel yalnız Yüksek / Orta
    / Düşük güven gösterir.
 6. **Saha verisi ve yeniden eğitim.** Bölüm 7'deki kanallar ve etiketli saha pencereleri.

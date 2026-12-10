@@ -2,7 +2,7 @@
 
 **A simulation-first digital twin for investigating data-center cooling faults.**
 
-Application **0.26.1** · analysis engine **0.12.0** · research prototype ·
+Application **0.26.2** · analysis engine **0.12.0** · research prototype ·
 [MIT License](LICENSE)
 
 ## Purpose
@@ -13,7 +13,10 @@ It lets you study cooling faults before any access to physical control equipment
 
 - Twelve deterministic specialist roles check data quality, analyse signals, rank
   candidate causes with a classifier trained on digital-twin data, criticise the
-  candidates and verify every number against the raw measurements.
+  candidates and verify every number against the raw measurements. The roles are rules
+  plus that one classifier; no language model is involved. The critic only drops a
+  candidate that has contradicting evidence; it did not drop or reorder a candidate in
+  any of the 22 evaluation cases.
 - Every analysis is stored in SQLite with an audit trail and can be replayed.
 - A local React panel and API show incidents, evidence, charts and a printable report.
 - There is no command path to equipment, no cloud service and no LLM call. No company
@@ -65,19 +68,31 @@ Details, denominators and how each number is reproduced:
 - Fan loss and fan mismatch cannot be told apart reliably from passive measurements.
   The report says so and recommends a short fan step test, which separated them in the
   twin but has not been tried on a real fan.
-- Model probabilities are not calibrated. The panel shows High / Medium / Low
+- Model probabilities are not calibrated on field data, and no separate calibration
+  step is applied. On the synthetic test split the expected calibration error is 0.005
+  (10 bins); that holds only inside the twin. The panel shows High / Medium / Low
   confidence; the number sits in a folded detail marked "kalibre edilmedi".
 - Sensor offsets below 1 °C are not detected (0.5 °C: 0/20; 1 °C: 20/20).
-- Only the two inlet temperature sensors are checked for freezing, and only while the
-  zone temperature moves. With 1 °C sensors few freezes are caught (15 and 1 of 120).
+- Only the inlet temperature is checked for freezing: against the reference inlet
+  sensor, or, without one, against the supply air or for a single value over the whole
+  window (engine 0.12.0). With 1 °C sensors few freezes are caught (15 and 1 of 120).
   Other channels that freeze raise no warning.
 - What-if results come from a reduced, uncalibrated thermal model.
 - 24 of the 36 registered roles are planned, not implemented. Document search is
   keyword matching over local notes.
 - The panel accepts one CSV file at a time (up to 1 MB, last 3–600 rows analysed)
   through the same validator as `canovatwin-dataset`. Unmapped channels count as not
-  measured; without all 11 channels only data quality is diagnosed, and the channel
-  coverage report says which fault classes are out of reach.
+  measured, and the channel coverage report says which fault classes are out of reach.
+  Without all 11 channels no cause is diagnosed. An anomaly on the measured channels
+  (a rise, a high or very low inlet, no return–supply difference) is reported as
+  needing review without a cause. Otherwise the result is "no signs on measured
+  channels (partial coverage)" and the incident closes automatically; that result needs
+  a window of at least 60 s and 30 rows and an inlet that is not frozen.
+- That calm partial-coverage result is not evidence of health. On public building data
+  35 of 44 faulty days got it and were closed automatically: the controllers
+  compensated, so the measured supply air stayed normal. In a four-channel file from
+  the twin, cooling losses of severity 0.4 and below, communication loss and control
+  oscillation got it in 20 of 20 windows.
 - No physical device or PLC connection exists; it would be a separate, later stage.
 
 Development and quality gate: [DEVELOPMENT.md](docs/DEVELOPMENT.md) ·
