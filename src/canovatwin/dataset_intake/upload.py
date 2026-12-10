@@ -5,6 +5,7 @@ declared unmeasured, so the quality gate abstains instead of reporting lost sens
 """
 
 from datetime import UTC, datetime
+from pathlib import PurePosixPath
 from statistics import median
 
 from ..analysis.quality import BOUNDS
@@ -116,6 +117,19 @@ def read_upload(
         timezone=timezone,
     )
     return window, metadata
+
+
+# System audit, finding 10: direction controls make "x\u202egpj.csv" read as "xvsc.jpg".
+DIRECTION_CONTROLS = dict.fromkeys(
+    map(ord, "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+)
+
+
+def shown_file_name(name: str | None) -> str | None:
+    """The browser's file name as the record keeps it: no direction controls, no folders."""
+    if not name:
+        return None
+    return PurePosixPath(name.translate(DIRECTION_CONTROLS).replace("\\", "/")).name or None
 
 
 def check_not_ahead(last: datetime, latest: datetime) -> None:

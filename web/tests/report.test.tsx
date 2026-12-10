@@ -247,6 +247,17 @@ describe('what happened, in one sentence', () => {
       'Teşhis için veri yeterli değil: kaynak bazı kanalları hiç ölçmüyor ve giriş sıcaklığı pencere boyunca tek bir değer gösteriyor.',
     );
     expect(observationTitle('CALM_WINDOW_TOO_SHORT')).toBe('Pencere çok kısa');
+    expect(
+      whatHappened(
+        withObservations('insufficient_data', [
+          'CALM_WINDOW_TOO_LONG',
+          'QUALITY_UNMEASURED_CHANNELS',
+        ]),
+      ),
+    ).toBe(
+      'Teşhis için veri yeterli değil: pencere "belirti yok" demek için çok uzun ve kaynak bazı kanalları hiç ölçmüyor.',
+    );
+    expect(observationTitle('CALM_WINDOW_TOO_LONG')).toBe('Pencere çok uzun');
     expect(observationTitle('QUALITY_INLET_CONSTANT_S')).toBe('Giriş sıcaklığı hiç değişmiyor');
     expect(observationTitle('MEASURED_LOW_TEMPERATURE')).toBe('Ölçülen kanallarda düşük sıcaklık');
     expect(observationTitle('MEASURED_LOW_AIR_DELTA')).toBe('Dönüş ile besleme arasında fark yok');

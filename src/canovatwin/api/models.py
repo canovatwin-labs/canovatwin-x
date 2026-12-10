@@ -17,7 +17,7 @@ from ..telemetry import Scenario
 from ..timezones import TIMEZONE_PATTERN
 
 API_VERSION = "1.0"
-APPLICATION_VERSION = "0.26.2"
+APPLICATION_VERSION = "0.27.0"
 
 # System audit, finding 4: a generated window runs on from its start, so a start near the
 # ends of the calendar overflowed (500). Starts are kept to the years 2000-2099 (UTC).
@@ -66,7 +66,8 @@ class ScenarioBody(Contract):
     ] = "normal"
     profile: Literal["core6", "mvp12"] = "mvp12"
     count: int = Field(default=120, ge=30, le=600)
-    seed: int = 42
+    # System audit, finding 9: as the stream's seed, an integer JavaScript reads exactly.
+    seed: int = Field(default=42, ge=-(2**53 - 1), le=2**53 - 1)
     start: GenerationStart = None
     documents: tuple[TechnicalDocument, ...] | None = Field(default=None, max_length=8)
     capture_history: bool = True

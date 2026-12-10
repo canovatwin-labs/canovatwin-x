@@ -33,3 +33,20 @@ def test_security_policy_quotes_the_system_audit_limits():
     assert "`start` değeri 2000–2099 yılları (UTC) arasındadır" in TEXT
     assert MAX_FUTURE_S == 5 * 60 and "sunucu saatinden 5 dakikadan fazla ileride olan CSV" in TEXT
     assert "sentetik üniteye CSV\n  reddedilir" in TEXT
+
+
+def test_security_policy_quotes_the_minor_audit_limits():
+    """System audit, findings 9, 10 and 12 (application 0.27.0)."""
+    from canovatwin.api.models import ScenarioBody, StreamBody
+    from canovatwin.dataset_intake.upload import shown_file_name
+    from canovatwin.policy import Policy
+
+    flat = " ".join(TEXT.split())
+    for body in (ScenarioBody, StreamBody):
+        bounds = {type(m).__name__: m for m in body.model_fields["seed"].metadata}
+        assert (bounds["Ge"].ge, bounds["Le"].le) == (-(2**53 - 1), 2**53 - 1)
+    assert "`seed` ±(2^53 − 1) aralığındadır" in flat
+    assert shown_file_name("x‮gpj.csv") == "xgpj.csv"
+    assert "yön denetim karakterleri (U+202E gibi) atılır" in flat
+    assert Policy().max_elapsed_s == 5.0
+    assert "süre bütçesi duvar saatiyle 5 saniyedir" in flat and "`DEADLINE_EXCEEDED`" in flat

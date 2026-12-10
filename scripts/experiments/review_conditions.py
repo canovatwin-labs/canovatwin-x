@@ -4,16 +4,16 @@ Prints the numbers quoted in docs/THESIS_CONCLUSION.md: frozen temperature senso
 coarse sensor resolution, normal operation near cooling capacity, fan loss under hard
 conditions, small inlet sensor offsets, a four-channel site export (engines 0.10.0 and
 0.11.0), the panel's fan confidence band, how small a cooling loss a four-channel export
-still shows (buyer round 3, B6) and what a calm result needs (system audit, engine 0.12.0).
-Synthetic data only; nothing here is a field result.
+still shows (buyer round 3, B6) and what a calm result needs (system audit, engines 0.12.0
+and 0.13.0). Synthetic data only; nothing here is a field result.
 
     .venv/bin/python scripts/experiments/review_conditions.py \
-        [frozen|resolution|mixed|capacity|fan|bias|partial|fanband|severity|calm ...]
+        [frozen|resolution|mixed|capacity|fan|bias|partial|fanband|severity|calm|long ...]
 """
 
 import sys
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from itertools import product
 from statistics import fmean
 
@@ -262,17 +262,18 @@ def bias():
 SITE_EXPORT = {"inlet_c": "degC", "return_c": "degC", "supply_c": "degC", "it_load_kw": "kW"}
 
 
-def site_export(window, older=None):
+def site_export(window, older=None, step_s=1.0):
     """Analyse the window as a CSV with only SITE_EXPORT, the way the CSV route does.
 
-    ``older`` names an engine whose rules to use (its records' replay policy).
+    ``older`` names an engine whose rules to use (its records' replay policy); ``step_s``
+    reads the rows as that many seconds apart, with the route's limits for that interval.
     """
     lines = ["zaman," + ",".join(SITE_EXPORT)]
     lines += [
-        s.timestamp.isoformat()
+        (window.samples[0].timestamp + timedelta(seconds=step_s * i)).isoformat()
         + ","
         + ",".join("" if getattr(s, c) is None else repr(getattr(s, c)) for c in SITE_EXPORT)
-        for s in window.samples
+        for i, s in enumerate(window.samples)
     ]
     upload = upload_window(
         ("\n".join(lines) + "\n").encode(),
@@ -281,7 +282,7 @@ def site_export(window, older=None):
         asset_id=window.asset_id,
     )
     request = AnalysisRequest(window=upload, as_of=upload.samples[-1].timestamp)
-    policy = Policy.model_validate(default_policy(request).model_dump() | intake_limits(1.0, upload))
+    policy = Policy.model_validate(default_policy(request).model_dump() | intake_limits(step_s, upload))
     if older:
         policy = replay_policy(policy, older)
     return Supervisor(policy).run(request).report
@@ -313,6 +314,51 @@ def calm():
             statuses, calm_count, codes = Counter(), 0, Counter()
             for seed in range(20):
                 r = site_export(edit(case(Scenario.NORMAL, seed).window), engine)
+                statuses[r.status] += 1
+                calm_count += any(o.code == "PARTIAL_CLEAR" for o in r.observations)
+                codes.update(o.code for o in r.observations if o.code != "QUALITY_UNMEASURED_CHANNELS")
+            results[engine or ENGINE_VERSION] = (
+                f"{dict(statuses)} calm {calm_count}/20 {dict(sorted(codes.items()))}"
+            )
+        print(f"{label}: " + "; ".join(f"engine {k}: {v}" for k, v in results.items()))
+
+
+def long_window():
+    """System audit, finding 11: 600 rows read one an hour (25 days), seeds 0-19.
+
+    The rise rule compares the window's first and last third (200 rows, about 8 days here).
+    Engine 0.12.0 rules against the current ones; "calm" counts PARTIAL_CLEAR reports.
+    """
+    print("## Long windows: four-channel export, default normal, 600 rows, seeds 0-19")
+    edits = {
+        "hourly, unchanged": (3600, lambda w: w),
+        "hourly, inlet +3 degC for the last 24 rows (1 day)": (
+            3600,
+            lambda w: changed_from(w, 576, lambda s, _: {"inlet_c": s.inlet_c + 3}),
+        ),
+        "hourly, inlet +2 degC for the last 72 rows (3 days)": (
+            3600,
+            lambda w: changed_from(w, 528, lambda s, _: {"inlet_c": s.inlet_c + 2}),
+        ),
+        "hourly, inlet +3 degC for the last 200 rows (8 days)": (
+            3600,
+            lambda w: changed_from(w, 400, lambda s, _: {"inlet_c": s.inlet_c + 3}),
+        ),
+        "one row a minute (10 h), unchanged": (60, lambda w: w),
+        "one row a minute, inlet +3 degC for the last 60 rows (1 h)": (
+            60,
+            lambda w: changed_from(w, 540, lambda s, _: {"inlet_c": s.inlet_c + 3}),
+        ),
+        "one row every 72 s (12 h), unchanged": (72, lambda w: w),
+        "one row every 73 s (12.1 h), unchanged": (73, lambda w: w),
+    }
+    for label, (step_s, edit) in edits.items():
+        results = {}
+        for engine in ("0.12.0", None):
+            statuses, calm_count, codes = Counter(), 0, Counter()
+            for seed in range(20):
+                window = edit(case(Scenario.NORMAL, seed, count=600).window)
+                r = site_export(window, engine, step_s)
                 statuses[r.status] += 1
                 calm_count += any(o.code == "PARTIAL_CLEAR" for o in r.observations)
                 codes.update(o.code for o in r.observations if o.code != "QUALITY_UNMEASURED_CHANNELS")
@@ -452,6 +498,7 @@ SECTIONS = {
     "fanband": fanband,
     "severity": severity,
     "calm": calm,
+    "long": long_window,
 }
 
 if __name__ == "__main__":

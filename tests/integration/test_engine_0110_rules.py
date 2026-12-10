@@ -57,7 +57,7 @@ def codes(report):
 
 def test_engine_version():
     # Engine 0.12.0 adds what a calm result needs (test_engine_0120_rules); 0.11.0 replays.
-    assert ENGINE_VERSION == "0.12.0" and "0.11.0" in REPLAYABLE_ENGINE_VERSIONS
+    assert ENGINE_VERSION == "0.13.0" and "0.11.0" in REPLAYABLE_ENGINE_VERSIONS
 
 
 @pytest.mark.parametrize("seed", range(5))

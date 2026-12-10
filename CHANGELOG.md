@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.27.0 — Sistem denetimi: kalan küçük bulgular (motor 0.13.0)
+
+10 Aralık sistem denetiminin 9., 10., 11. ve 12. bulguları. Model ve kayıt biçimi
+değişmedi; motor 0.12.0 kayıtları yeni sınır kapalı olarak birebir yeniden oynatılır.
+9, 10 ve 11 önce API'de yeniden üretildi; 12 üretilemedi ve kodu değişmedi.
+
+- **Senaryo tohumu (bulgu 9).** Senaryo ucunda `seed` sınırsızdı: 2^53 + 1 kayıtta doğru
+  saklanıyor, panelde (JavaScript sayısı) 2^53 okunuyordu. Artık akıştaki gibi
+  ±(2^53 − 1); dışındaki değer 422 `INVALID_REQUEST` ve `seed` alanını gösterir, kayıt
+  oluşmaz. 2^53 − 1 kabul edilir.
+- **Dosya adındaki yön karakterleri (bulgu 10).** "x", U+202E ve "gpj.csv"den oluşan ad
+  saklanıyor ve ekranda "xvsc.jpg" gibi görünüyordu. Yön denetim karakterleri (U+061C,
+  U+200E, U+200F, U+202A–U+202E, U+2066–U+2069) artık atılır; geriye bir şey kalmazsa ad
+  saklanmaz. HTML olduğu gibi kalır; React onu metin olarak gösterir.
+- **Uzun pencerede sakin sonuç (bulgu 11, motor 0.13.0).** Saatte bir satırlık 600
+  satırlık dosya (25 gün) tek pencere olarak analiz ediliyordu; artış kuralı ilk ve son
+  üçte biri (yaklaşık 8 gün) karşılaştırdığı için son gündeki 3 °C'lik ısınma 20
+  pencerenin 20'sinde "belirti yok" aldı. 12 saatten uzun pencere artık ne "belirti yok"
+  ne de "arıza bulunmadı" alır; durum "veri yetersiz", gözlem `CALM_WINDOW_TOO_LONG`
+  ("Pencere çok uzun") olur ve sonraki adım daha kısa bir dönem ister. Anormallik yine
+  bildirilir (son 8 günde +3 °C: iki motorda 20/20 "inceleme gerekli"). Kısa artışı bulmaz,
+  yalnız sakin sonucu geri çeker. Sınır içinde de seyrelme kalır: 10 saatlik dakikalık
+  pencerenin son saatindeki 3 °C artış iki motorda da 20/20 "belirti yok" aldı (tezde
+  sınır olarak yazıldı). Halka açık bina verisinin 62 günü (10 saatten kısa) ve 22 vakalık
+  değerlendirmenin 66 satırı 0.12.0 ile aynı çıktı.
+- **Süre bütçesi (bulgu 12).** Kod değişmedi. 600 örneklik 66 analizde en yavaşı 25,9 ms
+  sürdü (bütçe 5 s). Bütçe aşılırsa rapor yerine `DEADLINE_EXCEEDED` engeli döner; bu
+  SECURITY.md ve tezde yazıldı. Yavaş bir makinede denenmedi.
+- **Panel.** "Pencere çok uzun" etiketi; CSV yükleme notu 12 saat sınırını yazar.
+
 ## 0.26.2 — Sistem denetimi: tez ve README metni (motor 0.12.0)
 
 10 Aralık sistem denetiminin 6., 7., 13. ve 14. bulguları. Yalnız metin değişti; kod,

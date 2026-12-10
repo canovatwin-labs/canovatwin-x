@@ -2,7 +2,7 @@
 
 ## Desteklenen kapsam
 
-0.26.x araştırma prototipi yalnızca tek kullanıcılı yerel kullanım içindir:
+0.27.x araştırma prototipi yalnızca tek kullanıcılı yerel kullanım içindir:
 sentetik veriyle ve kullanıcının kendi bilgisayarında yüklediği CSV dosyalarıyla.
 API yalnızca `127.0.0.1` üzerinde dinler. İnternete veya tesis ağına açık üretim
 servisi olarak doğrulanmamıştır. Gerçek PLC adaptörü ve fiziksel komut yürütme
@@ -24,9 +24,14 @@ güvenlik değerlendirmesi tamamlanmış özellikler değildir.
 - İstek gövdeleri en fazla 2 MB olabilir ve yalnızca `application/json` kabul
   edilir. Bilinmeyen alanlar ve NaN reddedilir. CSV en fazla 1 MB ve 100.000
   satırdır. Sayfalamada `limit` 1–100, `offset` 0–1.000.000.000 aralığındadır.
-  Senaryo ve akış `start` değeri 2000–2099 yılları (UTC) arasındadır. Son satırı
+  Senaryo ve akış `start` değeri 2000–2099 yılları (UTC) arasındadır; `seed`
+  ±(2^53 − 1) aralığındadır. Son satırı
   sunucu saatinden 5 dakikadan fazla ileride olan CSV ve sentetik üniteye CSV
-  reddedilir.
+  reddedilir. Yüklenen dosyanın adından klasör kısmı
+  ve yön denetim karakterleri (U+202E gibi) atılır; panel adı metin olarak gösterir.
+- Bir analizin süre bütçesi duvar saatiyle 5 saniyedir. Aşılırsa rapor yerine
+  `DEADLINE_EXCEEDED` engeli döner. 600 örneklik 66 analizde en yavaşı 25,9 ms sürdü
+  (10 Aralık 2026, geliştirme makinesi).
 - Yanıtlar `Cache-Control: no-store` ve `nosniff` başlıklarını taşır. Hata
   gövdeleri iç ayrıntı vermez, sunucu adı yazılmaz ve erişim günlüğü kapalıdır.
 - Panelin içerik güvenliği politikası `default-src 'none'` ile başlar. Panel

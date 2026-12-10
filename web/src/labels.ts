@@ -93,6 +93,7 @@ export const observationTitles: Record<string, string> = {
   MEASURED_LOAD_INCREASE: 'Ölçülen BT yükü arttı',
   PARTIAL_CLEAR: 'Ölçülen kanallarda belirti yok',
   CALM_WINDOW_TOO_SHORT: 'Pencere çok kısa',
+  CALM_WINDOW_TOO_LONG: 'Pencere çok uzun',
 };
 export const observationTitle = (code: string) => observationTitles[code] ?? 'Gözlem';
 
@@ -137,6 +138,8 @@ export const observationClauses: Record<string, string> = {
   PARTIAL_CLEAR: 'ölçülen kanallarda belirti yok',
   // Engine 0.12.0: nothing was found, but the window is too short to call that calm.
   CALM_WINDOW_TOO_SHORT: 'pencere "belirti yok" demek için çok kısa',
+  // Engine 0.13.0: or too long (over 12 hours) for the rules' first and last third.
+  CALM_WINDOW_TOO_LONG: 'pencere "belirti yok" demek için çok uzun',
 };
 
 /**

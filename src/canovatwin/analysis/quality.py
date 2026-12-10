@@ -316,17 +316,35 @@ def measured_clear(ctx, metrics, by_metric) -> tuple[Observation, ...]:
     )
 
 
-def calm_limits(ctx, metrics, by_metric) -> tuple[Observation, ...]:
-    """Engine 0.12.0: a window too short to show a calm result (CALM_WINDOW_TOO_SHORT).
+def window_too_long(span: float, limit: float, by_metric) -> Observation:
+    """Engine 0.13.0: a window too long to show a calm result (CALM_WINDOW_TOO_LONG)."""
+    hours = span / 3600
+    days = f" ({hours / 24:.0f} gün)" if hours >= 48 else ""
+    return Observation(
+        code="CALM_WINDOW_TOO_LONG",
+        message=f'Pencere {_decimal(round(hours, 1))} saat{days}; "belirti yok" sonucu en fazla '
+        f"{_decimal(limit / 3600)} saatlik pencereye verilir. Kurallar pencerenin ilk ve son üçte "
+        "birini karşılaştırır; bu kadar uzun bir pencerede daha kısa süren bir değişiklik ortalamada "
+        "kaybolur. Daha kısa bir dönem ya da daha sık örneklenmiş veri incelenmeli.",
+        evidence_ids=(by_metric["window_span_s"],) if "window_span_s" in by_metric else (),
+    )
 
-    Nothing found in three seconds proves nothing. The report uses this only where it would
-    otherwise say "clear" or PARTIAL_CLEAR; an anomaly is reported however short the window.
+
+def calm_limits(ctx, metrics, by_metric) -> tuple[Observation, ...]:
+    """Engine 0.12.0: a window too short to show a calm result (CALM_WINDOW_TOO_SHORT);
+    engine 0.13.0: or too long (CALM_WINDOW_TOO_LONG).
+
+    Nothing found in three seconds proves nothing, and a day's change is lost in a month's
+    thirds. The report uses this only where it would otherwise say "clear" or
+    PARTIAL_CLEAR; an anomaly is reported whatever the window.
     """
     p = ctx.policy
     span = metrics["window_span_s"][0]
     count = metrics.get("sample_count", (None,))[0]
     short = p.min_clear_span_s is not None and span < p.min_clear_span_s
     few = count is not None and count < p.min_clear_samples
+    if p.max_clear_span_s is not None and span > p.max_clear_span_s:
+        return (window_too_long(span, p.max_clear_span_s, by_metric),)
     if not (short or few):
         return ()
     needed = " ve ".join(

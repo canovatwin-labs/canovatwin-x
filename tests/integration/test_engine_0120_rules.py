@@ -23,7 +23,7 @@ from canovatwin.identity import incident_identifier
 from canovatwin.operating import GenerationMetadata, OperatingConditions, generate_operating_case
 from canovatwin.persistence.models import IncidentStatus, RecordedAnalysis
 from canovatwin.persistence.sqlite import AUTO_REOPENED_REASON, SQLiteRepository
-from canovatwin.policy import IDENTITY_EXCLUDED, Policy, replay_policy
+from canovatwin.policy import IDENTITY_EXCLUDED, REPLAYABLE_ENGINE_VERSIONS, Policy, replay_policy
 from canovatwin.supervisor import Supervisor
 from canovatwin.telemetry import Scenario
 from canovatwin.version import ENGINE_VERSION
@@ -76,7 +76,7 @@ def metric(result, observation):
 
 
 def test_engine_version():
-    assert ENGINE_VERSION == "0.12.0"
+    assert ENGINE_VERSION == "0.13.0" and "0.12.0" in REPLAYABLE_ENGINE_VERSIONS
 
 
 @pytest.mark.parametrize("seed", range(5))
