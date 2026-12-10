@@ -24,6 +24,9 @@ güvenlik değerlendirmesi tamamlanmış özellikler değildir.
 - İstek gövdeleri en fazla 2 MB olabilir ve yalnızca `application/json` kabul
   edilir. Bilinmeyen alanlar ve NaN reddedilir. CSV en fazla 1 MB ve 100.000
   satırdır. Sayfalamada `limit` 1–100, `offset` 0–1.000.000.000 aralığındadır.
+  Senaryo ve akış `start` değeri 2000–2099 yılları (UTC) arasındadır. Son satırı
+  sunucu saatinden 5 dakikadan fazla ileride olan CSV ve sentetik üniteye CSV
+  reddedilir.
 - Yanıtlar `Cache-Control: no-store` ve `nosniff` başlıklarını taşır. Hata
   gövdeleri iç ayrıntı vermez, sunucu adı yazılmaz ve erişim günlüğü kapalıdır.
 - Panelin içerik güvenliği politikası `default-src 'none'` ile başlar. Panel
@@ -54,6 +57,8 @@ güvenlik değerlendirmesi tamamlanmış özellikler değildir.
   - yabancı köken ve yabancı `Host`
 - Bulunan ve düzeltilenler:
   - Çok büyük `offset` değeri 500 hatası veriyordu.
+  - Takvimin uçlarındaki `start` değeri (9999 ve 0001 yılı) 500 hatası veriyordu
+    (10 Aralık sistem denetimi; uygulama 0.26.1).
   - Yabancı `Host` başlıklı istekler yanıtlanıyordu.
   - Yeni veritabanı `0644` izniyle oluşuyordu.
   - Sunucu yanıtlarında `uvicorn` adı görünüyordu.

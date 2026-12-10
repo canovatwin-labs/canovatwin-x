@@ -843,7 +843,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.26.0
+       * @default 0.26.1
        */
       application_version: string;
       /**
@@ -1320,7 +1320,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.26.0
+       * @default 0.26.1
        */
       application_version: string;
       /**
@@ -1586,6 +1586,7 @@ export interface components {
       seed: number;
       /**
        * Start
+       * @description From 2000-01-01T00:00:00Z up to, not including, 2100-01-01T00:00:00Z.
        * @default null
        */
       start: string | null;
@@ -1774,6 +1775,7 @@ export interface components {
       seed: number;
       /**
        * Start
+       * @description From 2000-01-01T00:00:00Z up to, not including, 2100-01-01T00:00:00Z.
        * @default null
        */
       start: string | null;

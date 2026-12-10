@@ -4,6 +4,7 @@ The upload is analysed as ``declared_external`` telemetry: channels left unmappe
 declared unmeasured, so the quality gate abstains instead of reporting lost sensors.
 """
 
+from datetime import UTC, datetime
 from statistics import median
 
 from ..analysis.quality import BOUNDS
@@ -17,6 +18,9 @@ from .validator import ParsedCSV, parse_csv
 MAX_UPLOAD_BYTES = 1_000_000
 MAX_WINDOW_ROWS = 600
 MIN_ROWS = 3
+# System audit, finding 5: how far a file may run ahead of the server clock. Clock drift
+# of a few minutes passes; a wrong year or time zone (at least 15 minutes) does not.
+MAX_FUTURE_S = 300
 
 
 # Above these medians a "°C" temperature column is far more likely °F (75 °F is a cool
@@ -67,10 +71,12 @@ def read_upload(
     decimal: str = ".",
     timezone: str | None = None,
     file_name: str | None = None,
+    latest: datetime | None = None,
 ) -> tuple[TelemetryWindow, UploadMetadata]:
     """Validate the whole file, then keep its last ``count`` rows (3–600) as one window.
 
-    Returns the window and what the record keeps about the file (name, rows, format)."""
+    With ``latest`` (the server clock) a file whose last row is more than MAX_FUTURE_S
+    ahead is refused. Returns the window and what the record keeps about the file."""
     if len(data) > MAX_UPLOAD_BYTES:
         raise IntakeError("Upload exceeds 1 MB", "Dosya 1 MB sınırını aşıyor; daha kısa bir dönem seçin.")
     if not MIN_ROWS <= count <= MAX_WINDOW_ROWS:
@@ -84,6 +90,8 @@ def read_upload(
     check_mapping(timestamp_column, channels)
     parsed = parse_csv(data, timestamp_column, channels, delimiter=delimiter, decimal=decimal, zone=zone)
     check_fahrenheit(parsed, channels)
+    if latest is not None:
+        check_not_ahead(parsed.timestamps[-1], latest)
     first = max(0, len(parsed.rows) - count)
     samples = tuple(
         SensorSample(
@@ -108,6 +116,18 @@ def read_upload(
         timezone=timezone,
     )
     return window, metadata
+
+
+def check_not_ahead(last: datetime, latest: datetime) -> None:
+    """Rows are strictly increasing, so the file's last row is its latest."""
+    if (last - latest).total_seconds() > MAX_FUTURE_S:
+        shown = last.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+        clock = latest.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+        raise IntakeError(
+            "Timestamps run ahead of the server clock",
+            f"Dosyanın son zaman damgası ({shown}) sunucu saatinden ({clock}) ileride. Dosyadaki"
+            " yılı ve saat dilimini kontrol edin; ileri tarihli veri kaydedilmez.",
+        )
 
 
 def upload_window(data: bytes, **options) -> TelemetryWindow:
