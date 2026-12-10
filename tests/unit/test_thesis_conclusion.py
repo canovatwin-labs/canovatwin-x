@@ -213,3 +213,24 @@ def test_system_audit_calm_conditions_are_written_with_their_measurement():
     assert "BT yükü sabit 0 kW olan dosya" in review
     lbnl = section("4. Gerçek bina verisi: 44 arızalı günün 0'ında teşhis")
     assert "Motor 0.12.0\nile aynı 62 gün yeniden çalıştırıldı" in lbnl
+
+
+def test_system_audit_text_findings_are_corrected():
+    """Findings 6, 13 and 14: alarm claim with its numbers, what the roles are, calibration."""
+
+    def flat(text: str) -> str:
+        return " ".join(text.split())
+
+    claims = flat(section("5. Savunulabilir ve savunulamaz iddialar"))
+    assert "Akış, sentetik ikizde alarmı kaçırmaz." not in claims
+    assert "20 arızanın 20'sinde" in claims and "3.546 pencerenin 3.512'sinde (%99,0)" in claims
+    assert "0,5 °C sensör sapması 0/20" in claims
+    assert '"Akış sentetik ikizde hiçbir arızayı kaçırmaz."' in claims
+    intro = flat(TEXT[: TEXT.index("## 1.")])
+    for item in ("deterministik", "tek bir öğrenilmiş sınıflandırıcı", "Dil modeli çağrısı yoktur"):
+        assert item in intro, item
+    assert "22 vakalık değerlendirmede eleştirmen hiçbir adayı çıkarmadı" in intro
+    assert "ECE" in claims and "0,005" in claims
+    limits = flat(section("6. Modelin ve kapsamın sınırları"))
+    assert "sentetik test kümesinde kalibrasyon hatası (ECE) 0,005" in limits
+    assert "ECE" in section("8. Ürünleşme için gerekenler")

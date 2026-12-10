@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.26.2 — Sistem denetimi: tez ve README metni (motor 0.12.0)
+
+10 Aralık sistem denetiminin 6., 7., 13. ve 14. bulguları. Yalnız metin değişti; kod,
+motor, model ve kayıt biçimi aynı.
+
+- **Alarm iddiası (bulgu 6).** Tezin "akış, sentetik ikizde alarmı kaçırmaz" cümlesi
+  ölçümle çelişiyordu. Yerine sayılar yazıldı: 22 vakada 20/20, 4.000 pencerelik testte
+  arızalı 3.546 pencerenin 3.512'si (%99,0), 11 kanal. "Hiçbir arızayı kaçırmaz"
+  savunulamaz iddialara eklendi (34 pencere alarmsız; 0,5 °C sapma 0/20; dört kanalda
+  küçük soğutma kaybı 0/20).
+- **README sınırları (bulgu 7).** "11 kanal yoksa yalnız veri kalitesi teşhis edilir"
+  cümlesi motor 0.10.0'dan beri yanlıştı. README artık nedensiz anormalliği, otomatik
+  kapanan "ölçülen kanallarda belirti yok" sonucunu ve koşullarını, en önemli sınırı da
+  yazar: halka açık bina verisinde 44 arızalı günün 35'i bu sonucu aldı. Donma kontrolü
+  satırı motor 0.12.0'a göre güncellendi.
+- **Roller (bulgu 13).** Tez girişi "çok uzmanlı" diyordu. Artık rollerin deterministik
+  kural ve tek bir sınıflandırıcı olduğunu, dil modeli olmadığını ve eleştirmenin sırayı
+  değiştirmediğini yazar. Ölçüldü: 22 vakada eleştirmen 22 adayın hepsini korudu,
+  hiçbirini çıkarmadı.
+- **Kalibrasyon (bulgu 14).** "Kalibre edilmedi" yanına sentetik testteki kalibrasyon
+  hatası yazıldı (ECE 0,005, 10 aralık); sahada ölçülmediği ve ayrı bir kalibrasyon
+  adımı olmadığı belirtildi.
+- LEARNING.md'deki iki başlıklı bozuk tablo düzeltildi.
+
 ## 0.26.1 — Sistem denetimi: API sınırları (motor 0.12.0)
 
 10 Aralık sistem denetiminin 4., 5. ve 8. bulguları. Motor, model ve kayıt biçimi

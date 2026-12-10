@@ -17,7 +17,7 @@ from ..telemetry import Scenario
 from ..timezones import TIMEZONE_PATTERN
 
 API_VERSION = "1.0"
-APPLICATION_VERSION = "0.26.1"
+APPLICATION_VERSION = "0.26.2"
 
 # System audit, finding 4: a generated window runs on from its start, so a start near the
 # ends of the calendar overflowed (500). Starts are kept to the years 2000-2099 (UTC).

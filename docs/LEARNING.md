@@ -49,8 +49,6 @@ flowchart LR
 
 Modelin hiç görmediği 4.000 test penceresi (dinamik ikiz, ölçüm gürültüsüyle):
 
-| Ölçüm | Test |
-|---|---|
 | Ölçüm | v1 | v2 |
 |---|---|---|
 | İlk tahminde doğru sınıf | %93,9 | %94,8 |
