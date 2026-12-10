@@ -843,7 +843,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.25.2
+       * @default 0.26.0
        */
       application_version: string;
       /**
@@ -1141,10 +1141,20 @@ export interface components {
        */
       high_inlet_c: number;
       /**
+       * Inlet Without Reference
+       * @default true
+       */
+      inlet_without_reference: boolean;
+      /**
        * Load Increase Kw
        * @default 1
        */
       load_increase_kw: number;
+      /**
+       * Low Inlet C
+       * @default 5
+       */
+      low_inlet_c: number | null;
       /**
        * Max Age S
        * @default 60
@@ -1191,10 +1201,25 @@ export interface components {
        */
       measured_only_anomaly: boolean;
       /**
+       * Min Air Delta C
+       * @default 1
+       */
+      min_air_delta_c: number | null;
+      /**
        * Min Airflow Efficiency
        * @default 0.8
        */
       min_airflow_efficiency: number;
+      /**
+       * Min Clear Samples
+       * @default 30
+       */
+      min_clear_samples: number | null;
+      /**
+       * Min Clear Span S
+       * @default 60
+       */
+      min_clear_span_s: number | null;
       /**
        * Min Cooling Efficiency
        * @default 0.8
@@ -1256,6 +1281,11 @@ export interface components {
     };
     /** QualityResult */
     QualityResult: {
+      /**
+       * Calm Limits
+       * @default []
+       */
+      calm_limits: components["schemas"]["Observation"][];
       /** Evidence */
       evidence: components["schemas"]["Evidence"][];
       /** Issues */
@@ -1290,7 +1320,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.25.2
+       * @default 0.26.0
        */
       application_version: string;
       /**

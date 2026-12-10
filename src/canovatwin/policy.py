@@ -25,7 +25,7 @@ class Policy(Contract):
     fan_variation_pct: float = Field(default=25.0, gt=0, le=100)
     nominal_airflow_m3s: float = Field(default=2.5, gt=0)
     nominal_cooling_kw: float = Field(default=10.0, gt=0)
-    # Rules added in engines 0.7.0 to 0.11.0. None (False for the 0.10.0 and 0.11.0 rules)
+    # Rules added in engines 0.7.0 to 0.12.0. None (False for the boolean rules)
     # switches a rule off: that is how
     # records from older engines replay exactly (see replay_policy). Thresholds and how they were
     # measured: docs/THESIS_CONCLUSION.md.
@@ -46,6 +46,20 @@ class Policy(Contract):
     # result ("nothing on the measured channels, partial coverage") instead of only
     # "insufficient data". Needs measured_only_anomaly.
     partial_clear: bool = True
+    # Engine 0.12.0 (system audit, findings 2 and 3): what a calm result needs.
+    # Without a reference sensor the inlet is checked against the supply air, and an inlet
+    # that shows one value for the whole window cannot be confirmed working.
+    inlet_without_reference: bool = True
+    # A partial source's inlet below this is not a plausible data-centre inlet (the lowest
+    # allowable inlet of any ASHRAE class is 5 °C).
+    low_inlet_c: float | None = 5.0
+    # Return minus supply air below this, on average: the air is not being cooled, or the
+    # two sensors measure the same point.
+    min_air_delta_c: float | None = Field(default=1.0, gt=0)
+    # Neither "clear" nor the partial calm result for a shorter window: 60 s is the frozen
+    # sensor limit, 30 samples the smallest window the API generates.
+    min_clear_span_s: float | None = Field(default=60.0, gt=0)
+    min_clear_samples: int | None = Field(default=30, ge=2)
 
     @model_validator(mode="after")
     def sane_window(self):
@@ -65,18 +79,37 @@ IDENTITY_EXCLUDED = frozenset(
         "temperature_resolution_c",
         "measured_only_anomaly",
         "partial_clear",
+        "inlet_without_reference",
+        "low_inlet_c",
+        "min_air_delta_c",
+        "min_clear_span_s",
+        "min_clear_samples",
     }
 )
 # Rules each older engine did not have; replaying its records switches them off.
+_ENGINE_0120_OFF = {
+    "inlet_without_reference": False,
+    "low_inlet_c": None,
+    "min_air_delta_c": None,
+    "min_clear_span_s": None,
+    "min_clear_samples": None,
+}
 _RULES_OFF = {
-    "0.10.0": {"partial_clear": False},
-    "0.9.0": {"measured_only_anomaly": False, "partial_clear": False},
-    "0.8.0": {"temperature_resolution_c": None, "measured_only_anomaly": False, "partial_clear": False},
+    "0.11.0": _ENGINE_0120_OFF,
+    "0.10.0": {"partial_clear": False, **_ENGINE_0120_OFF},
+    "0.9.0": {"measured_only_anomaly": False, "partial_clear": False, **_ENGINE_0120_OFF},
+    "0.8.0": {
+        "temperature_resolution_c": None,
+        "measured_only_anomaly": False,
+        "partial_clear": False,
+        **_ENGINE_0120_OFF,
+    },
     "0.7.0": {
         "unchanged_step_factor": None,
         "temperature_resolution_c": None,
         "measured_only_anomaly": False,
         "partial_clear": False,
+        **_ENGINE_0120_OFF,
     },
     "0.6.1": {
         "max_unchanged_s": None,
@@ -85,6 +118,7 @@ _RULES_OFF = {
         "temperature_resolution_c": None,
         "measured_only_anomaly": False,
         "partial_clear": False,
+        **_ENGINE_0120_OFF,
     },
 }
 REPLAYABLE_ENGINE_VERSIONS = frozenset({ENGINE_VERSION, *_RULES_OFF})

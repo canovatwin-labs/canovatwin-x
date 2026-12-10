@@ -3,11 +3,12 @@
 Prints the numbers quoted in docs/THESIS_CONCLUSION.md: frozen temperature sensors,
 coarse sensor resolution, normal operation near cooling capacity, fan loss under hard
 conditions, small inlet sensor offsets, a four-channel site export (engines 0.10.0 and
-0.11.0), the panel's fan confidence band and how small a cooling loss a four-channel export
-still shows (buyer round 3, B6). Synthetic data only; nothing here is a field result.
+0.11.0), the panel's fan confidence band, how small a cooling loss a four-channel export
+still shows (buyer round 3, B6) and what a calm result needs (system audit, engine 0.12.0).
+Synthetic data only; nothing here is a field result.
 
     .venv/bin/python scripts/experiments/review_conditions.py \
-        [frozen|resolution|mixed|capacity|fan|bias|partial|fanband|severity ...]
+        [frozen|resolution|mixed|capacity|fan|bias|partial|fanband|severity|calm ...]
 """
 
 import sys
@@ -28,7 +29,7 @@ from canovatwin.operating import (
     generate_experiment_case,
     generate_operating_case,
 )
-from canovatwin.policy import Policy, default_policy
+from canovatwin.policy import Policy, default_policy, replay_policy
 from canovatwin.supervisor import Supervisor
 from canovatwin.telemetry import Scenario, generate_case
 from canovatwin.version import ENGINE_VERSION
@@ -261,8 +262,11 @@ def bias():
 SITE_EXPORT = {"inlet_c": "degC", "return_c": "degC", "supply_c": "degC", "it_load_kw": "kW"}
 
 
-def site_export(window):
-    """Analyse the window as a CSV with only SITE_EXPORT, the way the CSV route does."""
+def site_export(window, older=None):
+    """Analyse the window as a CSV with only SITE_EXPORT, the way the CSV route does.
+
+    ``older`` names an engine whose rules to use (its records' replay policy).
+    """
     lines = ["zaman," + ",".join(SITE_EXPORT)]
     lines += [
         s.timestamp.isoformat()
@@ -278,7 +282,57 @@ def site_export(window):
     )
     request = AnalysisRequest(window=upload, as_of=upload.samples[-1].timestamp)
     policy = Policy.model_validate(default_policy(request).model_dump() | intake_limits(1.0, upload))
+    if older:
+        policy = replay_policy(policy, older)
     return Supervisor(policy).run(request).report
+
+
+def calm():
+    """System audit, findings 2 and 3: four-channel files that engine 0.11.0 called calm.
+
+    Default normal window, seeds 0-19, analysed through the CSV route with the engine
+    0.11.0 rules and with the current ones. "calm" counts PARTIAL_CLEAR reports.
+    """
+    print("## What a calm result needs: four-channel export, default normal, seeds 0-19")
+    edits = {
+        "unchanged file": lambda w: w,
+        "inlet frozen after sample 30": lambda w: changed_from(
+            w, 31, lambda s, first: {"inlet_c": first.inlet_c}
+        ),
+        "inlet 28 degC lower (about -5 degC)": lambda w: changed_from(
+            w, 0, lambda s, _: {"inlet_c": s.inlet_c - 28}
+        ),
+        "supply equals return": lambda w: changed_from(w, 0, lambda s, _: {"supply_c": s.return_c}),
+        "first 3 rows": lambda w: w.model_copy(update={"samples": w.samples[:3]}),
+        "first 30 rows (29 s)": lambda w: w.model_copy(update={"samples": w.samples[:30]}),
+        "first 61 rows (60 s)": lambda w: w.model_copy(update={"samples": w.samples[:61]}),
+    }
+    for label, edit in edits.items():
+        results = {}
+        for engine in ("0.11.0", None):
+            statuses, calm_count, codes = Counter(), 0, Counter()
+            for seed in range(20):
+                r = site_export(edit(case(Scenario.NORMAL, seed).window), engine)
+                statuses[r.status] += 1
+                calm_count += any(o.code == "PARTIAL_CLEAR" for o in r.observations)
+                codes.update(o.code for o in r.observations if o.code != "QUALITY_UNMEASURED_CHANNELS")
+            results[engine or ENGINE_VERSION] = (
+                f"{dict(statuses)} calm {calm_count}/20 {dict(sorted(codes.items()))}"
+            )
+        print(f"{label}: " + "; ".join(f"engine {k}: {v}" for k, v in results.items()))
+
+
+def changed_from(window, index, update):
+    """Apply ``update(sample, sample_at_index - 1)`` to every sample from ``index`` on."""
+    first = window.samples[max(0, index - 1)]
+    return window.model_copy(
+        update={
+            "samples": tuple(
+                s.model_copy(update=update(s, first)) if i >= index else s
+                for i, s in enumerate(window.samples)
+            )
+        }
+    )
 
 
 def partial():
@@ -397,6 +451,7 @@ SECTIONS = {
     "partial": partial,
     "fanband": fanband,
     "severity": severity,
+    "calm": calm,
 }
 
 if __name__ == "__main__":

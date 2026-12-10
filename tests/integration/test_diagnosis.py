@@ -50,12 +50,23 @@ def test_all_scenarios(request_factory, scenario, status, cause):
 
 @pytest.mark.parametrize("scenario", list(Scenario)[1:])
 def test_before_fault_is_normal(case_factory, scenario):
-    case = case_factory(scenario)
+    # 360 samples: the 120 before the fault are long enough for a calm result (engine 0.12.0).
+    case = case_factory(scenario, count=360)
     baseline = tuple(s for s in case.window.samples if s.timestamp < case.fault_started_at)
     request = AnalysisRequest(
         window=case.window.model_copy(update={"samples": baseline}), as_of=baseline[-1].timestamp
     )
     assert Supervisor().run(request).report.status == "clear"
+    # The default case's 40 samples (39 s) before the fault find nothing, but are too short
+    # to call that calm.
+    case = case_factory(scenario)
+    baseline = tuple(s for s in case.window.samples if s.timestamp < case.fault_started_at)
+    request = AnalysisRequest(
+        window=case.window.model_copy(update={"samples": baseline}), as_of=baseline[-1].timestamp
+    )
+    report = Supervisor().run(request).report
+    assert report.status == "insufficient_data"
+    assert [o.code for o in report.observations] == ["CALM_WINDOW_TOO_SHORT"]
 
 
 def test_rule_fallback_preserves_counterclaims(request_factory, rule_diagnosis):

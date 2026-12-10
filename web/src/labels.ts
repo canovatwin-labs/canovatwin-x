@@ -84,11 +84,15 @@ export const observationTitles: Record<string, string> = {
   QUALITY_LATEST_AGE_S: 'Son ölçüm eski',
   QUALITY_INLET_UNCHANGED_S: 'Giriş sensörü değişmiyor',
   QUALITY_REFERENCE_INLET_UNCHANGED_S: 'Referans sensör değişmiyor',
+  QUALITY_INLET_CONSTANT_S: 'Giriş sıcaklığı hiç değişmiyor',
   COOLING_CAPACITY_LIMIT: 'Soğutma kapasitesi sınırda',
   MEASURED_TEMPERATURE_RISE: 'Ölçülen kanallarda sıcaklık artışı',
   MEASURED_HIGH_TEMPERATURE: 'Ölçülen kanallarda yüksek sıcaklık',
+  MEASURED_LOW_TEMPERATURE: 'Ölçülen kanallarda düşük sıcaklık',
+  MEASURED_LOW_AIR_DELTA: 'Dönüş ile besleme arasında fark yok',
   MEASURED_LOAD_INCREASE: 'Ölçülen BT yükü arttı',
   PARTIAL_CLEAR: 'Ölçülen kanallarda belirti yok',
+  CALM_WINDOW_TOO_SHORT: 'Pencere çok kısa',
 };
 export const observationTitle = (code: string) => observationTitles[code] ?? 'Gözlem';
 
@@ -123,11 +127,16 @@ export const observationClauses: Record<string, string> = {
   QUALITY_LATEST_AGE_S: 'son ölçüm güncel değil',
   QUALITY_INLET_UNCHANGED_S: 'giriş sıcaklık sensörü uzun süre aynı değeri gösteriyor',
   QUALITY_REFERENCE_INLET_UNCHANGED_S: 'referans sıcaklık sensörü uzun süre aynı değeri gösteriyor',
+  QUALITY_INLET_CONSTANT_S: 'giriş sıcaklığı pencere boyunca tek bir değer gösteriyor',
   COOLING_CAPACITY_LIMIT: 'BT yükü soğutma kapasitesinin sınırına yaklaştı',
   MEASURED_TEMPERATURE_RISE: 'giriş sıcaklığı yükseldi',
   MEASURED_HIGH_TEMPERATURE: 'giriş sıcaklığı eşiğin üzerine çıktı',
+  MEASURED_LOW_TEMPERATURE: 'giriş sıcaklığı olağan alt sınırın altına indi',
+  MEASURED_LOW_AIR_DELTA: 'dönüş ile besleme havası arasında neredeyse fark yok',
   MEASURED_LOAD_INCREASE: 'BT yükü arttı',
   PARTIAL_CLEAR: 'ölçülen kanallarda belirti yok',
+  // Engine 0.12.0: nothing was found, but the window is too short to call that calm.
+  CALM_WINDOW_TOO_SHORT: 'pencere "belirti yok" demek için çok kısa',
 };
 
 /**

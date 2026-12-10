@@ -195,6 +195,9 @@ class QualityResult(Contract):
     measured_anomalies: tuple[Observation, ...] = ()
     # Engine 0.11.0: the same channels checked and found unremarkable (code PARTIAL_CLEAR).
     measured_clear: tuple[Observation, ...] = ()
+    # Engine 0.12.0: why this window cannot carry a calm result ("clear" or PARTIAL_CLEAR)
+    # even when nothing is found (code CALM_WINDOW_TOO_SHORT).
+    calm_limits: tuple[Observation, ...] = ()
 
 
 class SignalResult(Contract):

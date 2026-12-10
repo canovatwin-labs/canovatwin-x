@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.26.0 — Sistem denetimi: sakin sonucun koşulları (motor 0.12.0)
+
+10 Aralık sistem denetiminin 2. ve 3. bulguları. Model ve kayıt biçimi değişmedi; motor
+0.11.0 kayıtları yeni kurallar kapalı olarak birebir yeniden oynatılır.
+
+- **Önce yeniden üretildi.** Dört kanallı dosyada (varsayılan normal pencere, tohum
+  0–19) motor 0.11.0 şunların hepsine "ölçülen kanallarda belirti yok" verip olayı
+  kapattı: giriş 30. örnekten sonra donmuş, giriş yaklaşık −5 °C, besleme = dönüş, ilk 3
+  satır, ilk 30 satır (20/20 her biri). 11 kanallı tam pencere 3 satırda da "arıza
+  bulunmadı" alıyordu.
+- **Donmuş giriş (bulgu 2).** Referans sensörü olmayan kaynakta giriş, besleme havası
+  değişirken 60 s aynı kalırsa `QUALITY_INLET_UNCHANGED_S`, besleme ölçülmüyorsa bütün
+  pencerede tek değer gösterirse `QUALITY_INLET_CONSTANT_S` verilir ("veri yetersiz").
+  Karşılaştırma için dönüş havası değil besleme kullanılır: dönüşe karşı kontrol LBNL'de
+  13 arızasız günün 10'unu yanlış işaretlerdi.
+- **Olağan dışı değerler (bulgu 2).** Eksik kanallı kaynakta giriş 5 °C'nin altına inerse
+  `MEASURED_LOW_TEMPERATURE`, dönüş ile besleme arasındaki fark ortalama 1 °C'nin altında
+  kalırsa `MEASURED_LOW_AIR_DELTA` verilir ("inceleme gerekli", neden adayı yok). Temiz
+  dosyanın "belirti yok" metni artık dönüş–besleme farkını da yazar.
+- **Kısa pencere (bulgu 3).** 60 s'den kısa ya da 30 örnekten az pencere ne "belirti yok"
+  ne "arıza bulunmadı" alır; durum "veri yetersiz", gözlem `CALM_WINDOW_TOO_SHORT`.
+  Anormallik kısa pencerede de bildirilir. Not yalnız sakin sonucun mümkün olduğu
+  pencereye eklenir.
+- **Ölçüm.** Aynı yedi dosya motor 0.12.0'da: değiştirilmemiş ve 61 satırlık dosya 20/20
+  "belirti yok"; diğer beşi 0/20. LBNL'nin 62 günü, 22 vakalık değerlendirmenin 66
+  yöntem/vaka satırı ve `review_conditions.py`'nin diğer bütün ölçümleri 0.11.0 ile
+  aynıdır. Yeni ölçüm: `scripts/experiments/review_conditions.py calm`.
+- **Kalan.** BT yükü sabit 0 kW olan dosya, giriş değişiyorsa hâlâ "belirti yok" alır.
+  Tam 11 kanallı pencereye düşük giriş ve fark kuralı eklenmedi.
+- **Panel.** Yeni gözlemlerin başlıkları ve "Ne oldu?" cümleleri Türkçe; CSV yükleme notu
+  koşulları yazar. Politikada beş yeni alan var; olay kimliğine girmezler.
+
 ## 0.25.2 — Sistem denetimi: otomatik kapanan olay yeniden açılır (motor 0.11.0)
 
 10 Aralık sistem denetiminin 1. bulgusu. Motor, model ve kayıt biçimi değişmedi.

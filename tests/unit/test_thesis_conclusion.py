@@ -98,7 +98,7 @@ def test_lbnl_coverage_and_mixed_resolution_results_are_written_down():
 
 def test_buyer_round_two_measurements_are_written_with_their_script():
     """The A1 and A2 tables are printed by review_conditions.py partial / fanband."""
-    review = section("3. Dış incelemenin diğer bulguları (motor 0.7.0–0.11.0)")
+    review = section("3. Dış incelemenin diğer bulguları (motor 0.7.0–0.12.0)")
     assert "| Normal | 0/20 / 0/20 | 20/20 / 13/20 |" in review
     assert "| Eksik sensör verisi | 0/20 / 0/20 | 0/20 / 0/20 |" in review
     assert "`scripts/experiments/review_conditions.py partial`" in review
@@ -144,7 +144,7 @@ def test_future_work_and_limits_carry_the_buyer_items():
 
 def test_buyer_round_three_is_written_with_its_measurements():
     """The B6 table is printed by review_conditions.py severity; the C items are named."""
-    review = section("3. Dış incelemenin diğer bulguları (motor 0.7.0–0.11.0)")
+    review = section("3. Dış incelemenin diğer bulguları (motor 0.7.0–0.12.0)")
     for row in (
         "| 1,0 | 20/20 | 20/20 |",
         "| 0,5 | 15/20 | 20/20 |",
@@ -180,8 +180,36 @@ def test_final_buyer_review_decision_and_items_are_written():
 
 def test_system_audit_reopen_fix_is_written_with_its_measurement():
     """The 20/20 counts are asserted by tests/integration/test_review_queue.py."""
-    review = section("3. Dış incelemenin diğer bulguları (motor 0.7.0–0.11.0)")
+    review = section("3. Dış incelemenin diğer bulguları (motor 0.7.0–0.12.0)")
     assert '20 tohumun 20\'sinde ilk analiz 1 °C çözünürlükle "belirti yok" verdi' in review
     assert "aynı deneyde 20/20 olay açıldı ve kuyruğa girdi" in review
     assert "`tests/integration/test_review_queue.py`" in review
     assert "Kişinin kapattığı olay kapalı kalır." in review
+
+
+def test_system_audit_calm_conditions_are_written_with_their_measurement():
+    """The table is printed by review_conditions.py calm; the thresholds are the policy's."""
+    from canovatwin.policy import Policy
+
+    review = section("3. Dış incelemenin diğer bulguları (motor 0.7.0–0.12.0)")
+    policy = Policy()
+    assert (policy.low_inlet_c, policy.min_air_delta_c) == (5.0, 1.0)
+    assert (policy.min_clear_span_s, policy.min_clear_samples) == (60.0, 30)
+    assert (policy.max_unchanged_s, policy.unchanged_companion_c) == (60.0, 0.25)
+    assert "Her kaynakta pencere en az 60 s ve 30 örnek olmalı" in review
+    assert "giriş 5 °C'nin altına inmemeli" in review
+    assert "ortalama 1 °C'nin\n  altında kalmamalı" in review
+    for row in (
+        "| Değiştirilmemiş | 20/20 | 20/20 | belirti yok |",
+        "| Giriş 30. örnekten sonra donmuş | 20/20 | 0/20 | veri yetersiz (donmuş sensör) |",
+        "| Giriş 28 °C düşük (yaklaşık −5 °C) | 20/20 | 0/20 | inceleme gerekli (düşük sıcaklık) |",
+        "| Besleme = dönüş | 20/20 | 0/20 | inceleme gerekli (fark yok) |",
+        "| İlk 3 satır | 20/20 | 0/20 | veri yetersiz (pencere kısa) |",
+        "| İlk 30 satır (29 s) | 20/20 | 0/20 | veri yetersiz (pencere kısa) |",
+        "| İlk 61 satır (60 s) | 20/20 | 20/20 | belirti yok |",
+    ):
+        assert row in review, row
+    assert "`scripts/experiments/review_conditions.py calm`" in review
+    assert "BT yükü sabit 0 kW olan dosya" in review
+    lbnl = section("4. Gerçek bina verisi: 44 arızalı günün 0'ında teşhis")
+    assert "Motor 0.12.0\nile aynı 62 gün yeniden çalıştırıldı" in lbnl

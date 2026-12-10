@@ -10,8 +10,8 @@ from canovatwin.supervisor import Supervisor
 from canovatwin.telemetry import Scenario, generate_case
 
 
-def window(unmeasured=(), empty=()):
-    base = generate_case(Scenario.NORMAL, count=30, seed=1).window
+def window(unmeasured=(), empty=(), count=30):
+    base = generate_case(Scenario.NORMAL, count=count, seed=1).window
     blank = {name: None for name in (*unmeasured, *empty)}
     return TelemetryWindow(
         source="declared_external" if unmeasured else "synthetic",
@@ -46,8 +46,10 @@ def test_one_unmeasured_channel_blocks_physical_diagnosis_and_says_why():
 
 def test_the_report_agrees_with_what_the_engine_actually_does():
     # Coverage must not promise more than the analysis delivers.
+    # 61 samples: a 30-sample window is too short for a calm result (engine 0.12.0), which
+    # is about its length, not its channels.
     for unmeasured in ((), ("humidity_pct",), ("ambient_c", "cooling_kw")):
-        w = window(unmeasured=unmeasured)
+        w = window(unmeasured=unmeasured, count=61)
         report = Supervisor().run(AnalysisRequest(window=w, as_of=w.samples[-1].timestamp)).report
         assert channel_coverage(w).physical_diagnosis == (report.status != "insufficient_data")
 

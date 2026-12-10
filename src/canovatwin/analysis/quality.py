@@ -102,6 +102,24 @@ def unchanged_metrics(samples, policy) -> dict[str, tuple[float, str]]:
     return metrics if step is None else metrics | {"temperature_step_c": (step, "degC")}
 
 
+def inlet_without_reference_metrics(samples, policy, *, supply: bool) -> dict[str, tuple[float, str]]:
+    """Engine 0.12.0: the inlet of a source with no reference sensor.
+
+    With the supply air measured, the inlet counts as unchanged while the supply moved; the
+    inlet follows the supply in the same air path. Without a companion only one sign is
+    left: the inlet shows one value for the whole window (``inlet_constant_s`` is then the
+    window's span, else 0).
+    """
+    step = measurement_step_c(samples, policy)
+    limit = companion_change_c(policy, step) - (0.0 if step is None else STEP_TOLERANCE_C)
+    values = [s.inlet_c for s in samples if s.inlet_c is not None]
+    span = (samples[-1].timestamp - samples[0].timestamp).total_seconds()
+    metrics = {"inlet_constant_s": (span if values and len(set(values)) == 1 else 0.0, "s")}
+    if supply:
+        metrics["inlet_unchanged_s"] = (unchanged_s(samples, "inlet_c", "supply_c", limit), "s")
+    return metrics if step is None else metrics | {"temperature_step_c": (step, "degC")}
+
+
 def measured_channels(ctx: AnalysisContext) -> tuple[str, ...]:
     """Channels the source claims to measure; declared-unmeasured ones are not sensor loss."""
     unmeasured = set(ctx.request.window.unmeasured)
@@ -125,6 +143,9 @@ def quality_metrics(ctx: AnalysisContext) -> dict[str, tuple[float, str]]:
     p = ctx.policy
     both = {"inlet_c", "reference_inlet_c"} <= set(measured)
     unchanged = unchanged_metrics(samples, p) if p.max_unchanged_s is not None and both else {}
+    if p.max_unchanged_s is not None and p.inlet_without_reference and not both and "inlet_c" in measured:
+        unchanged = inlet_without_reference_metrics(samples, p, supply="supply_c" in measured)
+    count = {"sample_count": (float(len(samples)), "count")} if p.min_clear_samples is not None else {}
     return {
         "missing_values": (float(missing), "count"),
         "out_of_range_values": (float(invalid), "count"),
@@ -144,6 +165,7 @@ def quality_metrics(ctx: AnalysisContext) -> dict[str, tuple[float, str]]:
         "latest_age_s": ((ctx.request.as_of - max(timestamps)).total_seconds(), "s"),
         **declared,
         **unchanged,
+        **count,
     }
 
 
@@ -167,6 +189,15 @@ def measured_trend_metrics(ctx: AnalysisContext) -> dict[str, tuple[float, str]]
         "inlet_rise_c": (fmean(inlet[-n:]) - fmean(inlet[:n]), "degC"),
         "inlet_max_c": (max(inlet), "degC"),
     }
+    if ctx.policy.low_inlet_c is not None:
+        metrics["inlet_min_c"] = (min(inlet), "degC")
+    pairs = [(s.return_c, s.supply_c) for s in samples]
+    if (
+        ctx.policy.min_air_delta_c is not None
+        and {"return_c", "supply_c"} <= set(measured)
+        and all(None not in pair for pair in pairs)
+    ):
+        metrics["air_delta_c"] = (fmean(back - out for back, out in pairs), "degC")
     load = [s.it_load_kw for s in samples]
     if "it_load_kw" in measured and None not in load:
         metrics["load_increase_kw"] = (fmean(load[-n:]) - fmean(load[:n]), "kW")
@@ -207,9 +238,33 @@ def measured_anomalies(ctx, metrics, by_metric) -> tuple[Observation, ...]:
                 evidence_ids=(by_metric["inlet_max_c"],),
             )
         )
+    heating = bool(found)
+    low = metrics.get("inlet_min_c", (None,))[0]
+    if low is not None and low < p.low_inlet_c:
+        found.append(
+            Observation(
+                code="MEASURED_LOW_TEMPERATURE",
+                message=f"Giriş sıcaklığı en düşük {_decimal(round(low, 1))} °C oldu (örnek alt sınır "
+                f"{_decimal(p.low_inlet_c)} °C); veri merkezi girişi için olağan değil. Sensörün birimi ve "
+                "kanal eşlemesi kontrol edilmeli. Ölçülmeyen kanallar yüzünden neden belirlenemedi.",
+                evidence_ids=(by_metric["inlet_min_c"],),
+            )
+        )
+    delta = metrics.get("air_delta_c", (None,))[0]
+    if delta is not None and delta < p.min_air_delta_c:
+        found.append(
+            Observation(
+                code="MEASURED_LOW_AIR_DELTA",
+                message=f"Dönüş ile besleme havası arasındaki fark ortalama {_decimal(round(delta, 1))} °C "
+                f"(örnek alt sınır {_decimal(p.min_air_delta_c)} °C); hava soğutulmuyor olabilir ya da iki "
+                "sensör aynı noktayı ölçüyor. Ölçülmeyen kanallar yüzünden neden belirlenemedi.",
+                evidence_ids=(by_metric["air_delta_c"],),
+            )
+        )
     load = metrics.get("load_increase_kw", (None,))[0]
     capacity = metrics.get("cooling_capacity_use", (None,))[0]
-    if found and capacity is not None and capacity >= p.capacity_use_ratio:
+    # Load and capacity explain a rise, not a cold inlet or a missing air difference.
+    if heating and capacity is not None and capacity >= p.capacity_use_ratio:
         # The same context the full engine gives (diagnosis.investigate), from measured load.
         found.append(
             Observation(
@@ -218,7 +273,7 @@ def measured_anomalies(ctx, metrics, by_metric) -> tuple[Observation, ...]:
                 evidence_ids=(by_metric["cooling_capacity_use"],),
             )
         )
-    if found and load is not None and load >= p.load_increase_kw:
+    if heating and load is not None and load >= p.load_increase_kw:
         found.append(
             Observation(
                 code="MEASURED_LOAD_INCREASE",
@@ -241,14 +296,56 @@ def measured_clear(ctx, metrics, by_metric) -> tuple[Observation, ...]:
         return ()
     span = metrics["window_span_s"][0]
     rise, peak = metrics["inlet_rise_c"][0], metrics["inlet_max_c"][0]
+    air, evidence = "", (by_metric["inlet_rise_c"], by_metric["inlet_max_c"], by_metric["window_span_s"])
+    if "air_delta_c" in metrics:
+        # Engine 0.12.0: the return and supply air are checked too, and the report says so.
+        air = (
+            f" Dönüş ile besleme havası arasındaki fark ortalama {_decimal(round(metrics['air_delta_c'][0], 1))} "
+            f"°C (alt sınır {_decimal(p.min_air_delta_c)} °C)."
+        )
+        evidence += (by_metric["air_delta_c"],)
     return (
         Observation(
             code=PARTIAL_CLEAR,
             message=f"Ölçülen kanallarda belirti yok: giriş sıcaklığı {_duration(span)} pencerede ortalama "
             f"{_decimal(round(rise, 1))} °C değişti, en yüksek {_decimal(round(peak, 1))} °C oldu (eşikler "
-            f"{_decimal(p.temperature_rise_c)} °C artış ve {_decimal(p.high_inlet_c)} °C). Ölçülmeyen "
+            f"{_decimal(p.temperature_rise_c)} °C artış ve {_decimal(p.high_inlet_c)} °C).{air} Ölçülmeyen "
             "kanallar yüzünden tam teşhis yapılamadı.",
-            evidence_ids=(by_metric["inlet_rise_c"], by_metric["inlet_max_c"], by_metric["window_span_s"]),
+            evidence_ids=evidence,
+        ),
+    )
+
+
+def calm_limits(ctx, metrics, by_metric) -> tuple[Observation, ...]:
+    """Engine 0.12.0: a window too short to show a calm result (CALM_WINDOW_TOO_SHORT).
+
+    Nothing found in three seconds proves nothing. The report uses this only where it would
+    otherwise say "clear" or PARTIAL_CLEAR; an anomaly is reported however short the window.
+    """
+    p = ctx.policy
+    span = metrics["window_span_s"][0]
+    count = metrics.get("sample_count", (None,))[0]
+    short = p.min_clear_span_s is not None and span < p.min_clear_span_s
+    few = count is not None and count < p.min_clear_samples
+    if not (short or few):
+        return ()
+    needed = " ve ".join(
+        part
+        for part in (
+            f"{_decimal(p.min_clear_span_s)} s" if p.min_clear_span_s is not None else "",
+            f"{p.min_clear_samples} örnek" if count is not None else "",
+        )
+        if part
+    )
+    shown = f"{span:.0f} s" + (f" ve {count:.0f} örnek" if count is not None else "")
+    return (
+        Observation(
+            code="CALM_WINDOW_TOO_SHORT",
+            message=f'Pencere {shown}; "belirti yok" sonucu için en az {needed} gerekir. Kurallar bir '
+            "anormallik bulmadı, ama bu kadar kısa bir pencerede bulmaması bir şey göstermez.",
+            evidence_ids=tuple(
+                by_metric[name] for name in ("window_span_s", "sample_count") if name in by_metric
+            ),
         ),
     )
 
@@ -301,7 +398,7 @@ def check_quality(ctx: AnalysisContext) -> QualityResult:
         change += " °C"
     for field, _, sensor, companion in UNCHANGED_SENSORS:
         metric = f"{field.removesuffix('_c')}_unchanged_s"
-        if metric in metrics:
+        if metric in metrics and "inlet_constant_s" not in metrics:
             seconds = metrics[metric][0]
             checks += (
                 (
@@ -311,6 +408,30 @@ def check_quality(ctx: AnalysisContext) -> QualityResult:
                     f"{change} değişti. Sensör donmuş olabilir.",
                 ),
             )
+    if "inlet_constant_s" in metrics:
+        # Engine 0.12.0: no reference sensor; the supply air or the whole window decides.
+        seconds = metrics.get("inlet_unchanged_s", (0.0,))[0]
+        checks += (
+            (
+                "inlet_unchanged_s",
+                seconds >= p.max_unchanged_s,
+                f"Giriş sıcaklık sensörü {seconds:.0f} s boyunca hiç değişmedi; aynı sürede besleme "
+                f"havası en az {change} değişti. Sensör donmuş olabilir.",
+            ),
+        )
+        constant = metrics["inlet_constant_s"][0]
+        value = (
+            next(s.inlet_c for s in ctx.request.window.samples if s.inlet_c is not None) if constant else 0.0
+        )
+        checks += (
+            (
+                "inlet_constant_s",
+                constant >= p.max_unchanged_s and seconds < p.max_unchanged_s,
+                f"Giriş sıcaklığı {constant:.0f} s boyunca tek bir değer gösterdi "
+                f"({_decimal(round(value, 1))} °C); başka bir sıcaklık kanalıyla doğrulanamadığı için "
+                "sensörün çalıştığı bilinmiyor. Sensör donmuş olabilir.",
+            ),
+        )
     issues = tuple(
         Observation(code=f"QUALITY_{metric.upper()}", message=message, evidence_ids=(by_metric[metric],))
         for metric, failed, message in checks
@@ -320,13 +441,22 @@ def check_quality(ctx: AnalysisContext) -> QualityResult:
     # reported as such, not read as a temperature trend.
     only_unmeasured = [issue.code for issue in issues] == ["QUALITY_UNMEASURED_CHANNELS"]
     anomalies = measured_anomalies(ctx, metrics | trend, by_metric) if only_unmeasured else ()
-    clear = measured_clear(ctx, metrics | trend, by_metric) if only_unmeasured and not anomalies else ()
+    # Only where a calm result is within reach: a usable window ("clear" if A03 finds
+    # nothing) or a partial source whose measured inlet shows nothing.
+    calm_possible = not issues or (only_unmeasured and "inlet_rise_c" in trend and not anomalies)
+    limits = calm_limits(ctx, metrics, by_metric) if calm_possible else ()
+    clear = (
+        measured_clear(ctx, metrics | trend, by_metric)
+        if only_unmeasured and not anomalies and not limits
+        else ()
+    )
     return QualityResult(
         usable=not issues,
         issues=issues,
         evidence=evidence,
         measured_anomalies=anomalies,
         measured_clear=clear,
+        calm_limits=limits,
     )
 
 
