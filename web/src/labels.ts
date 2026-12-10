@@ -240,6 +240,8 @@ export const systemReasons: Record<string, string> = {
   'Historical replay saved': 'Yeniden analiz sonucu kaydedildi',
   'Analysis window recorded; closed automatically because nothing needs review':
     'Analiz penceresi kaydedildi; incelenecek bulgu olmadığı için olay otomatik kapatıldı',
+  'A later analysis needs review; reopened automatically':
+    'Sonraki bir analiz inceleme gerektiriyor; olay otomatik yeniden açıldı',
 };
 export const auditReason = (reason: string) => systemReasons[reason] ?? reason;
 

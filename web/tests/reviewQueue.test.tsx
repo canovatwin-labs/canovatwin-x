@@ -128,6 +128,12 @@ describe('review queue (A1, A4)', () => {
       auditReason('Analysis window recorded; closed automatically because nothing needs review'),
     ).toBe('Analiz penceresi kaydedildi; incelenecek bulgu olmadığı için olay otomatik kapatıldı');
   });
+
+  it('shows the automatic reopening reason in Turkish (0.25.2)', () => {
+    expect(auditReason('A later analysis needs review; reopened automatically')).toBe(
+      'Sonraki bir analiz inceleme gerektiriyor; olay otomatik yeniden açıldı',
+    );
+  });
 });
 
 describe('a clean partial file is a calm result (A2)', () => {

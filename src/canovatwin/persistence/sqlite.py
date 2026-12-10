@@ -46,6 +46,10 @@ _TRANSITIONS = {
 # The reason written when a new incident is created closed (application 0.25.0); the panel
 # shows it in Turkish.
 AUTO_CLOSED_REASON = "Analysis window recorded; closed automatically because nothing needs review"
+# Application 0.25.2: a later analysis of an auto-closed incident's window needs review.
+# Settings left out of the incident identity (sensor resolution, capacity use) can change
+# what the same window shows; the panel shows the reason in Turkish.
+AUTO_REOPENED_REASON = "A later analysis needs review; reopened automatically"
 # The service closed the incident and no person has closed it since: its latest closing
 # event is the creation event.
 _AUTO_CLOSED_SQL = """(i.status = 'closed' AND (SELECT e.action FROM audit_events e
@@ -256,10 +260,11 @@ class SQLiteRepository:
                 if source.request != record.request or policy != record.policy:
                     raise Conflict("Replay must retain its original request and policy")
             incident = self._execute("SELECT * FROM incidents WHERE incident_id=?", (incident_id,)).fetchone()
+            reopen = False
             if incident is None:
                 revision = 1
                 # Only results that need a look join the review queue; the rest are created
-                # closed. Later runs (replays) of the incident leave its status alone.
+                # closed. A later run reopens the incident only if the service closed it.
                 status = IncidentStatus.OPEN if needs_attention(record.result) else IncidentStatus.CLOSED
                 self._execute(
                     "INSERT INTO incidents VALUES (?, ?, ?, ?, ?, ?)",
@@ -293,6 +298,10 @@ class SQLiteRepository:
                     "UPDATE incidents SET revision=?, updated_at=? WHERE incident_id=?",
                     (revision, updated_at, incident_id),
                 )
+                # A new (not replayed) result that needs a look reopens an incident the service
+                # closed on creation. A person's closing is their decision and stays; a replay
+                # repeats a stored result and never changes the status.
+                reopen = summary.auto_closed and not record.replay_of and needs_attention(record.result)
             self._execute(
                 """INSERT INTO analysis_runs
                 (run_id, incident_id, recorded_at, engine_version, status, report_status, replay_of, payload, checksum)
@@ -330,6 +339,23 @@ class SQLiteRepository:
                 "Historical replay saved" if record.replay_of else "Analysis result saved",
                 revision,
             )
+            if reopen:
+                revision += 1
+                self._execute(
+                    "UPDATE incidents SET status=?, revision=? WHERE incident_id=?",
+                    (IncidentStatus.OPEN.value, revision, incident_id),
+                )
+                self._audit(
+                    incident_id,
+                    record.run_id,
+                    recorded_at,
+                    record.actor,
+                    "status_changed",
+                    IncidentStatus.CLOSED,
+                    IncidentStatus.OPEN,
+                    AUTO_REOPENED_REASON,
+                    revision,
+                )
         return record
 
     def get_run(self, run_id: str) -> RecordedAnalysis:

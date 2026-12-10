@@ -117,6 +117,7 @@ def test_future_work_and_limits_carry_the_buyer_items():
     future = section("7. Sahaya geçmek ve gelecek çalışma")
     for item in (
         "Kod bu turdan sonra donduruldu (uygulama 0.25.1, motor 0.11.0)",
+        "yalnız otomatik yeniden açma hatası düzeltildi (uygulama 0.25.2, motor değişmedi)",
         "Kanal sayısına göre kademeli teşhis",
         "pencere pencere taranması",
         "zaman\n   çizelgesinde",
@@ -175,3 +176,12 @@ def test_final_buyer_review_decision_and_items_are_written():
     assert 'adaysız "inceleme\n   gerekli" sayısının azaltılması' in future
     product = section("8. Ürünleşme için gerekenler")
     assert "kısmi kapsamda kaçırılan arıza sayısı ayrıca raporlanır" in product
+
+
+def test_system_audit_reopen_fix_is_written_with_its_measurement():
+    """The 20/20 counts are asserted by tests/integration/test_review_queue.py."""
+    review = section("3. Dış incelemenin diğer bulguları (motor 0.7.0–0.11.0)")
+    assert '20 tohumun 20\'sinde ilk analiz 1 °C çözünürlükle "belirti yok" verdi' in review
+    assert "aynı deneyde 20/20 olay açıldı ve kuyruğa girdi" in review
+    assert "`tests/integration/test_review_queue.py`" in review
+    assert "Kişinin kapattığı olay kapalı kalır." in review
