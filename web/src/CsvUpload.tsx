@@ -222,7 +222,9 @@ export function CsvUpload({
         </li>
         <li>
           Zaman damgası ISO 8601 (örnek 2026-01-01T08:00:00+03:00). Ofseti olmayan zamanlar seçilen
-          saat diliminde okunur. Satırlar artan zamanda, aynı zaman tekrar etmez.
+          saat diliminde okunur. Satırlar artan zamanda, aynı zaman tekrar etmez. Son satırı sunucu
+          saatinden 5 dakikadan fazla ileride olan dosya reddedilir; yılı ve saat dilimini kontrol
+          edin.
         </li>
         <li>
           Ondalık ayırıcı nokta (22.5) ya da virgül (22,5); binlik ayırıcı kullanılmaz. Boş hücre

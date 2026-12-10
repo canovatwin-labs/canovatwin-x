@@ -502,8 +502,18 @@ def create_app(settings: APISettings) -> FastAPI:
     )
     def analyze_csv(body: Annotated[CSVBody, Depends(csv_body)], user: Annotated[Principal, Depends(writer)]):
         """Analyse an uploaded site CSV; rejections carry a Turkish message for the panel."""
-        if not any(asset.asset_id == body.asset_id for asset in settings.assets):
+        asset = next((asset for asset in settings.assets if asset.asset_id == body.asset_id), None)
+        if asset is None:
             raise APIProblem(422, "CSV_REJECTED", f"Ekipman yapılandırmada tanımlı değil: {body.asset_id}.")
+        if asset.source == "synthetic":
+            # System audit, finding 8: site data must not join a synthetic unit's history.
+            sites = ", ".join(a.asset_id for a in settings.assets if a.source == "site")
+            raise APIProblem(
+                422,
+                "CSV_REJECTED",
+                f"{body.asset_id} sentetik bir ünite; CSV yalnız saha ekipmanına yüklenebilir"
+                + (f" ({sites})." if sites else "."),
+            )
         try:
             window, upload = read_upload(
                 body.csv.encode("utf-8"),
@@ -518,6 +528,7 @@ def create_app(settings: APISettings) -> FastAPI:
                 file_name=PurePosixPath(body.file_name.replace("\\", "/")).name or None
                 if body.file_name
                 else None,
+                latest=datetime.now(UTC),
             )
         except IntakeError as error:
             raise APIProblem(422, "CSV_REJECTED", error.turkish) from None

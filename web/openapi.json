@@ -1920,7 +1920,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.26.0",
+            "default": "0.26.1",
             "title": "Application Version",
             "type": "string"
           },
@@ -2958,7 +2958,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.26.0",
+            "default": "0.26.1",
             "title": "Application Version",
             "type": "string"
           },
@@ -3574,6 +3574,7 @@
               }
             ],
             "default": null,
+            "description": "From 2000-01-01T00:00:00Z up to, not including, 2100-01-01T00:00:00Z.",
             "title": "Start"
           }
         },
@@ -4095,6 +4096,7 @@
               }
             ],
             "default": null,
+            "description": "From 2000-01-01T00:00:00Z up to, not including, 2100-01-01T00:00:00Z.",
             "title": "Start"
           }
         },
@@ -4649,7 +4651,7 @@
   },
   "info": {
     "title": "CanovaTwin X",
-    "version": "0.26.0"
+    "version": "0.26.1"
   },
   "openapi": "3.1.0",
   "paths": {

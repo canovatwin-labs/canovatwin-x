@@ -1,8 +1,9 @@
 """Wire contracts. Bodies are validated as JSON so strict core tuples/dates stay valid."""
 
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, Field, model_validator
+from pydantic import AfterValidator, AwareDatetime, Field, model_validator
 
 from ..assets import DEFAULT_ASSET, SITE_ASSET
 from ..contracts import AnalysisRequest, Contract, Identifier, MeasurementChannel, TechnicalDocument
@@ -16,7 +17,25 @@ from ..telemetry import Scenario
 from ..timezones import TIMEZONE_PATTERN
 
 API_VERSION = "1.0"
-APPLICATION_VERSION = "0.26.0"
+APPLICATION_VERSION = "0.26.1"
+
+# System audit, finding 4: a generated window runs on from its start, so a start near the
+# ends of the calendar overflowed (500). Starts are kept to the years 2000-2099 (UTC).
+EARLIEST_START = datetime(2000, 1, 1, tzinfo=UTC)
+LATEST_START = datetime(2100, 1, 1, tzinfo=UTC)
+
+
+def _start_in_range(value: datetime | None) -> datetime | None:
+    if value is not None and not EARLIEST_START <= value < LATEST_START:
+        raise ValueError("start must fall in the years 2000-2099 (UTC)")
+    return value
+
+
+GenerationStart = Annotated[
+    AwareDatetime | None,
+    AfterValidator(_start_in_range),
+    Field(description="From 2000-01-01T00:00:00Z up to, not including, 2100-01-01T00:00:00Z."),
+]
 
 
 class AnalyzeBody(Contract):
@@ -48,7 +67,7 @@ class ScenarioBody(Contract):
     profile: Literal["core6", "mvp12"] = "mvp12"
     count: int = Field(default=120, ge=30, le=600)
     seed: int = 42
-    start: AwareDatetime | None = None
+    start: GenerationStart = None
     documents: tuple[TechnicalDocument, ...] | None = Field(default=None, max_length=8)
     capture_history: bool = True
     conditions: OperatingConditions | None = None
@@ -75,7 +94,7 @@ class StreamBody(Contract):
     profile: Literal["core6", "mvp12"] = "mvp12"
     count: int = Field(default=120, ge=30, le=600)
     seed: int = Field(default=42, ge=-(2**53 - 1), le=2**53 - 1)
-    start: AwareDatetime | None = None
+    start: GenerationStart = None
     conditions: OperatingConditions | None = None
 
 

@@ -505,7 +505,8 @@ Bunlar bu turda düzeltilmeye çalışılmadı; tezde sınır olarak yazılır.
    ile aynı doğrulayıcıdan geçirip analiz eder: en fazla 1 MB, virgül ya da noktalı
    virgül ayırıcı, nokta ya da virgül ondalık, ofsetsiz zamanlar için seçilen saat
    dilimi. Dosyanın tamamı biçim için denetlenir (en çok 100.000 satır), ama **yalnız son
-   3–600 satır incelenir**; rapor ve panel bunu dosya adıyla birlikte yazar. Eşlenmeyen
+   3–600 satır incelenir**; rapor ve panel bunu dosya adıyla birlikte yazar. Son satırı
+   sunucu saatinden 5 dakikadan fazla ileride olan dosya reddedilir. Eşlenmeyen
    kanal "ölçülmüyor" sayılır; 11 kanalın hepsi yoksa neden teşhisi yapılmaz, yalnız
    ölçülen kanallardaki anormallik nedensiz bildirilir; anormallik yoksa ve pencere en az
    60 s ve 30 satırsa "ölçülen kanallarda belirti yok (kısmi kapsam)" denir ve olay
@@ -528,8 +529,10 @@ Bunlar bu turda düzeltilmeye çalışılmadı; tezde sınır olarak yazılır.
 
 Kod bu turdan sonra donduruldu (uygulama 0.25.1, motor 0.11.0). Sistem denetiminden sonra
 yalnız otomatik yeniden açma hatası düzeltildi (uygulama 0.25.2, motor değişmedi), sonra
-sakin sonucun koşulları eklendi (uygulama 0.26.0, motor 0.12.0; bölüm 3). Denetimin kalan
-bulguları (ileri tarihli başlangıç, gelecek tarihli CSV, API sınırları, metin) açık kalır.
+sakin sonucun koşulları eklendi (uygulama 0.26.0, motor 0.12.0; bölüm 3), sonra API
+sınırları düzeltildi (uygulama 0.26.1: ileri tarihli başlangıç 500 yerine 422 verir,
+sunucu saatinden ileri tarihli CSV ve sentetik üniteye CSV reddedilir). Denetimin kalan
+bulguları (metin ve küçük sınırlar) açık kalır.
 Aşağıdakiler tezde gelecek çalışma olarak kalır.
 
 1. Hedef tesisin kendi kanalları: en azından IT yükü, fan komutu ve fan geri bildirimi,

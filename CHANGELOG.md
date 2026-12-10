@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.26.1 — Sistem denetimi: API sınırları (motor 0.12.0)
+
+10 Aralık sistem denetiminin 4., 5. ve 8. bulguları. Motor, model ve kayıt biçimi
+değişmedi. Üçü de önce API'de yeniden üretildi.
+
+- **Takvimin ucundaki başlangıç (bulgu 4).** Senaryo ve akış uçlarında `start`
+  9999-12-31T23:59Z ya da 0001-01-01Z ise `OverflowError` oluşuyor ve 500
+  `INTERNAL_ERROR` dönüyordu (senaryo yalnız ileri uçta, akış iki uçta). `start` artık
+  2000–2099 yılları (UTC) arasında olmalı; dışındaki değer 422 `INVALID_REQUEST` ve
+  `start` alanını gösterir, kayıt oluşmaz. İki uçta da 600 örneklik pencere çalışır.
+- **İleri tarihli CSV (bulgu 5).** 2099 tarihli dosya saha kaydı olarak saklanıyordu;
+  yüklemede analiz zamanı son satır olduğu için tazelik kontrolü işlemiyordu. Son satırı
+  sunucu saatinden 5 dakikadan fazla ileride olan dosya artık 422 `CSV_REJECTED` ve
+  Türkçe mesajla reddedilir ("yılı ve saat dilimini kontrol edin"); kayıt oluşmaz. Satırlar
+  kesin artan zamanlı olduğu için bu bütün dosyayı kapsar. İstanbul saatini UTC diye
+  okutan dosya (3 saat ileri) da reddedilir. 5 dakika saat kaymasına pay bırakır; en
+  küçük saat dilimi farkı 15 dakikadır.
+- **Sentetik üniteye CSV (bulgu 8).** API, `synthetic-unit-01`'e CSV kabul ediyordu; saha
+  verisi sentetik ünitenin geçmişine karışıyordu (panel bunu zaten engelliyordu). Artık
+  422 `CSV_REJECTED`: "… sentetik bir ünite; CSV yalnız saha ekipmanına yüklenebilir"
+  ve saha ekipmanlarının adı.
+- **Panel.** CSV yükleme notu ileri tarih kuralını yazar.
+
 ## 0.26.0 — Sistem denetimi: sakin sonucun koşulları (motor 0.12.0)
 
 10 Aralık sistem denetiminin 2. ve 3. bulguları. Model ve kayıt biçimi değişmedi; motor
