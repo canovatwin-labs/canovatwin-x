@@ -243,7 +243,9 @@ export function CsvUpload({
         </li>
         <li>
           60 saniyeden kısa ya da 30 satırdan az pencerede "belirti yok" denmez; sonuç "veri
-          yetersiz" kalır. Değişmeyen giriş sıcaklığı da donmuş sensör olarak bildirilir.
+          yetersiz" kalır. 12 saatten uzun pencerede de "belirti yok" denmez: kurallar pencerenin
+          ilk ve son üçte birini karşılaştırır, günlerce süren bir pencerede kısa bir değişiklik
+          ortalamada kaybolur. Değişmeyen giriş sıcaklığı da donmuş sensör olarak bildirilir.
         </li>
         <li>
           Belirti bulunmayan sonuçlar inceleme kuyruğuna girmez: olay otomatik kapatılır ve

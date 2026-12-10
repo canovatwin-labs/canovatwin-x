@@ -1920,7 +1920,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.26.2",
+            "default": "0.27.0",
             "title": "Application Version",
             "type": "string"
           },
@@ -2688,6 +2688,19 @@
             "title": "Max Agents",
             "type": "integer"
           },
+          "max_clear_span_s": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 43200.0,
+            "title": "Max Clear Span S"
+          },
           "max_elapsed_s": {
             "default": 5.0,
             "exclusiveMinimum": 0,
@@ -2958,7 +2971,7 @@
             "type": "string"
           },
           "application_version": {
-            "default": "0.26.2",
+            "default": "0.27.0",
             "title": "Application Version",
             "type": "string"
           },
@@ -3560,6 +3573,8 @@
           },
           "seed": {
             "default": 42,
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
             "title": "Seed",
             "type": "integer"
           },
@@ -4651,7 +4666,7 @@
   },
   "info": {
     "title": "CanovaTwin X",
-    "version": "0.26.2"
+    "version": "0.27.0"
   },
   "openapi": "3.1.0",
   "paths": {

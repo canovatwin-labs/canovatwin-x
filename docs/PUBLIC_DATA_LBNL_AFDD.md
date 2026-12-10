@@ -172,6 +172,14 @@ havasına karşı denetlemek 13 arızasız MZVAV-2-1 gününün 10'unu yanlış 
 bu yüzden besleme havasını kullanır. Yeni koşullar 35 kaçırılmış arızalı günün hiçbirini
 yakalamaz.
 
+### Sakin sonucun üst sınırı (motor 0.13.0)
+
+Motor 0.13.0, 12 saatten uzun pencereye "belirti yok" vermez (sistem denetimi bulgu 11;
+[THESIS_CONCLUSION.md](THESIS_CONCLUSION.md) bölüm 3). Bu verinin günleri 600 dakikalık
+satırdır (08:00–17:59), yani 10 saatten kısadır; sınır onlara uygulanmaz. Aynı 62 gün
+yeniden çalıştırıldı; `days.csv` birebir, `report.json` (sürüm ve süreler dışında)
+0.12.0 ile aynıdır. Yukarıdaki tablo değişmez.
+
 ### Kanal kapsamı (motor 0.9.0)
 
 Aynı 62 gün motor 0.9.0 ile yeniden çalıştırıldı ve her pencere için kanal kapsama

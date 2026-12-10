@@ -2,7 +2,7 @@
 
 **A simulation-first digital twin for investigating data-center cooling faults.**
 
-Application **0.26.2** · analysis engine **0.12.0** · research prototype ·
+Application **0.27.0** · analysis engine **0.13.0** · research prototype ·
 [MIT License](LICENSE)
 
 ## Purpose
@@ -87,7 +87,9 @@ Details, denominators and how each number is reproduced:
   (a rise, a high or very low inlet, no return–supply difference) is reported as
   needing review without a cause. Otherwise the result is "no signs on measured
   channels (partial coverage)" and the incident closes automatically; that result needs
-  a window of at least 60 s and 30 rows and an inlet that is not frozen.
+  a window of at least 60 s and 30 rows, at most 12 hours, and an inlet that is not
+  frozen. Over 12 hours a short rise is lost in the rules' first and last thirds, so
+  nothing found is not reported as calm.
 - That calm partial-coverage result is not evidence of health. On public building data
   35 of 44 faulty days got it and were closed automatically: the controllers
   compensated, so the measured supply air stayed normal. In a four-channel file from

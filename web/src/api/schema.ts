@@ -843,7 +843,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.26.2
+       * @default 0.27.0
        */
       application_version: string;
       /**
@@ -1166,6 +1166,11 @@ export interface components {
        */
       max_agents: number;
       /**
+       * Max Clear Span S
+       * @default 43200
+       */
+      max_clear_span_s: number | null;
+      /**
        * Max Elapsed S
        * @default 5
        */
@@ -1320,7 +1325,7 @@ export interface components {
       api_version: string;
       /**
        * Application Version
-       * @default 0.26.2
+       * @default 0.27.0
        */
       application_version: string;
       /**

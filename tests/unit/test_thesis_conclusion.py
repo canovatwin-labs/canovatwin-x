@@ -13,6 +13,9 @@ ROOT = Path(__file__).resolve().parents[2]
 TEXT = (ROOT / "docs/THESIS_CONCLUSION.md").read_text()
 
 
+REVIEW = "3. Dış incelemenin diğer bulguları (motor 0.7.0–0.13.0)"
+
+
 def section(title: str) -> str:
     start = TEXT.index(f"## {title}")
     end = TEXT.find("\n## ", start + 1)
@@ -98,7 +101,7 @@ def test_lbnl_coverage_and_mixed_resolution_results_are_written_down():
 
 def test_buyer_round_two_measurements_are_written_with_their_script():
     """The A1 and A2 tables are printed by review_conditions.py partial / fanband."""
-    review = section("3. Dış incelemenin diğer bulguları (motor 0.7.0–0.12.0)")
+    review = section(REVIEW)
     assert "| Normal | 0/20 / 0/20 | 20/20 / 13/20 |" in review
     assert "| Eksik sensör verisi | 0/20 / 0/20 | 0/20 / 0/20 |" in review
     assert "`scripts/experiments/review_conditions.py partial`" in review
@@ -144,7 +147,7 @@ def test_future_work_and_limits_carry_the_buyer_items():
 
 def test_buyer_round_three_is_written_with_its_measurements():
     """The B6 table is printed by review_conditions.py severity; the C items are named."""
-    review = section("3. Dış incelemenin diğer bulguları (motor 0.7.0–0.12.0)")
+    review = section(REVIEW)
     for row in (
         "| 1,0 | 20/20 | 20/20 |",
         "| 0,5 | 15/20 | 20/20 |",
@@ -180,7 +183,7 @@ def test_final_buyer_review_decision_and_items_are_written():
 
 def test_system_audit_reopen_fix_is_written_with_its_measurement():
     """The 20/20 counts are asserted by tests/integration/test_review_queue.py."""
-    review = section("3. Dış incelemenin diğer bulguları (motor 0.7.0–0.12.0)")
+    review = section(REVIEW)
     assert '20 tohumun 20\'sinde ilk analiz 1 °C çözünürlükle "belirti yok" verdi' in review
     assert "aynı deneyde 20/20 olay açıldı ve kuyruğa girdi" in review
     assert "`tests/integration/test_review_queue.py`" in review
@@ -191,7 +194,7 @@ def test_system_audit_calm_conditions_are_written_with_their_measurement():
     """The table is printed by review_conditions.py calm; the thresholds are the policy's."""
     from canovatwin.policy import Policy
 
-    review = section("3. Dış incelemenin diğer bulguları (motor 0.7.0–0.12.0)")
+    review = section(REVIEW)
     policy = Policy()
     assert (policy.low_inlet_c, policy.min_air_delta_c) == (5.0, 1.0)
     assert (policy.min_clear_span_s, policy.min_clear_samples) == (60.0, 30)
@@ -234,3 +237,38 @@ def test_system_audit_text_findings_are_corrected():
     limits = flat(section("6. Modelin ve kapsamın sınırları"))
     assert "sentetik test kümesinde kalibrasyon hatası (ECE) 0,005" in limits
     assert "ECE" in section("8. Ürünleşme için gerekenler")
+
+
+def test_system_audit_minor_findings_are_written_with_their_measurement():
+    """Findings 9-12. The long-window table is printed by review_conditions.py long; the
+    time budget was measured on 66 analyses of 600 samples (no code change)."""
+    from canovatwin.policy import Policy
+
+    def flat(text: str) -> str:
+        return " ".join(text.split())
+
+    assert Policy().max_clear_span_s == 12 * 3600 and Policy().max_elapsed_s == 5.0
+    review = section(REVIEW)
+    assert "**Sakin sonucun üst sınırı (motor 0.13.0, sistem denetimi bulgu 11).**" in review
+    for row in (
+        "| Saatte bir satır (25 gün), değiştirilmemiş | 20/20 | 0/20 | veri yetersiz (pencere uzun) |",
+        "| Saatte bir satır, son 24 satırda giriş +3 °C (1 gün) | 20/20 | 0/20 | veri yetersiz (pencere uzun) |",
+        "| Saatte bir satır, son 200 satırda giriş +3 °C (8 gün) | 0/20 | 0/20 | inceleme gerekli (artış) |",
+        "| Dakikada bir satır (10 saat) | 20/20 | 20/20 | belirti yok |",
+        "| Dakikada bir satır, son 60 satırda giriş +3 °C (1 saat) | 20/20 | 20/20 | belirti yok (artış bulunmadı) |",
+        "| 73 saniyede bir satır (12,1 saat) | 20/20 | 0/20 | veri yetersiz (pencere uzun) |",
+    ):
+        assert row in review, row
+    assert "`scripts/experiments/review_conditions.py long`" in review
+    assert "`tests/integration/test_engine_0130_rules.py`" in review
+    assert "artışı bulmaz" in flat(review)
+    limits = flat(section("6. Modelin ve kapsamın sınırları"))
+    assert "en az 60 s ve 30 satır, en fazla 12 saatse" in limits
+    assert "son saatindeki 3 °C artış 20 pencerenin 20'sinde kaçtı" in limits
+    future = flat(section("7. Sahaya geçmek ve gelecek çalışma"))
+    assert "Denetimin kalan küçük bulguları (9–12) açık kalır." not in future
+    assert "uygulama 0.27.0, motor 0.13.0" in future
+    assert "2^53 − 1" in future and "yön denetim karakterleri" in future
+    assert "en yavaşı 25,9 ms" in future and "kod değiştirilmedi" in future
+    lbnl = flat(section("4. Gerçek bina verisi: 44 arızalı günün 0'ında teşhis"))
+    assert "Motor 0.13.0 ile de aynı 62 gün yeniden çalıştırıldı" in lbnl

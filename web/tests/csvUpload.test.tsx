@@ -65,6 +65,7 @@ describe('CSV upload card', () => {
     expect(limits).toHaveTextContent('analizde yalnız son 3–600 satır incelenir');
     expect(limits).toHaveTextContent('11 kanalın hepsi yoksa fiziksel teşhis yapılmaz');
     expect(limits).toHaveTextContent('"neden belirlenemedi" diye bildirilir');
+    expect(limits).toHaveTextContent('12 saatten uzun pencerede de "belirti yok" denmez');
     expect(card().getByRole('button', { name: 'CSV dosyasını analiz et' })).toBeDisabled();
   });
 

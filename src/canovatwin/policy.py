@@ -25,7 +25,7 @@ class Policy(Contract):
     fan_variation_pct: float = Field(default=25.0, gt=0, le=100)
     nominal_airflow_m3s: float = Field(default=2.5, gt=0)
     nominal_cooling_kw: float = Field(default=10.0, gt=0)
-    # Rules added in engines 0.7.0 to 0.12.0. None (False for the boolean rules)
+    # Rules added in engines 0.7.0 to 0.13.0. None (False for the boolean rules)
     # switches a rule off: that is how
     # records from older engines replay exactly (see replay_policy). Thresholds and how they were
     # measured: docs/THESIS_CONCLUSION.md.
@@ -60,6 +60,10 @@ class Policy(Contract):
     # sensor limit, 30 samples the smallest window the API generates.
     min_clear_span_s: float | None = Field(default=60.0, gt=0)
     min_clear_samples: int | None = Field(default=30, ge=2)
+    # Engine 0.13.0 (system audit, finding 11): nor for a longer window. The rise rule
+    # compares the window's first and last third; over days a shorter change is averaged
+    # away. 12 hours keeps the public building days (600 minute rows, under 10 hours).
+    max_clear_span_s: float | None = Field(default=12 * 3600.0, gt=0)
 
     @model_validator(mode="after")
     def sane_window(self):
@@ -84,17 +88,21 @@ IDENTITY_EXCLUDED = frozenset(
         "min_air_delta_c",
         "min_clear_span_s",
         "min_clear_samples",
+        "max_clear_span_s",
     }
 )
 # Rules each older engine did not have; replaying its records switches them off.
+_ENGINE_0130_OFF = {"max_clear_span_s": None}
 _ENGINE_0120_OFF = {
     "inlet_without_reference": False,
     "low_inlet_c": None,
     "min_air_delta_c": None,
     "min_clear_span_s": None,
     "min_clear_samples": None,
+    **_ENGINE_0130_OFF,
 }
 _RULES_OFF = {
+    "0.12.0": _ENGINE_0130_OFF,
     "0.11.0": _ENGINE_0120_OFF,
     "0.10.0": {"partial_clear": False, **_ENGINE_0120_OFF},
     "0.9.0": {"measured_only_anomaly": False, "partial_clear": False, **_ENGINE_0120_OFF},

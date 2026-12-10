@@ -83,9 +83,13 @@ LONGER_WINDOW_CHECK = (
     "Daha uzun bir ölçüm penceresi yükleyin (gözlemde yazan en kısa süre ve örnek sayısı kadar) ve "
     "analizi yeniden çalıştırın."
 )
+SHORTER_WINDOW_CHECK = (
+    "En fazla 12 saatlik bir dönemi ya da daha sık örneklenmiş veriyi yükleyin ve analizi yeniden çalıştırın."
+)
 # Observations that call for a check of their own, after the candidates' checks.
 OBSERVATION_CHECKS = {
     "CALM_WINDOW_TOO_SHORT": LONGER_WINDOW_CHECK,
+    "CALM_WINDOW_TOO_LONG": SHORTER_WINDOW_CHECK,
     "QUALITY_INLET_UNCHANGED_S": UNCHANGED_SENSOR_CHECK,
     "QUALITY_INLET_CONSTANT_S": UNCHANGED_SENSOR_CHECK,
     "QUALITY_REFERENCE_INLET_UNCHANGED_S": UNCHANGED_SENSOR_CHECK,

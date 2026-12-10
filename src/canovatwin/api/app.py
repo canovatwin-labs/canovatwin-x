@@ -3,7 +3,6 @@
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from hmac import compare_digest
-from pathlib import PurePosixPath
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Query, Request
@@ -18,7 +17,7 @@ from ..comparison import ComparisonConflict, RunComparison, compare_runs
 from ..contracts import AnalysisRequest, ResearchInputs
 from ..coverage import ChannelCoverage, channel_coverage
 from ..dataset_intake.models import IntakeError
-from ..dataset_intake.upload import intake_limits, read_upload
+from ..dataset_intake.upload import intake_limits, read_upload, shown_file_name
 from ..history import HistoryService
 from ..knowledge import demo_documents
 from ..operating import GenerationMetadata, OperatingConditions, generate_operating_case
@@ -525,9 +524,7 @@ def create_app(settings: APISettings) -> FastAPI:
                 decimal=body.decimal,
                 timezone=body.timezone,
                 # The browser's name for the file; a path from another client keeps its last part.
-                file_name=PurePosixPath(body.file_name.replace("\\", "/")).name or None
-                if body.file_name
-                else None,
+                file_name=shown_file_name(body.file_name),
                 latest=datetime.now(UTC),
             )
         except IntakeError as error:

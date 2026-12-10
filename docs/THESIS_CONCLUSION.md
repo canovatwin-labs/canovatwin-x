@@ -1,6 +1,6 @@
 # Tez için sonuç
 
-10 Aralık 2026 · Motor 0.12.0 · Sınıflandırıcı `fault-signature-v2`
+10 Aralık 2026 · Motor 0.13.0 · Sınıflandırıcı `fault-signature-v2`
 
 CanovaTwin X, veri merkezi soğutmasındaki arızalar için kanıt izli bir inceleme
 akışıdır. Akış 12 uzman rolüne bölünmüştür, ama rollerin hepsi deterministik koddur:
@@ -118,7 +118,7 @@ aralığı payı daraltır. Panel raporu bu ölçümü ve "orantılı mı" okuma
 kayıtlı rapor metni, eski kayıtlar birebir yeniden oynatılsın diye değiştirilmedi.
 Ölçüm: `scripts/experiments/fan_step_test.py`.
 
-## 3. Dış incelemenin diğer bulguları (motor 0.7.0–0.12.0)
+## 3. Dış incelemenin diğer bulguları (motor 0.7.0–0.13.0)
 
 Bütün sayılar `scripts/experiments/review_conditions.py` ile yeniden üretilir (sentetik
 veri, varsayılan koşul, 360 örnek).
@@ -361,21 +361,56 @@ sıcaklığı değişiyorsa hâlâ "belirti yok" alır; donmuş yük sensörü i
 bu kanallardan ayırt edilemez. Ölçüm: `scripts/experiments/review_conditions.py calm`;
 testler `tests/integration/test_engine_0120_rules.py`.
 
+**Sakin sonucun üst sınırı (motor 0.13.0, sistem denetimi bulgu 11).** Artış kuralı
+pencerenin ilk ve son üçte birinin ortalamasını karşılaştırır; kurallar 6 dakikalık
+pencereyle ayarlandı. Saatte bir satırlık 600 satırlık dosya 25 gündür ve üçte biri
+yaklaşık 8 gündür. Bir günlük ısınma o ortalamayı az değiştirir ve motor 0.12.0 böyle
+dosyalara "belirti yok" verdi. Motor 0.13.0, 12 saatten uzun pencereye ne "belirti yok"
+ne de 11 kanallı "arıza bulunmadı" verir; sonuç "veri yetersiz" kalır ve rapor daha kısa
+bir dönem ya da daha sık örneklenmiş veri ister. Anormallik bulunursa yine bildirilir.
+Aynı dosyalar iki motorla çalıştırıldı (varsayılan normal pencere, 600 satır, dört kanal,
+CSV yolu, tohum 0–19; "belirti yok" alan pencere sayısı):
+
+| Dosya | Motor 0.12.0 | Motor 0.13.0 | Motor 0.13.0 sonucu |
+|---|---|---|---|
+| Saatte bir satır (25 gün), değiştirilmemiş | 20/20 | 0/20 | veri yetersiz (pencere uzun) |
+| Saatte bir satır, son 24 satırda giriş +3 °C (1 gün) | 20/20 | 0/20 | veri yetersiz (pencere uzun) |
+| Saatte bir satır, son 72 satırda giriş +2 °C (3 gün) | 20/20 | 0/20 | veri yetersiz (pencere uzun) |
+| Saatte bir satır, son 200 satırda giriş +3 °C (8 gün) | 0/20 | 0/20 | inceleme gerekli (artış) |
+| Dakikada bir satır (10 saat) | 20/20 | 20/20 | belirti yok |
+| Dakikada bir satır, son 60 satırda giriş +3 °C (1 saat) | 20/20 | 20/20 | belirti yok (artış bulunmadı) |
+| 72 saniyede bir satır (12 saat) | 20/20 | 20/20 | belirti yok |
+| 73 saniyede bir satır (12,1 saat) | 20/20 | 0/20 | veri yetersiz (pencere uzun) |
+
+Yeni kural kısa artışı bulmaz; yalnız uzun pencerede "belirti yok" demeyi bırakır. Bir
+günlük ısınma 25 günlük dosyada hâlâ görünmez; dönem kısaltılıp yeniden analiz
+edilmelidir. 8 günlük artış iki motorda da 20/20 bulundu. Seyrelme sınırın içinde de
+kalır: 10 saatlik pencerenin son saatindeki 3 °C'lik artış iki motorda da 20 pencerenin
+20'sinde "belirti yok" aldı (son üçte bir 200 dakikadır; ortalama farkı 1 °C eşiğine
+ulaşmaz). Bu, bölüm 6'daki "eksik kanalda küçük arıza kaçar" sınırına girer. 12 saat ölçümle seçilmiş en iyi
+değer değildir: halka açık bina verisinin günleri 600 dakikalık satırdır (08:00–17:59,
+10 saatten kısa) ve bu sınır onları korur. Ölçüm:
+`scripts/experiments/review_conditions.py long`; testler
+`tests/integration/test_engine_0130_rules.py`.
+
 **Değişmeyenler ve eski kayıtlar.** 22 vakalık uçtan uca değerlendirmenin bütün vaka
-sonuçları motor 0.6.1, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.11.0 ve 0.12.0'da aynıdır; yalnız
-süreler değişti (0.11.0 ile 0.12.0 arasında 66 yöntem/vaka satırı karşılaştırıldı). Bu
+sonuçları motor 0.6.1, 0.7.0, 0.8.0, 0.9.0, 0.10.0, 0.11.0, 0.12.0 ve 0.13.0'da aynıdır;
+yalnız süreler değişti (0.11.0 ile 0.12.0, 0.12.0 ile 0.13.0 arasında 66'şar yöntem/vaka
+satırı karşılaştırıldı). Bu
 bölümdeki donma, çözünürlük, kapasite, fan, sapma, dört kanal ve soğutma kaybı şiddeti
-ölçümleri de 0.12.0'da aynıdır (aynı betik iki motorda çalıştırıldı; eksik kanal kuralı
+ölçümleri de 0.12.0 ve 0.13.0'da aynıdır (aynı betik iki motorda çalıştırıldı; eksik kanal kuralı
 yalnız ölçülmeyen kanalı olan pencereye, "belirti yok" sonucu yalnız ölçülen kanallarda
 anormallik olmayan böyle bir pencereye uygulanır; ölçümlerin pencereleri 60 s ve 30
-örnekten uzundur).
+örnekten uzun, 12 saatten kısadır).
 Eski kayıtlar, sonradan eklenen kurallar kapalı olarak yeniden oynatılır ve birebir aynı
 sonucu verir: motor 0.6.1 kayıtları üç kural kapalı, motor 0.7.0 kayıtları ölçüm adımı
 kuralı kapalı, motor 0.8.0 kayıtları bildirilen çözünürlük kapalı, motor 0.9.0 kayıtları
 eksik kanal kuralı kapalı, motor 0.10.0 kayıtları "belirti yok" sonucu kapalı, motor
-0.11.0 kayıtları sakin sonucun koşulları kapalı (iki gerçek 0.6.1, bir gerçek 0.7.0, bir
+0.11.0 kayıtları sakin sonucun koşulları kapalı, motor 0.12.0 kayıtları 12 saat sınırı
+kapalı (iki gerçek 0.6.1, bir gerçek 0.7.0, bir
 gerçek 0.8.0, dört kanallı bir gerçek 0.9.0, dört kanallı normal bir gerçek 0.10.0 ve
-girişi donmuş dört kanallı bir gerçek 0.11.0 kaydıyla test edildi). Yeniden oynatma olayın durumunu
+girişi donmuş dört kanallı bir gerçek 0.11.0 ve saatte bir satırlık 30 satırlık (29 saat)
+dört kanallı bir gerçek 0.12.0 kaydıyla test edildi). Yeniden oynatma olayın durumunu
 değiştirmez; bu sürümden önce açılmış olaylar kendiliğinden kapanmaz.
 
 ## 4. Gerçek bina verisi: 44 arızalı günün 0'ında teşhis
@@ -448,7 +483,9 @@ sayı bir saha kaçırma oranı değildir; ama pilotta ölçülmesi gereken ilk 
 `observation_days`, `days.csv` her gün için `observations` sütununu taşır. Motor 0.12.0
 ile aynı 62 gün yeniden çalıştırıldı; gün gün gözlemler değişmedi (35/44 ve 18/18 "belirti
 yok"). Sakin sonucun yeni koşulları bu verideki 35 kaçırılmış arızalı günün hiçbirini
-yakalamaz: o günlerde ölçülen kanallar düzgündür (bölüm 3).
+yakalamaz: o günlerde ölçülen kanallar düzgündür (bölüm 3). Motor 0.13.0 ile de aynı 62
+gün yeniden çalıştırıldı; `days.csv` birebir aynı çıktı. Günler 10 saatten kısa olduğu
+için 12 saat sınırı onlara uygulanmaz.
 
 ## 5. Savunulabilir ve savunulamaz iddialar
 
@@ -523,7 +560,7 @@ Bunlar bu turda düzeltilmeye çalışılmadı; tezde sınır olarak yazılır.
    sunucu saatinden 5 dakikadan fazla ileride olan dosya reddedilir. Eşlenmeyen
    kanal "ölçülmüyor" sayılır; 11 kanalın hepsi yoksa neden teşhisi yapılmaz, yalnız
    ölçülen kanallardaki anormallik nedensiz bildirilir; anormallik yoksa ve pencere en az
-   60 s ve 30 satırsa "ölçülen kanallarda belirti yok (kısmi kapsam)" denir ve olay
+   60 s ve 30 satır, en fazla 12 saatse "ölçülen kanallarda belirti yok (kısmi kapsam)" denir ve olay
    otomatik kapanır (bölüm 3 ve 4). Dosya elle yüklenir; canlı bağlantı yoktur. Yüklenen dosyalar
    varsayılan olarak sentetik ünitelerden ayrı "Saha verisi (yüklenen)" ekipmanına
    kaydedilir.
@@ -534,7 +571,10 @@ Bunlar bu turda düzeltilmeye çalışılmadı; tezde sınır olarak yazılır.
    gerçek olasılığı göstermez.
 7. **Eksik kanalda küçük arıza kaçar.** Dört kanallı dosyada yarım şiddetteki soğutma
    kaybı 20 pencerenin 15'inde, şiddeti 0,4 ve altındaki soğutma kaybı hiçbirinde
-   yakalanmadı (eşik 1 °C giriş artışı; 11 kanalla hepsi 20/20). Bu pencereler "ölçülen
+   yakalanmadı (eşik 1 °C giriş artışı; 11 kanalla hepsi 20/20). Artış pencerenin ilk ve
+   son üçte birinin ortalamasıyla ölçüldüğü için kısa bir artış uzun pencerede seyrelir:
+   dakikada bir satırlık 10 saatlik pencerede son saatindeki 3 °C artış 20 pencerenin
+   20'sinde kaçtı (bölüm 3). Bu pencereler "ölçülen
    kanallarda belirti yok" alır ve olay otomatik kapanır (bölüm 3). Gerçek bina verisinde
    44 arızalı günün 35'i aynı sonucu aldı (bölüm 4). "Belirti yok" arıza yok demek
    değildir. Bu bilinçli bir karardır: alıcının istediği sakin sonuç ve temiz kuyruk,
@@ -549,7 +589,17 @@ sakin sonucun koşulları eklendi (uygulama 0.26.0, motor 0.12.0; bölüm 3), so
 sınırları düzeltildi (uygulama 0.26.1: ileri tarihli başlangıç 500 yerine 422 verir,
 sunucu saatinden ileri tarihli CSV ve sentetik üniteye CSV reddedilir). Uygulama
 0.26.2'de tez ve README metni düzeltildi (alarm iddiası, rollerin ne olduğu, kalibrasyon,
-kısmi kapsam sınırları). Denetimin kalan küçük bulguları (9–12) açık kalır.
+kısmi kapsam sınırları). Son olarak kalan küçük bulgular ele alındı (uygulama 0.27.0,
+motor 0.13.0). Senaryo tohumu da akıştaki gibi ±(2^53 − 1) ile sınırlandı: panel JSON
+sayılarını JavaScript sayısı olarak okur ve 2^53 + 1 tohumu kayıtta doğru, panelde 2^53
+görünüyordu. Yüklenen dosyanın adından yön denetim karakterleri (U+202E gibi) atılır;
+"x", U+202E ve "gpj.csv"den oluşan ad ekranda "xvsc.jpg" gibi görünüyordu, artık
+"xgpj.csv" saklanır. 12 saatten uzun pencere "belirti yok" almaz (bölüm 3). Analiz süresi
+bütçesi (duvar saatiyle 5 s) için kod değiştirilmedi: 600 örneklik 66 analizde (11
+senaryo, 3 tohum, belgeli ve belgesiz) en yavaşı 25,9 ms sürdü, bütçenin yaklaşık 190'da
+biri. Bütçe aşılırsa rapor yerine `DEADLINE_EXCEEDED` engeli döner; yavaş makinede sonuç
+böyle farklı olabilir, ama sessizce başka bir teşhis olmaz. Yavaş bir makinede
+denenmedi.
 Aşağıdakiler tezde gelecek çalışma olarak kalır.
 
 1. Hedef tesisin kendi kanalları: en azından IT yükü, fan komutu ve fan geri bildirimi,

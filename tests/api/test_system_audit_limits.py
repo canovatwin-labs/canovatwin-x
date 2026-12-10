@@ -112,3 +112,40 @@ def test_a_csv_for_a_synthetic_unit_is_refused_in_turkish(api, writer, reader):
     )
     assert incidents(api, reader) == []
     assert upload(api, writer, site_csv(now), asset_id="site-upload-01").status_code == 201
+
+
+@pytest.mark.parametrize("seed", [2**53, -(2**53), 2**63])
+def test_a_scenario_seed_beyond_exact_javascript_integers_is_refused(api, writer, reader, seed):
+    """Finding 9: the panel reads JSON numbers as doubles; 2^53 + 1 came back as 2^53."""
+    response = api.post(
+        "/api/v1/analyses/scenario", headers=writer, json={"seed": seed, "profile": "core6", "conditions": {}}
+    )
+    assert response.status_code == 422, response.text
+    assert [issue["location"] for issue in response.json()["error"]["issues"]] == [["seed"]]
+    assert incidents(api, reader) == []
+
+
+def test_the_largest_exact_seed_is_kept(api, writer):
+    seed = 2**53 - 1
+    response = api.post(
+        "/api/v1/analyses/scenario", headers=writer, json={"seed": seed, "profile": "core6", "conditions": {}}
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["generation"]["seed"] == seed
+
+
+@pytest.mark.parametrize(
+    ("sent", "kept"),
+    [
+        ("x‮gpj.csv", "xgpj.csv"),
+        ("⁧ölçüm⁩ ‏kasım.csv", "ölçüm kasım.csv"),
+        ("‮⁦", None),
+        ("<b>rapor.csv", "<b>rapor.csv"),  # a "/" would cut the folder part off
+    ],
+)
+def test_direction_controls_are_dropped_from_the_file_name(api, writer, sent, kept):
+    """Finding 10: U+202E showed "x‮gpj.csv" as "xvsc.jpg". React shows HTML as text."""
+    now = datetime.now(UTC).replace(microsecond=0)
+    response = upload(api, writer, site_csv(now), file_name=sent)
+    assert response.status_code == 201, response.text
+    assert response.json()["upload"]["file_name"] == kept

@@ -10,6 +10,15 @@ SHORT_WINDOW_SUMMARY = (
     'Kurallar bir anormallik bulmadı, ama pencere "belirti yok" demek için çok kısa; daha uzun bir '
     "pencere incelenmeli."
 )
+LONG_WINDOW_SUMMARY = (
+    'Kurallar bir anormallik bulmadı, ama pencere "belirti yok" demek için çok uzun; daha kısa bir '
+    "dönem ya da daha sık örneklenmiş veri incelenmeli."
+)
+
+
+def calm_limit_summary(limits) -> str:
+    """Engines 0.12.0 and 0.13.0: why nothing found is not reported as calm."""
+    return LONG_WINDOW_SUMMARY if limits[0].code == "CALM_WINDOW_TOO_LONG" else SHORT_WINDOW_SUMMARY
 
 
 def compose_report(ctx: AnalysisContext) -> TechnicalReport:
@@ -47,9 +56,9 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
         )
     elif not ctx.quality.usable and ctx.quality.calm_limits:
         # Engine 0.12.0: the measured channels showed nothing, but the window is too short
-        # to call that calm.
+        # (engine 0.13.0: or too long) to call that calm.
         status = "insufficient_data"
-        summary = SHORT_WINDOW_SUMMARY
+        summary = calm_limit_summary(ctx.quality.calm_limits)
         observations = (
             ctx.quality.calm_limits
             + ctx.quality.issues
@@ -65,7 +74,7 @@ def compose_report(ctx: AnalysisContext) -> TechnicalReport:
         observations = ctx.anomaly.observations
     elif ctx.quality.calm_limits:
         status = "insufficient_data"
-        summary = SHORT_WINDOW_SUMMARY
+        summary = calm_limit_summary(ctx.quality.calm_limits)
         observations = ctx.quality.calm_limits
     else:
         status = "clear"
